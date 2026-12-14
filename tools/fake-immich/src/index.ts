@@ -14,13 +14,14 @@ const fixed = '2026-12-14T08:00:00.000Z';
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const MARIT = uuid(1), FRAME_USER = uuid(2), ALBUM = uuid(3), SECOND_ALBUM = uuid(4);
 export const assetId = (index: number) => uuid(100 + index);
+export const PRIVATE_ALBUM = uuid(7);
 export const FRAME_KEY = 'fake-frame-key', OWNER_KEY = 'fake-owner-key', LIMITED_KEY = 'fake-no-asset-read';
 export const PERMISSIONS = ['user.read', 'album.read', 'asset.read', 'asset.view', 'activity.read', 'activity.create', 'activity.delete', 'person.read'];
 const user = (id: string, name: string): S['UserResponseDto'] => ({ id, name, email: `${id}@example.invalid`, profileImagePath: '', avatarColor: 'primary', profileChangedAt: fixed });
 const marit = user(MARIT, 'Marit'), frame = user(FRAME_USER, 'Bileteramme');
 const users = new Map([[MARIT, marit], [FRAME_USER, frame]]);
 const jpg = promisify(readFile);
-type Album = { id: string; name: string; assets: Set<string>; enabled: boolean };
+type Album = { id: string; name: string; assets: Set<string>; enabled: boolean; shared: boolean };
 type Activity = S['ActivityResponseDto'] & { albumId: string };
 type Identity = { id: string; permissions: readonly string[] };
 
@@ -40,18 +41,20 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
   }]));
   const reset = () => {
     albums.clear(); activity.clear();
-    albums.set(ALBUM, { id: ALBUM, name: 'Familiebilete', assets: new Set([...photos.keys()].slice(0, 40)), enabled: true });
-    albums.set(SECOND_ALBUM, { id: SECOND_ALBUM, name: 'På tur', assets: new Set([...photos.keys()].slice(39, 57)), enabled: false });
+    albums.set(ALBUM, { id: ALBUM, name: 'Familiebilete', assets: new Set([...photos.keys()].slice(0, 40)), enabled: true, shared: true });
+    albums.set(SECOND_ALBUM, { id: SECOND_ALBUM, name: 'På tur', assets: new Set([...photos.keys()].slice(39, 57)), enabled: false, shared: true });
+    albums.set(PRIVATE_ALBUM, { id: PRIVATE_ALBUM, name: 'Privat', assets: new Set([assetId(62)]), enabled: true, shared: false });
   };
   reset();
   const dto = (album: Album): S['AlbumResponseDto'] => ({ id: album.id, albumName: album.name, description: '', createdAt: fixed, updatedAt: fixed,
-    albumThumbnailAssetId: album.assets.values().next().value ?? null, shared: true, albumUsers: [{user: marit, role: 'owner'}, {user: frame, role: 'viewer'}],
+    albumThumbnailAssetId: album.assets.values().next().value ?? null, shared: album.shared, albumUsers: [{user: marit, role: 'owner'}, ...(album.shared ? [{user: frame, role: 'viewer' as const}] : [])],
     hasSharedLink: false, assetCount: album.assets.size, isActivityEnabled: album.enabled });
-  const visible = (id: string, who: Identity) => who.id === MARIT || [...albums.values()].some(a => a.assets.has(id));
+  const member = (a: Album, id: string) => id === MARIT || (id === FRAME_USER && a.shared);
+  const visible = (id: string, who: Identity) => who.id === MARIT || [...albums.values()].some(a => member(a, who.id) && a.assets.has(id));
   const strip = ({albumId: _, ...row}: Activity): S['ActivityResponseDto'] => row;
   function create(body: S['ActivityCreateDto'], actor: S['UserResponseDto']): Activity | null {
     const a = albums.get(body.albumId);
-    if (!a || !a.enabled || (body.assetId && !a.assets.has(body.assetId))) return null;
+    if (!a || !member(a, actor.id) || !a.enabled || (body.assetId && !a.assets.has(body.assetId))) return null;
     if (body.type === 'like') {
       const existing = [...activity.values()].find(row => row.type === 'like' && row.assetId === (body.assetId ?? null) && row.albumId === body.albumId && row.user.id === actor.id);
       if (existing) return existing;
@@ -73,14 +76,14 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
   app.get('/api/users/:id', auth('user.read'), c => { const u = users.get(c.req.param('id')!); return u ? c.json(u) : c.json({message: 'User not found'}, 404); });
   app.get('/api/albums', auth('album.read'), c => {
     const q = c.req.query();
-    return c.json([...albums.values()].filter(a => (q.isOwned === undefined || (who(c).id === MARIT) === (q.isOwned === 'true')) && q.isShared !== 'false' && (!q.id || q.id === a.id) && (!q.name || q.name === a.name) && (!q.assetId || a.assets.has(q.assetId))).map(dto));
+    return c.json([...albums.values()].filter(a => member(a, who(c).id) && (q.isOwned === undefined || (who(c).id === MARIT) === (q.isOwned === 'true')) && (q.isShared === undefined || a.shared === (q.isShared === 'true')) && (!q.id || q.id === a.id) && (!q.name || q.name === a.name) && (!q.assetId || a.assets.has(q.assetId))).map(dto));
   });
-  app.get('/api/albums/:id', auth('album.read'), c => { const a = albums.get(c.req.param('id')!); return a ? c.json(dto(a)) : c.json({message: 'Album not found'}, 404); });
+  app.get('/api/albums/:id', auth('album.read'), c => { const a = albums.get(c.req.param('id')!); return a && member(a, who(c).id) ? c.json(dto(a)) : c.json({message: 'Album not found'}, 404); });
   app.post('/api/search/metadata', auth('asset.read'), async c => {
     const b = await c.req.json<S['MetadataSearchDto']>();
     const size = b.size ?? 250, page = b.cursor === undefined ? b.page ?? 1 : Number(b.cursor);
     if (!Number.isInteger(size) || size < 1 || size > 1000 || !Number.isInteger(page) || page < 1) return c.json({message: 'Invalid pagination'}, 400);
-    if (b.albumIds?.some(id => !albums.has(id))) return c.json({message: 'Album not found'}, 404);
+    if (b.albumIds?.some(id => { const a = albums.get(id); return !a || !member(a, who(c).id); })) return c.json({message: 'Album not found'}, 404);
     const all = [...photos.values()].filter(x => (!b.type || x.type === b.type) && (b.albumIds ? b.albumIds.some(id => albums.get(id)?.assets.has(x.id)) : x.ownerId === who(c).id));
     const items = all.slice((page - 1) * size, page * size).map(({exifInfo, people, ...x}) => ({...x, ...(b.withExif ? {exifInfo} : {}), ...(b.withPeople ? {people: x.ownerId === who(c).id ? people : []} : {})}));
     return c.json({albums: {total: 0, count: 0, items: [], facets: []}, assets: {total: all.length, count: items.length, items, facets: [], nextPage: page * size < all.length ? String(page + 1) : null, nextCursor: null}} satisfies S['SearchResponseDto']);
@@ -97,7 +100,8 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
   });
   app.get('/api/activities', auth('activity.read'), c => {
     const q = c.req.query(), a = albums.get(q.albumId ?? '');
-    if (!a) return c.json({message: 'Album not found'}, 404);
+    if (!a || !member(a, who(c).id)) return c.json({message: 'Album not found'}, 404);
+    if (!a.enabled) return c.json({message: 'Activity disabled'}, 403);
     return c.json([...activity.values()].filter(r => r.albumId === a.id && (!q.assetId || q.assetId === r.assetId) && (!q.type || q.type === r.type) && (!q.level || q.level === (r.assetId ? 'asset' : 'album')) && (!q.userId || q.userId === r.user.id)).map(strip));
   });
   app.post('/api/activities', auth('activity.create'), async c => {
@@ -109,7 +113,8 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
   app.delete('/api/activities/:id', auth('activity.delete'), c => {
     const id = c.req.param('id')!, row = activity.get(id);
     if (!row) return c.json({message: 'Activity not found'}, 404);
-    if (row.user.id !== who(c).id || !albums.get(row.albumId)?.enabled) return c.json({message: 'Cannot delete activity'}, 403);
+    const a = albums.get(row.albumId);
+    if (!a?.enabled || !member(a, who(c).id) || row.user.id !== who(c).id) return c.json({message: 'Cannot delete activity'}, 403);
     activity.delete(id); return c.body(null, 204);
   });
   if (options.admin) {
