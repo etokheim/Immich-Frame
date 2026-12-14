@@ -83,6 +83,13 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
 - Offline cache (Service Worker, last N chapters), soak test in CI, deployment to the homelab `workstation`
   cluster via GitOps (only when the owner says go).
 
+## Phase 1 progress log
+- 2026-12-14: server + kiosk + Galleriveggen + harness merged into `redesign/v2` (tests: server 17, kiosk 29,
+  theme 10; harness clean at 5 viewports; live smoke vs real Immich passed). Live observation found:
+  bare-wall mid-transition frame, meaningless mix title cards, inconsistent per-print dates, narrow hero
+  caption column, `new` chapters padded with old photos and repeated too often. Fixes in progress (1b),
+  plus full-stack Playwright e2e and live e2e.
+
 ## Open questions / to verify
-- `people` populated for a non-owner frame user (needs faces in the test library).
+- ~~`people` for non-owner frame user~~ — verified: owner-only (docs/immich-api.md).
 - Real Surface Pro 2 frame rates (needs the owner).
