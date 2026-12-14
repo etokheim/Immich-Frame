@@ -1,0 +1,73 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import type { SQLInputValue } from 'node:sqlite';
+import type { FrameSettings } from '@frame/shared';
+import type { components } from '@frame/immich-types';
+
+type S = components['schemas'];
+export interface User { id: string; username: string; password: string; role: 'admin' | 'user' }
+export interface Frame { id: string; owner_id: string; name: string; display_token: string; control_token: string; immich_url: string | null; api_key_enc: string | null;
+  immich_user_id: string | null; immich_user_name: string | null; settings: string; synced_at: number | null; sync_error: string | null; generation: number }
+export interface Album { frame_id: string; id: string; name: string; activity_enabled: number; excluded: number; theme: string | null; visible: number }
+export interface Asset { id: string; frame_id: string; first_seen_at: number; gone_at: number | null; data: string; uploader_name: string | null }
+export type SyncAsset = {asset: S['AssetResponseDto']; uploaderName: string | null};
+export const settingsOf = (f: Frame): FrameSettings => JSON.parse(f.settings);
+
+const migrations = [
+  `CREATE TABLE users(id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','user')));
+   CREATE TABLE sessions(id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE, expires_at INTEGER NOT NULL);
+   CREATE TABLE oidc_pending(id TEXT PRIMARY KEY, data TEXT NOT NULL, expires_at INTEGER NOT NULL);
+   CREATE TABLE frames(id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE, name TEXT NOT NULL,
+       display_token TEXT NOT NULL UNIQUE, control_token TEXT NOT NULL, immich_url TEXT, api_key_enc TEXT,
+       immich_user_id TEXT, immich_user_name TEXT, settings TEXT NOT NULL, synced_at INTEGER, sync_error TEXT, generation INTEGER NOT NULL DEFAULT 0);
+   CREATE TABLE frame_albums(frame_id TEXT NOT NULL REFERENCES frames ON DELETE CASCADE, id TEXT NOT NULL, name TEXT NOT NULL,
+       activity_enabled INTEGER NOT NULL, excluded INTEGER NOT NULL DEFAULT 0, theme TEXT, visible INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(frame_id,id));
+   CREATE TABLE assets(frame_id TEXT NOT NULL REFERENCES frames ON DELETE CASCADE, id TEXT NOT NULL, first_seen_at INTEGER NOT NULL,
+       gone_at INTEGER, data TEXT NOT NULL, uploader_name TEXT, PRIMARY KEY(frame_id,id));
+   CREATE TABLE album_assets(frame_id TEXT NOT NULL, album_id TEXT NOT NULL, asset_id TEXT NOT NULL, PRIMARY KEY(frame_id,album_id,asset_id),
+       FOREIGN KEY(frame_id,album_id) REFERENCES frame_albums ON DELETE CASCADE, FOREIGN KEY(frame_id,asset_id) REFERENCES assets ON DELETE CASCADE);
+   CREATE INDEX album_assets_by_asset ON album_assets(frame_id,asset_id);
+   CREATE TABLE people(frame_id TEXT NOT NULL REFERENCES frames ON DELETE CASCADE, id TEXT NOT NULL, name TEXT NOT NULL, birth_date TEXT, PRIMARY KEY(frame_id,id));
+   CREATE TABLE shown(id INTEGER PRIMARY KEY, frame_id TEXT NOT NULL, asset_id TEXT NOT NULL, at INTEGER NOT NULL,
+       FOREIGN KEY(frame_id,asset_id) REFERENCES assets ON DELETE CASCADE);
+   CREATE INDEX shown_recent ON shown(frame_id,at DESC,id DESC);
+   CREATE TABLE frame_status(frame_id TEXT PRIMARY KEY REFERENCES frames ON DELETE CASCADE, report TEXT NOT NULL, received_at INTEGER NOT NULL);
+   CREATE TABLE activity_seen(frame_id TEXT NOT NULL, album_id TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(frame_id,album_id,id),
+       FOREIGN KEY(frame_id,album_id) REFERENCES frame_albums ON DELETE CASCADE);`,
+];
+export class Store {
+  readonly db: DatabaseSync;
+  constructor(dir: string) {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    this.db = new DatabaseSync(join(dir, 'frame.db'));
+    this.db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
+    this.transaction(() => {
+      const version = this.get<{user_version: number}>('PRAGMA user_version')!.user_version;
+      if (version > migrations.length) throw new Error('Database is newer than the application');
+      for (const [i, migration] of migrations.entries()) if (i >= version) this.db.exec(`${migration} PRAGMA user_version=${i + 1}`);
+    });
+  }
+  run(q: string, ...v: SQLInputValue[]) { return this.db.prepare(q).run(...v); }
+  get<T>(q: string, ...v: SQLInputValue[]) { return this.db.prepare(q).get(...v) as T | undefined; }
+  all<T>(q: string, ...v: SQLInputValue[]) { return this.db.prepare(q).all(...v) as T[]; }
+  transaction<T>(f: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE');
+    try { const value = f(); this.db.exec('COMMIT'); return value; } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+  }
+  frame(id: string) { return this.get<Frame>('SELECT * FROM frames WHERE id=?', id); }
+  albums(id: string, includeHidden = false) { return this.all<Album>(`SELECT * FROM frame_albums WHERE frame_id=? ${includeHidden ? '' : 'AND visible=1'} ORDER BY id`, id); }
+  photo(frameId: string, assetId: string) {
+    return this.assets(frameId, assetId)[0];
+  }
+  assets(frameId: string, assetId?: string) {
+    // Rank eligible memberships once, using an activity-enabled album whenever possible.
+    return this.all<Asset & {album_id: string; album_name: string; activity_enabled: number; theme: string | null}>(`WITH ranked AS (
+      SELECT a.*, fa.id AS album_id, fa.name AS album_name, fa.activity_enabled, fa.theme,
+             row_number() OVER (PARTITION BY a.id ORDER BY fa.activity_enabled DESC, fa.id) AS n
+      FROM assets a JOIN album_assets m ON m.frame_id=a.frame_id AND m.asset_id=a.id
+      JOIN frame_albums fa ON fa.frame_id=m.frame_id AND fa.id=m.album_id
+      WHERE a.frame_id=? AND a.gone_at IS NULL AND fa.visible=1 AND fa.excluded=0 ${assetId === undefined ? '' : 'AND a.id=?'}
+    ) SELECT * FROM ranked WHERE n=1 ORDER BY id`, frameId, ...(assetId === undefined ? [] : [assetId]));
+  }
+}
