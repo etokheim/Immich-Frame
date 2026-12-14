@@ -7,7 +7,7 @@ programme of chapters from them; each chapter is one collection shown in a suita
 |---|---|
 | `new` | First time *we* saw the asset in a frame album (first-seen; the initial sync seeds everything as old), grouped by uploader (`owner`). |
 | `on_this_day` | `localDateTime` month and day equal today's in earlier years. |
-| `birthday` | A person (from `people`, with `birthDate`) has a birthday within the window; photos of that person from earlier birthdays and the past year. Shown from 3 days before. |
+| `birthday` | Birthdays are registered **in our admin** per frame (name + date; Immich `people` is not visible to a non-owner frame user, see `docs/immich-api.md`). From 3 days before until the day itself: photos taken on that person's birthday in earlier years, plus albums whose name mentions the person or «bursdag». If `people` ever arrives (frame user owns photos), use it as an extra signal. |
 | `album_story` | One album shown as a story (name and description used as the title). |
 | `occasion` | Christmas or 17 May by date, plus album-name keywords (`jul`, `bursdag`, `17. mai`, …). |
 | `trip` | Assets clustered by time gap and place (city/GPS). |

@@ -30,9 +30,16 @@ server source at tag `v3.4.2`. Each fact is marked ✅ verified, or 🔎 not yet
   (only true for the asset's owner), `visibility`.
 - ✅ `people` is returned for album members when requested (`peopleFromFaces`). It is empty for shared
   *links*. `PersonResponseDto` includes `birthDate` (nullable) and `name`.
-  - 🔎 Whether `people` is populated for a *non-owner* frame user in practice. The test library has no
-    detected faces yet (owner `GET /people` → 0), so it can't be checked; birthday collections must
-    degrade gracefully when `people` is empty.
+  - ✅ **People are owner-only in practice.** This was tested on 2026-12-14. Faces were assigned to named people
+    with birth dates on the owner's (Hermes) assets. The owner sees `people` in both `search/metadata`
+    and `GET /assets/{id}`. The frame user (viewer on the shared album) gets `people: []` from both,
+    even with a full-permission key. Birthday collections therefore cannot rely on Immich people
+    (decision 0004).
+  - ✅ Face *detection* runs (the test photos have 1–5 faces each, `GET /faces?id=` as owner). Immich only
+    creates a person automatically after several similar faces (the "minimum recognised faces" setting),
+    so one-off faces stay unassigned until someone names them. Test people (Bestemor Ingrid 1951-12-16,
+    Bestefar Nils, Sigrid 2019-12-15, Olav 2017-06-21) were created via `POST /people` +
+    `PUT /faces/{personId}` `{id: faceId}`.
 - ✅ `search/metadata` items do **not** include `owner` (only `ownerId`). Resolve uploader names from
   `album.albumUsers[].user` (includes the owner, `role: "owner"`) or `GET /users/{id}` (`user.read`,
   works for the frame user). `GET /assets/{id}` does include `owner`.
