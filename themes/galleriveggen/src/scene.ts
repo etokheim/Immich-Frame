@@ -1,11 +1,13 @@
 import type { Chapter, FramePhoto } from "@frame/shared";
 import type { EngineServices, SceneHandle, ScenePlan, ThemeSettings } from "@frame/theme-api";
 import {
+  boundsOf,
   dims,
   layoutDiptych,
   layoutHero,
   layoutIntro,
   layoutOtd,
+  layoutPair,
   layoutSalon,
   frameOf,
   setFrameStyle,
@@ -23,7 +25,6 @@ export interface PrintRec {
   el: HTMLElement;
   it: Placed;
   photo: FramePhoto;
-  likes: HTMLElement | null;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -63,6 +64,8 @@ export interface BuildEnv {
   settings: ThemeSettings;
   chapter: Chapter | null;
   images: Map<string, HTMLImageElement>;
+  /** Engine interest per photo id (only for photos already decoded). */
+  interest?: Map<string, number | null>;
 }
 
 function avatar(name: string, id: string): string {
@@ -95,7 +98,7 @@ function textBox(cls: string, r: Rect, html: string): HTMLElement {
   return el;
 }
 
-export function makePrint(it: Placed, env: BuildEnv, opts: { label: boolean; badge: boolean; kb?: boolean; m: Metrics }): PrintRec {
+export function makePrint(it: Placed, env: BuildEnv, opts: { badge: boolean; kb?: boolean; m: Metrics }): PrintRec {
   const p = it.photo;
   const d = dims(p, it.S);
   const el = document.createElement("div");
@@ -111,7 +114,8 @@ export function makePrint(it: Placed, env: BuildEnv, opts: { label: boolean; bad
   const ph = document.createElement("div");
   ph.className = "gv-ph";
   const src = env.images.get(p.id);
-  const img = src ? (src.cloneNode(false) as HTMLImageElement) : Object.assign(new Image(), { src: p.src });
+  const thumb = src ? null : env.engine.placeholder(p);
+  const img = src ? (src.cloneNode(false) as HTMLImageElement) : Object.assign(new Image(), { src: thumb ?? p.src });
   img.alt = "";
   img.draggable = false;
   if (opts.kb && env.settings.motion === "full") {
@@ -120,6 +124,25 @@ export function makePrint(it: Placed, env: BuildEnv, opts: { label: boolean; bad
     img.style.transformOrigin = fx;
   }
   ph.appendChild(img);
+  if (thumb) {
+    // thumbhash placeholder now; the preview fades in over it as soon as it has decoded
+    img.classList.add("gv-thumb");
+    void env.engine.image(p).then(
+      (real) => {
+        real.alt = "";
+        real.draggable = false;
+        real.className = img.className.replace("gv-thumb", "").trim();
+        real.style.transformOrigin = img.style.transformOrigin;
+        real.classList.add("gv-real");
+        ph.appendChild(real);
+        void env.engine.animate(real, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease-out", essential: true }).then(() => {
+          real.classList.remove("gv-real");
+          img.remove();
+        });
+      },
+      () => {},
+    );
+  }
   if (opts.badge && p.isNew) {
     const b = document.createElement("span");
     b.className = "gv-badge";
@@ -127,40 +150,57 @@ export function makePrint(it: Placed, env: BuildEnv, opts: { label: boolean; bad
     ph.appendChild(b);
   }
   mat.appendChild(ph);
-  let likes: HTMLElement | null = null;
-  // the pencilled date on the mat — only when it can be set at a legible size
-  const strip = d.mb;
-  const fs = Math.min(opts.m.label, strip * 0.5);
-  const inner = d.w - 2 * (d.m + d.f);
-  if (opts.label && env.settings.captions && fs >= 16 && p.takenAt) {
-    const long = env.engine.formatTakenDate(p.takenAt);
-    const short = p.takenAt.slice(0, 10).split("-").reverse().map((x, i) => (i < 2 ? String(Number(x)) : x)).join(".");
-    // reserve room for "♥ 12"
-    const room = inner - fs * 2.6;
-    const text = long.length * fs * 0.53 <= room ? long : short.length * fs * 0.57 <= room ? short : null;
-    if (text) {
-      const ins = document.createElement("div");
-      ins.className = "gv-ins";
-      ins.style.fontSize = `${fs.toFixed(1)}px`;
-      ins.innerHTML = `<span class="gv-date">${esc(text)}</span><span class="gv-hl"></span>`;
-      likes = ins.querySelector(".gv-hl");
-      mat.appendChild(ins);
-    }
-  }
   frame.appendChild(mat);
   el.append(shadow, frame);
-  return { el, it, photo: p, likes };
+  return { el, it, photo: p };
 }
 
-/** Fills "♥ n" on the mats once the cheap activity summary arrives. */
-export function fillLikes(rec: PrintRec, engine: EngineServices, delta = 0): void {
-  if (!rec.likes) return;
-  const el = rec.likes;
-  void engine.activity(rec.photo).then((s) => {
-    if (!s) return;
-    const n = s.likes + delta;
-    el.textContent = n > 0 ? `♥ ${n}` : "";
-  });
+const MONTHS = ["januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"];
+const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "14. desember 2019" · "Desember 2019" · "Juni – august 2019" · "2014 – 2023" */
+export function dateSpan(photos: FramePhoto[], e: EngineServices): string | null {
+  const ds = photos.map((p) => p.takenAt?.slice(0, 10)).filter((x): x is string => !!x && /^\d{4}-\d\d-\d\d$/.test(x)).sort();
+  if (!ds.length) return null;
+  const a = ds[0]!;
+  const b = ds[ds.length - 1]!;
+  if (a === b) return e.formatTakenDate(a);
+  const [ya, ma] = a.split("-").map(Number) as [number, number];
+  const [yb, mb] = b.split("-").map(Number) as [number, number];
+  if (ya === yb && ma === mb) return `${cap1(MONTHS[ma - 1]!)} ${ya}`;
+  if (ya === yb) return `${cap1(MONTHS[ma - 1]!)} – ${MONTHS[mb - 1]} ${ya}`;
+  return `${ya} – ${yb}`;
+}
+
+/** Second line of the wall label: who shared the photos (one or two names), else where they were taken. */
+function labelSub(photos: FramePhoto[], e: EngineServices): string | null {
+  const names = [...new Set(photos.map((p) => p.uploader?.name).filter((x): x is string => !!x))];
+  if (names.length === 1) return e.t("photo.sharedBy", { name: names[0]! });
+  if (names.length === 2) return e.t("photo.sharedBy", { name: `${names[0]} og ${names[1]}` });
+  const cities = [...new Set(photos.map((p) => p.place?.city).filter((x): x is string => !!x))];
+  if (cities.length === 1 || cities.length === 2) return cities.join(" og ");
+  return null;
+}
+
+/**
+ * One museum-style wall label per scene (salong, par): a date span in the display face and a short credit
+ * line. It replaces the per-print dates on the mats, which could only be set on large prints.
+ */
+function wallLabel(photos: FramePhoto[], m: Metrics, e: EngineServices): { html: string; w: number; h: number } | null {
+  const title = dateSpan(photos, e);
+  if (!title) return null;
+  const sub = labelSub(photos, e);
+  const fsT = m.label * 1.3;
+  const fsS = Math.max(16, m.label * 0.92);
+  const w = Math.min(Math.max(title.length * fsT * 0.48, (sub?.length ?? 0) * fsS * 0.56) + 8, 440 * m.u + 40, m.box.w);
+  const h = Math.ceil(fsT * 1.15 + (sub ? fsS * 1.35 + m.label * 0.3 : 0));
+  return { html: `<div class="gv-lt">${esc(title)}</div>${sub ? `<div class="gv-ls">${esc(sub)}</div>` : ""}`, w, h };
+}
+
+/** 0..1 "deserves the big slot": the engine's interest measure plus relevance (people, new). */
+export function strength(p: FramePhoto, interest: number | null | undefined): number {
+  const vis = interest ?? 0.45;
+  return Math.max(0, Math.min(1, vis * 0.78 + (p.people.length ? 0.2 : 0) + (p.isNew ? 0.08 : 0)));
 }
 
 export async function buildScene(plan: ScenePlan, m: Metrics, env: BuildEnv): Promise<GvScene> {
@@ -180,7 +220,8 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
   const data = (plan.data ?? {}) as PlanData;
   const caps = env.settings.captions;
   const allNew = plan.photos.every((p) => p.isNew);
-  const add = (it: Placed, parent: HTMLElement, o: { label: boolean; kb?: boolean }) => {
+  const weight = (p: FramePhoto) => strength(p, env.interest?.get(p.id));
+  const add = (it: Placed, parent: HTMLElement, o: { kb?: boolean } = {}) => {
     const rec = makePrint(it, env, { ...o, badge: !allNew, m });
     parent.appendChild(rec.el);
     sc.prints.set(it.photo.id, rec);
@@ -213,14 +254,34 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
          ${showHint ? `<div class="gv-hint">${esc(e.t("focus.hint"))}</div>` : ""}`,
       ),
     );
-    const okLabel = items.every((it) => dims(it.photo, it.S).mb * 0.5 >= 16);
-    for (const it of items) add(it, sc.el, { label: okLabel });
+    for (const it of items) add(it, sc.el);
   } else if (kind === "salong") {
-    const items = layoutSalon(plan.photos, m.box, m.portrait ? true : m.narrow ? "auto" : false);
-    for (const it of items) add(it, sc.el, { label: true });
+    // the wall label lives under the hang: reserve its strip, and leave more wall around small hangs
+    const lab = caps ? wallLabel(plan.photos, m, e) : null;
+    const lgap = Math.round(m.label * 0.9);
+    const box = lab ? { ...m.box, h: m.box.h - lab.h - lgap } : m.box;
+    const items = layoutSalon(plan.photos, box, m.portrait ? true : m.narrow ? "auto" : false, { weight, breath: plan.photos.length <= 3 ? 0.92 : 0.97 });
+    for (const it of items) add(it, sc.el);
+    if (lab && items.length) {
+      const b = boundsOf(items);
+      const w = Math.min(lab.w, m.box.w);
+      const x = Math.max(m.box.x, Math.min(b.x + b.w - w, m.box.x + m.box.w - w));
+      addText(textBox("gv-wlabel", { x, y: b.y + b.h + lgap, w, h: 0 }, lab.html));
+    }
+  } else if (kind === "par") {
+    // lead = the stronger photograph
+    const [a, b] = plan.photos as [FramePhoto, FramePhoto];
+    const [lead, comp] = weight(b) > weight(a) + 0.04 ? [b, a] : [a, b];
+    const lab = caps ? wallLabel(plan.photos, m, e) : null;
+    const L = layoutPair(lead, comp, m, { side: data.lead ?? "left", align: data.align ?? "top", label: lab ? { w: lab.w, h: lab.h } : null });
+    for (const it of L.items) add(it, sc.el);
+    if (lab && L.label) {
+      const el = addText(textBox("gv-wlabel", { ...L.label, h: 0 }, lab.html));
+      el.style.textAlign = L.label.align;
+    }
   } else if (kind === "diptyk") {
     const { items, caps: capRects } = layoutDiptych(plan.photos.slice(0, 2), m, caps);
-    for (const it of items) add(it, sc.el, { label: false });
+    for (const it of items) add(it, sc.el);
     if (caps) {
       for (const c of capRects) {
         const p = c.photo;
@@ -236,12 +297,22 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
   } else if (kind === "hovud") {
     const p = plan.photos[0]!;
     const { item, cap } = layoutHero(p, m, caps);
-    add(item, sc.el, { label: false, kb: true });
+    add(item, sc.el, { kb: true });
     if (cap) {
       const yrs = yearsAgo(p, now);
       const when = p.takenAt && yrs > 0 ? e.yearsAgoLabel(yrs) : p.isNew ? e.t("badge.newToday") : e.t("time.thisYear");
+      const people = p.people.length > 0;
       const title = photoTitle(p, e);
-      const fs = Math.min(54 * m.u + 6, cap.w * 0.16, m.narrow ? 40 : 999);
+      const fromAlbum = !people && !p.place?.city;
+      // display size that keeps the title to about two lines in the column (Cormorant ≈ 0.43 em per glyph)
+      const lines = title.length > 16 ? 2 : 1;
+      const fit = (lines * cap.w) / (0.43 * Math.max(6, title.length));
+      const fs = Math.max(m.label * 1.5, Math.min(56 * m.u + 8, fit, m.narrow ? 44 : 999));
+      const credit = p.uploader
+        ? `<div class="gv-meta">${avatar(p.uploader.name, p.uploader.id)}<span>${esc(e.t("photo.sharedBy", { name: "" }).trim())} <b>${esc(p.uploader.name)}</b>${fromAlbum ? "" : `<br><span class="gv-album">«${esc(p.albumName)}»</span>`}</span></div>`
+        : fromAlbum
+          ? ""
+          : `<div class="gv-meta"><span class="gv-album">«${esc(p.albumName)}»</span></div>`;
       const el = addText(
         textBox(
           "gv-cap",
@@ -251,7 +322,7 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
            <h2 class="gv-display" ${display(fs)}>${esc(nbsp(title))}</h2>
            <div class="gv-rule"></div>
            ${p.takenAt ? `<div class="gv-date-l">${esc(e.formatTakenDate(p.takenAt))}</div>` : ""}
-           ${p.uploader ? `<div class="gv-meta">${avatar(p.uploader.name, p.uploader.id)}<span>${esc(e.t("photo.sharedBy", { name: "" }).trim())} <b>${esc(p.uploader.name)}</b><br><span class="gv-muted">«${esc(p.albumName)}»</span></span></div>` : `<div class="gv-meta"><span class="gv-muted">«${esc(p.albumName)}»</span></div>`}
+           ${credit}
            <div class="gv-stats" hidden></div>`,
         ),
       );
@@ -307,7 +378,7 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
         pan,
       );
     }
-    for (const it of L.items) add(it, pan, { label: true });
+    for (const it of L.items) add(it, pan);
     if (L.pan > 0) {
       const cue = document.createElement("div");
       cue.className = "gv-cue";
@@ -321,6 +392,5 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
     }
   }
 
-  for (const rec of sc.prints.values()) if (kind !== "ein-dag-som-i-dag") fillLikes(rec, e);
   return sc;
 }

@@ -31,9 +31,16 @@ export interface Metrics {
   dpr: number;
 }
 
-/** Side/top mat as a fraction of the unit; bottom mat is K × KB (room for the pencilled date). */
-export const K = 0.085;
-export const KB = 1.8;
+/**
+ * Mount (mat) per finish, as a fraction of the unit. Framed prints get a classic mount with a slightly
+ * weighted bottom; the frameless float mount is a thin white border — closer to a real print than a card.
+ * No dates live on the mat any more (one wall label per scene instead), so the bottom needs no extra room.
+ */
+const KM: Record<FrameKind, number> = { none: 0.034, oak: 0.072, black: 0.072 };
+const KBM: Record<FrameKind, number> = { none: 1, oak: 1.22, black: 1.22 };
+/** @deprecated kept for callers that need a typical mount: the framed value. */
+export const K = KM.oak;
+export const KB = KBM.oak;
 const KF: Record<FrameKind, number> = { none: 0, oak: 0.022, black: 0.014 };
 
 export function metrics(W: number, H: number, dpr = 1): Metrics {
@@ -77,14 +84,19 @@ export interface Unit {
   uw: number;
   uh: number;
   f: number;
+  k: number;
+  kb: number;
 }
 
 export function unit(p: FramePhoto): Unit {
   const a = aspectOf(p);
   const iw = a >= 1 ? a : 1;
   const ih = a >= 1 ? 1 : 1 / a;
-  const f = KF[frameOf(p)];
-  return { uw: iw + 2 * K + 2 * f, uh: ih + K + K * KB + 2 * f, f };
+  const fk = frameOf(p);
+  const f = KF[fk];
+  const k = KM[fk];
+  const kb = KBM[fk];
+  return { uw: iw + 2 * k + 2 * f, uh: ih + k + k * kb + 2 * f, f, k, kb };
 }
 
 export const printAspect = (p: FramePhoto) => {
@@ -99,7 +111,7 @@ export function fitS(p: FramePhoto, bw: number, bh: number): number {
 
 export function dims(p: FramePhoto, S: number) {
   const u = unit(p);
-  return { w: u.uw * S, h: u.uh * S, m: K * S, mb: K * KB * S, f: u.f * S };
+  return { w: u.uw * S, h: u.uh * S, m: u.k * S, mb: u.k * u.kb * S, f: u.f * S };
 }
 
 /** One placed print (centre, scale, rotation in degrees). */
@@ -119,22 +131,49 @@ function permutations<T>(a: T[]): T[][] {
   return out;
 }
 
+export interface SalonOpts {
+  /** 0..1 strength per photo (engine interest + relevance): the centre slot goes to a strong photo. */
+  weight?: (p: FramePhoto) => number;
+  /** Fraction of the box the hang may fill (< 1 leaves wall around it). */
+  breath?: number;
+}
+
 /**
  * Salon hang: columns on a shared centre line (rows when the frame is portrait). Tries every photo as
- * the centre piece and every arrangement of the rest, scoring size, symmetry and balance.
+ * the centre piece and every arrangement of the rest, scoring size, symmetry, balance and — when weights
+ * are given — how strong the photo in the largest slot is.
  */
-export function layoutSalon(photos: FramePhoto[], box: Rect, portrait: boolean | "auto"): Placed[] {
+export function layoutSalon(photos: FramePhoto[], box: Rect, portrait: boolean | "auto", opts: SalonOpts = {}): Placed[] {
   if (portrait === "auto") {
     // near-square frames: take whichever orientation hangs the prints larger
-    const a = layoutSalonDir(photos, box, false);
-    const b = layoutSalonDir(photos, box, true);
+    const a = layoutSalonDir(photos, box, false, opts);
+    const b = layoutSalonDir(photos, box, true, opts);
     const area = (xs: Placed[]) => xs.reduce((s, it) => s + dims(it.photo, it.S).w * dims(it.photo, it.S).h, 0);
     return area(b) > area(a) * 1.08 ? b : a;
   }
-  return layoutSalonDir(photos, box, portrait);
+  return layoutSalonDir(photos, box, portrait, opts);
 }
 
-function layoutSalonDir(photos: FramePhoto[], box: Rect, portrait: boolean): Placed[] {
+/** Bounding rectangle of placed prints. */
+export function boundsOf(items: Placed[]): Rect {
+  let x0 = Infinity,
+    y0 = Infinity,
+    x1 = -Infinity,
+    y1 = -Infinity;
+  for (const it of items) {
+    const d = dims(it.photo, it.S);
+    x0 = Math.min(x0, it.cx - d.w / 2);
+    y0 = Math.min(y0, it.cy - d.h / 2);
+    x1 = Math.max(x1, it.cx + d.w / 2);
+    y1 = Math.max(y1, it.cy + d.h / 2);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+function layoutSalonDir(photos: FramePhoto[], box0: Rect, portrait: boolean, opts: SalonOpts): Placed[] {
+  const breath = opts.breath ?? 1;
+  const box = { x: box0.x + (box0.w * (1 - breath)) / 2, y: box0.y + (box0.h * (1 - breath)) / 2, w: box0.w * breath, h: box0.h * breath };
+  const weight = opts.weight;
   const asp = (p: FramePhoto) => (portrait ? 1 / printAspect(p) : printAspect(p));
   const bw = portrait ? box.h : box.w;
   const bh = portrait ? box.w : box.h;
@@ -161,7 +200,15 @@ function layoutSalonDir(photos: FramePhoto[], box: Rect, portrait: boolean): Pla
       // print areas (unit-relative): avoid a tiny print stranded next to big ones
       const areas = cols.flatMap((c, k) => c.map((p) => ws[k]! * (ws[k]! / asp(p))));
       const small = Math.sqrt(Math.min(...areas) / Math.max(...areas));
-      const score = area * (1 - sym * 0.3) * (0.7 + 0.3 * thin) * (0.62 + 0.38 * small);
+      // the photograph in the biggest slot should earn it
+      let strong = 1;
+      if (weight && photos.length > 2) {
+        const flat = cols.flat();
+        let ti = 0;
+        for (let i = 1; i < areas.length; i++) if (areas[i]! > areas[ti]! * 1.01) ti = i;
+        strong = 0.72 + 0.56 * weight(flat[ti]!);
+      }
+      const score = area * (1 - sym * 0.3) * (0.7 + 0.3 * thin) * (0.62 + 0.38 * small) * strong;
       if (!best || score > best.score) best = { cols, hs, ws, total, scale, score };
     }
   }
@@ -234,6 +281,74 @@ export function layoutIntro(photos: FramePhoto[], m: Metrics): { items: Placed[]
   return { items, text: tb };
 }
 
+/**
+ * Par: an asymmetric pair — a lead print and a smaller companion with generous wall between them,
+ * the companion aligned to the lead's top line (or centred on it). Side by side on wide frames, stacked
+ * (companion tucked to one side) on tall ones, whichever hangs the lead larger. The wall label sits in the
+ * open wall next to/below the companion.
+ */
+export function layoutPair(
+  lead: FramePhoto,
+  comp: FramePhoto,
+  m: Metrics,
+  o: { side: "left" | "right"; align: "top" | "bottom"; label: { w: number; h: number } | null },
+): { items: Placed[]; label: (Rect & { align: "left" | "right" }) | null } {
+  const box = m.box;
+  const A = printAspect(lead);
+  const B = printAspect(comp);
+  const r = 0.6; // companion height (or width, stacked) relative to the lead
+  const gap = Math.max(m.pad * 1.6, m.W * 0.055);
+  const lab = o.label;
+  const lgap = Math.round(m.label * 0.9);
+  // side by side: the label goes under the companion (top-aligned) or above it (bottom-aligned)
+  const HL = Math.min(box.h * 0.94, (box.w * 0.96 - gap) / (A + r * B));
+  const sideArea = HL * HL * A;
+  // stacked: lead full width, companion below at r × width
+  const WL = Math.min(box.w * 0.94, (box.h * 0.96 - gap * 0.6) / (1 / A + r / B));
+  const stackArea = (WL * WL) / A;
+  const items: Placed[] = [];
+  let label: (Rect & { align: "left" | "right" }) | null = null;
+  if (sideArea >= stackArea * 0.95 || !m.narrow) {
+    const wl = HL * A;
+    const hc = HL * r;
+    const wc = hc * B;
+    const total = wl + gap + wc;
+    const x0 = box.x + (box.w - total) / 2;
+    const yl = box.y + (box.h - HL) / 2;
+    const leadX = o.side === "left" ? x0 : x0 + wc + gap;
+    const compX = o.side === "left" ? x0 + wl + gap : x0;
+    const compY = o.align === "top" ? yl : yl + HL - hc;
+    items.push({ photo: lead, cx: leadX + wl / 2, cy: yl + HL / 2, S: HL / unit(lead).uh, rot: 0 });
+    items.push({ photo: comp, cx: compX + wc / 2, cy: compY + hc / 2, S: hc / unit(comp).uh, rot: 0 });
+    if (lab && HL * (1 - r) >= lab.h + lgap) {
+      const lw = Math.max(wc, Math.min(lab.w, o.side === "left" ? box.x + box.w - compX : compX + wc - box.x));
+      const lx = o.side === "left" ? compX : compX + wc - lw;
+      const y = o.align === "top" ? compY + hc + lgap : compY - lgap - lab.h;
+      label = { x: lx, y, w: lw, h: lab.h, align: o.side === "left" ? "left" : "right" };
+    }
+    return { items, label };
+  }
+  const hl = WL / A;
+  const wc = WL * r;
+  const hc = wc / B;
+  const total = hl + gap * 0.6 + hc;
+  const y0 = box.y + (box.h - total) / 2;
+  const xl = box.x + (box.w - WL) / 2;
+  const compX = o.side === "left" ? xl + WL - wc : xl;
+  const compY = y0 + hl + gap * 0.6;
+  items.push({ photo: lead, cx: xl + WL / 2, cy: y0 + hl / 2, S: WL / unit(lead).uw, rot: 0 });
+  items.push({ photo: comp, cx: compX + wc / 2, cy: compY + hc / 2, S: wc / unit(comp).uw, rot: 0 });
+  if (lab) {
+    const room = o.side === "left" ? compX - lgap - box.x : box.x + box.w - (compX + wc + lgap);
+    if (room >= Math.min(lab.w, 150)) {
+      const lw = Math.min(lab.w, room);
+      const lx = o.side === "left" ? compX - lgap - lw : compX + wc + lgap;
+      label = { x: lx, y: compY + hc - lab.h, w: lw, h: lab.h, align: o.side === "left" ? "right" : "left" };
+    }
+  }
+  return { items, label };
+}
+
 /** Hero: one print with a caption column (or below it when narrow / captions off). */
 export function layoutHero(p: FramePhoto, m: Metrics, caption: boolean): { item: Placed; cap: Rect | null } {
   const box = m.box;
@@ -242,8 +357,9 @@ export function layoutHero(p: FramePhoto, m: Metrics, caption: boolean): { item:
     return { item: { photo: p, cx: box.x + box.w / 2, cy: box.y + box.h / 2, S, rot: 0 }, cap: null };
   }
   if (!m.narrow) {
-    const capW = Math.min(Math.max(box.w * 0.3, 240), 380 * m.u + 50);
-    const gap = m.pad * 1.2;
+    // a column wide enough for a two-line title at display size
+    const capW = Math.min(Math.max(box.w * 0.34, 270), 460 * m.u + 60);
+    const gap = m.pad * 1.3;
     const S = fitS(p, box.w - capW - gap, box.h);
     const d = dims(p, S);
     const x0 = box.x + (box.w - (d.w + gap + capW)) / 2;

@@ -100,6 +100,7 @@ export type ScreenState = "loading" | "empty" | "unknown_frame" | "error" | null
 export class StateHost {
   private el: HTMLElement;
   private offlineEl: HTMLElement;
+  private leaveTimer: ReturnType<typeof setTimeout> | null = null;
   constructor(chrome: HTMLElement) {
     this.el = document.createElement("div");
     this.el.className = "k-state";
@@ -112,10 +113,19 @@ export class StateHost {
   }
 
   set(state: ScreenState, params: { user?: string } = {}): void {
+    if (this.leaveTimer) clearTimeout(this.leaveTimer);
+    this.leaveTimer = null;
     if (!state) {
-      this.el.hidden = true;
+      if (this.el.hidden) return;
+      // fade out (the first scene is already hanging underneath)
+      this.el.dataset.leaving = "";
+      this.leaveTimer = setTimeout(() => {
+        this.el.hidden = true;
+        delete this.el.dataset.leaving;
+      }, 450);
       return;
     }
+    delete this.el.dataset.leaving;
     const msg =
       state === "loading"
         ? t("state.loading")

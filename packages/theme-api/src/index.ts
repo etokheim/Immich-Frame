@@ -111,6 +111,17 @@ export interface EngineServices {
   readonly effects: EffectOverlay | null;
   /** Average colour of a photo as sRGB 0..1 (tiny downsample, cached). Null if unavailable. */
   colorOf(photo: FramePhoto): Promise<[number, number, number] | null>;
+  /**
+   * Visual interest 0..1 of the decoded photo (contrast, colourfulness and detail from the same tiny
+   * downsample as colorOf; cached). Use it to give the largest slot to the strongest photo. Null if unavailable.
+   */
+  interestOf(photo: FramePhoto): Promise<number | null>;
+  /**
+   * Instant placeholder (data URL decoded from `photo.thumbhash`, cached), or null. On the first scene the
+   * engine does not wait long for previews when every photo has one: hang the placeholder and swap in
+   * `image(photo)` when it resolves.
+   */
+  placeholder(photo: FramePhoto): string | null;
   /** Like/comment counts for a photo; null when activity is disabled or unavailable. Cached by the engine. */
   activity(photo: FramePhoto): Promise<ActivitySummary | null>;
   /** Seeded RNG (deterministic in the harness). */

@@ -44,14 +44,37 @@ const MAKERS = [L, P, S];
 const mixed = (n: number, offset = 0) => Array.from({ length: n }, (_, i) => MAKERS[(i + offset) % 3]!(`p${i}`));
 
 describe("planScenes", () => {
-  it("chunks into hangs of 2–5 and never strands a single photo", () => {
-    for (let n = 2; n <= 40; n++) {
-      for (let k = 0; k < 10; k++) {
-        const sizes = chunkSizes(n, rnd);
-        expect(sizes.reduce((a, b) => a + b, 0)).toBe(n);
-        expect(sizes.every((s) => s >= 2 && s <= 5)).toBe(true);
+  it("chunks into hangs of 2..max and never strands a single photo", () => {
+    for (const max of [4, 5]) {
+      for (let n = 2; n <= 40; n++) {
+        for (let k = 0; k < 10; k++) {
+          const sizes = chunkSizes(n, rnd, max);
+          expect(sizes.reduce((a, b) => a + b, 0)).toBe(n);
+          expect(sizes.every((s) => s >= 2 && s <= max)).toBe(true);
+        }
       }
     }
+  });
+
+  it("walls hold at most 4 prints unless the frame is large; pairs show up for breathing room", () => {
+    const kinds = new Set<string>();
+    for (let k = 0; k < 20; k++) {
+      for (const p of planChapter(chapter(mixed(12, k)), env)) {
+        if (p.kind === "salong") expect(p.photos.length).toBeLessThanOrEqual(4);
+        kinds.add(p.kind);
+      }
+      const big = planChapter(chapter(mixed(12, k)), { ...env, maxPerWall: 5 });
+      for (const p of big) expect(p.photos.length).toBeLessThanOrEqual(5);
+    }
+    expect(kinds.has("par") || kinds.has("diptyk")).toBe(true);
+    expect(kinds.has("hovud")).toBe(true);
+  });
+
+  it("generic mixes carry no title; named chapters do", () => {
+    for (const p of planChapter({ ...chapter(mixed(6)), info: { ...chapter([]).info, kind: "mix", title: null, album: null } }, env)) {
+      expect((p.data as { placard: unknown }).placard).toBeNull();
+    }
+    for (const p of planChapter(chapter(mixed(6)), env)) expect((p.data as { placard: { title: string } }).placard.title).toBe("«Hytta»");
   });
 
   it("covers every photo, every size 1..12 and orientation mix, mostly with several prints", () => {
@@ -64,7 +87,7 @@ describe("planScenes", () => {
         const ids = new Set(plans.flatMap((p) => p.photos.map((x) => x.id)));
         expect(ids.size).toBe(n);
         for (const p of plans) {
-          expect(["salong", "diptyk", "hovud"]).toContain(p.kind);
+          expect(["salong", "par", "diptyk", "hovud"]).toContain(p.kind);
           expect(p.photos.length).toBeGreaterThan(0);
           expect(p.photos.length).toBeLessThanOrEqual(5);
           if (p.kind === "hovud") expect(p.photos).toHaveLength(1);
@@ -92,7 +115,9 @@ describe("planScenes", () => {
     expect(plans[0]!.kind).toBe("nye-bilete");
     expect(plans[0]!.photos).toHaveLength(5);
     expect(plans[1]!.kind).toBe("salong");
-    expect(plans[1]!.photos.map((p) => p.id)).toEqual(plans[0]!.photos.map((p) => p.id));
+    // the wall re-hangs the delivered prints (at most four on an ordinary frame)
+    expect(plans[1]!.photos.map((p) => p.id)).toEqual(plans[0]!.photos.slice(0, plans[1]!.photos.length).map((p) => p.id));
+    expect(plans[1]!.photos.length).toBeGreaterThanOrEqual(3);
     expect(new Set(plans.flatMap((p) => p.photos.map((x) => x.id))).size).toBe(7);
   });
 

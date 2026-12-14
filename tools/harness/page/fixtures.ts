@@ -117,7 +117,7 @@ export const chapters: Chapter[] = [
   },
   {
     id: "c-mix",
-    info: info("mix", { title: "Frå alle albuma" }),
+    info: info("mix"),
     photos: [P(29), P(40), P(12), P(31), P(59), P(36), P(57), P(11)],
     themeOverride: null,
   },

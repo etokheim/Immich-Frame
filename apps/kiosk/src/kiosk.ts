@@ -148,6 +148,8 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   };
   const onTransition = (running: boolean) => {
     if (running) {
+      // the first scene hangs under a fading loading screen rather than behind it
+      if (lastState === "loading") states.set(null);
       fpsFrames = 0;
       fpsStart = performance.now();
       cancelAnimationFrame(fpsRaf);

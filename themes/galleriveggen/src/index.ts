@@ -6,8 +6,8 @@ import serifUrl from "../fonts/cormorant-garamond-latin.woff2?url";
 import serifItalicUrl from "../fonts/cormorant-garamond-italic-latin.woff2?url";
 import sansUrl from "../fonts/inter-latin.woff2?url";
 import { metrics, type Metrics } from "./geometry.js";
-import { planChapter, SCENE_KINDS } from "./plan.js";
-import { buildScene, fillLikes, GvScene, HEART, type BuildEnv } from "./scene.js";
+import { meaningful, planChapter, SCENE_KINDS, type PlanData } from "./plan.js";
+import { buildScene, GvScene, HEART, strength, type BuildEnv } from "./scene.js";
 import { TRANSITIONS, trCrossfade, trHang, trInk, trRehang, trSweep, type TransitionName, type TrEnv } from "./transitions.js";
 
 const UNICODE = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
@@ -55,20 +55,24 @@ function create(ctx: ThemeContext): ThemeInstance {
     <div class="gv-light" data-l="0"></div><div class="gv-light" data-l="1"></div>
     <div class="gv-scenes"></div>
     <div class="gv-sweep"></div>
-    <div class="gv-card" hidden><div class="gv-kicker gv-accent gv-card-k"></div><div class="gv-display gv-card-t"></div></div>
+    <div class="gv-card" hidden><div class="gv-card-k"></div><div class="gv-display gv-card-t"></div></div>
     <header class="gv-mast">
-      <div class="gv-placard"><div class="gv-kicker gv-pk"></div><div class="gv-pt"></div></div>
-      <div class="gv-clock"><div class="gv-time"></div><div class="gv-kicker gv-day"></div></div>
+      <div class="gv-placard"><div class="gv-pt"></div></div>
+      <div class="gv-clock"><div class="gv-time"></div><div class="gv-day"></div></div>
     </header>`;
   const scenesEl = root.querySelector<HTMLElement>(".gv-scenes")!;
   const sweep = root.querySelector<HTMLElement>(".gv-sweep")!;
   const placard = root.querySelector<HTMLElement>(".gv-placard")!;
   const card = root.querySelector<HTMLElement>(".gv-card")!;
 
-  /** Title card for a chapter boundary (blekk). */
+  /**
+   * Title card for a chapter boundary (blekk) — only for chapters that mean something (not a generic mix)
+   * and only when the first scene does not already carry its own big title (nye-bilete, ein-dag-som-i-dag).
+   */
   function setCard(plan: ScenePlan, chapter: TransitionContext["chapter"]) {
     const info = chapter.info;
-    const data = (plan.data ?? {}) as { placard?: { kicker: string; title: string } | null };
+    if (!meaningful(chapter) || plan.kind === "nye-bilete" || plan.kind === "ein-dag-som-i-dag") return false;
+    const data = (plan.data ?? {}) as PlanData;
     let kicker = data.placard?.kicker ?? "";
     let title = data.placard?.title ?? info.title ?? "";
     if (info.kind === "on_this_day") {
@@ -78,11 +82,12 @@ function create(ctx: ThemeContext): ThemeInstance {
       kicker = engine.t("chapter.today");
       title = info.uploader ? engine.t("chapter.newFrom", { name: info.uploader.name }) : engine.t("chapter.new");
     }
+    if (!title.trim()) return false;
     card.querySelector(".gv-card-k")!.textContent = kicker;
     card.querySelector(".gv-card-t")!.textContent = title;
     const fs = Math.min(96 * m.u + 8, (m.W * 0.8) / Math.max(6, title.length * 0.42));
     (card.querySelector(".gv-card-t") as HTMLElement).style.fontSize = `${fs.toFixed(1)}px`;
-    return !!title;
+    return true;
   }
   const lights = [...root.querySelectorAll<HTMLElement>(".gv-light")];
   let lightIdx = 0;
@@ -105,20 +110,16 @@ function create(ctx: ThemeContext): ThemeInstance {
   tick();
 
   function setPlacard(plan: ScenePlan, animate: boolean) {
-    const data = (plan.data ?? {}) as { placard?: { kicker: string; title: string } | null };
-    const p = data.placard ?? null;
-    const pk = placard.querySelector(".gv-pk")!;
+    const data = (plan.data ?? {}) as PlanData;
     const pt = placard.querySelector(".gv-pt")!;
-    const k = p?.kicker ?? "";
-    const t = p?.title ?? "";
-    if (pk.textContent === k && pt.textContent === t) return;
+    // only the chapter's name (album / occasion); generic mixes carry no header text
+    const t = data.placard?.title ?? "";
+    if (pt.textContent === t) return;
     if (!animate) {
-      pk.textContent = k;
       pt.textContent = t;
       return;
     }
     void engine.animate(placard, [{ opacity: 1 }, { opacity: 0, transform: "translateY(-4px)" }], { duration: 350, easing: "ease-in", fill: "forwards", essential: true }).then(() => {
-      pk.textContent = k;
       pt.textContent = t;
       for (const a of placard.getAnimations()) a.cancel();
       void engine.animate(placard, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 700, delay: 500, easing: "cubic-bezier(.16,.84,.3,1)", fill: "backwards", essential: true });
@@ -163,22 +164,39 @@ function create(ctx: ThemeContext): ThemeInstance {
   let current: GvScene | null = null;
   let currentChapter: TransitionContext["chapter"] | null = null;
   let currentDwell = 9000;
+  /** Interest per photo id seen so far (bounded: cleared when it grows large). */
+  const interestSeen = new Map<string, number | null>();
 
-  async function build(plan: ScenePlan, chapter: TransitionContext["chapter"] | null): Promise<GvScene> {
+  async function build(plan: ScenePlan, chapter: TransitionContext["chapter"] | null, first: boolean): Promise<GvScene> {
+    const data = (plan.data ?? {}) as PlanData;
+    // hero echo: the strongest print of the previous wall gets the big slot (its image is decoded already)
+    if (plan.kind === "hovud" && data.heroFrom && data.heroFrom.length > 1) {
+      const scored = await Promise.all(data.heroFrom.map(async (p) => ({ p, s: strength(p, await engine.interestOf(p)) })));
+      const best = scored.reduce((a, b) => (b.s > a.s + 0.02 ? b : a));
+      plan.photos = [best.p];
+    }
     const images = new Map<string, HTMLImageElement>();
+    if (interestSeen.size > 400) interestSeen.clear();
+    const interest = interestSeen;
+    // first scene with thumbhashes: do not wait for slow previews, hang placeholders and swap them in later
+    const quick = first && plan.photos.every((p) => !!engine.placeholder(p));
     await Promise.all(
-      plan.photos.map((p) =>
-        engine.image(p).then(
-          (img) => images.set(p.id, img),
+      plan.photos.map((p) => {
+        const load = engine.image(p).then(
+          async (img) => {
+            images.set(p.id, img);
+            interest.set(p.id, await engine.interestOf(p));
+          },
           () => {},
-        ),
-      ),
+        );
+        return quick ? Promise.race([load, new Promise<void>((r) => setTimeout(r, 120))]) : load;
+      }),
     );
-    const env: BuildEnv = { engine, settings, chapter, images };
+    const env: BuildEnv = { engine, settings, chapter, images, interest };
     return buildScene(plan, m, env);
   }
 
-  function chooseTransition(from: GvScene | null, nx: GvScene, tctx: TransitionContext): TransitionName {
+  function chooseTransition(from: GvScene | null, nx: GvScene, tctx: TransitionContext, cardOk: boolean): TransitionName {
     const hint = tctx.hint as TransitionName | undefined;
     if (hint === "cut") return "cut";
     if (settings.motion === "ingen") return from ? "krossfade" : "cut";
@@ -189,7 +207,9 @@ function create(ctx: ThemeContext): ThemeInstance {
       return hint;
     }
     if (!from) return tctx.chapterStart && engine.effects ? "blekk" : "heng";
-    if (tctx.chapterStart) return engine.effects ? "blekk" : "lyssveip";
+    // the wash is a chapter marker: only when the new chapter is named (title card or its own title scene)
+    const titled = cardOk || nx.kind === "nye-bilete" || nx.kind === "ein-dag-som-i-dag";
+    if (tctx.chapterStart && titled) return engine.effects ? "blekk" : "lyssveip";
     const shared = [...nx.prints.keys()].filter((id) => from.prints.has(id)).length;
     if (shared > 0) return "omheng";
     // alternate the two wall-level transitions, with a bias towards re-hanging
@@ -197,15 +217,19 @@ function create(ctx: ThemeContext): ThemeInstance {
     return pick;
   }
 
+  let entered = 0;
   return {
     planScenes(chapter) {
-      return planChapter(chapter, { random: () => engine.random(), t: (k, p) => engine.t(k as never, p) });
+      // five prints on a wall only on the largest frames; elsewhere at most four
+      const maxPerWall = vp.width >= 1300 && vp.height >= 900 ? 5 : 4;
+      return planChapter(chapter, { random: () => engine.random(), t: (k, p) => engine.t(k as never, p), maxPerWall });
     },
 
     async enter(plan, tctx) {
       const from = (tctx.from as GvScene | null) ?? null;
-      const nx = await build(plan, tctx.chapter);
-      const tr = chooseTransition(from, nx, tctx);
+      const nx = await build(plan, tctx.chapter, entered++ === 0);
+      const cardOk = tctx.chapterStart && !!from && setCard(plan, tctx.chapter);
+      const tr = chooseTransition(from, nx, tctx, cardOk);
       lastTr = tr;
       root.dataset.tr = tr;
       from?.stopAmbient();
@@ -229,7 +253,7 @@ function create(ctx: ThemeContext): ThemeInstance {
       const inkColors: [number, number, number][] = tintNow
         ? [mixRgb([0.985, 0.97, 0.94], tintNow, 0.22), mixRgb([0.93, 0.9, 0.85], tintNow, 0.38), mixRgb([0.86, 0.81, 0.74], tintNow, 0.32)]
         : INK;
-      const hasCard = tr === "blekk" && setCard(plan, tctx.chapter);
+      const hasCard = tr === "blekk" && cardOk;
       const env: TrEnv = { engine, root, sweep, signal: tctx.signal, W: m.W, H: m.H, inkColors, card: hasCard ? card : null };
       if (tr !== "blekk") void tintP.then(setLight);
       try {
@@ -279,10 +303,11 @@ function create(ctx: ThemeContext): ThemeInstance {
       // rebuild synchronously from the decoded images already on the wall: no flash, no transition
       const images = new Map<string, HTMLImageElement>();
       for (const r of old.prints.values()) {
-        const img = r.el.querySelector("img");
+        const imgs = r.el.querySelectorAll<HTMLImageElement>("img:not(.gv-thumb)");
+        const img = imgs[imgs.length - 1];
         if (img) images.set(r.photo.id, img);
       }
-      void buildScene(old.plan, m, { engine, settings, chapter: currentChapter, images }).then((nx) => {
+      void buildScene(old.plan, m, { engine, settings, chapter: currentChapter, images, interest: interestSeen }).then((nx) => {
         old.stopAmbient();
         // swap internals into the same handle so the engine's reference stays valid
         old.el.replaceWith(nx.el);
@@ -302,7 +327,6 @@ function create(ctx: ThemeContext): ThemeInstance {
       if (!sc || !activity.assetId) return;
       const rec = sc.prints.get(activity.assetId);
       if (!rec) return;
-      fillLikes(rec, engine);
       if (activity.type !== "like") return;
       const h = document.createElement("div");
       h.className = "gv-pop-heart";

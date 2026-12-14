@@ -155,13 +155,27 @@ body {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: radial-gradient(120% 90% at 50% 8%, #f5f0e7, #e9e1d4 50%, #d9cfbf);
+  background: var(--chrome-scrim, radial-gradient(120% 90% at 50% 8%, #f5f0e7, #e9e1d4 50%, #d9cfbf));
+  transition: opacity 0.42s ease;
+}
+.k-state[data-leaving] {
+  opacity: 0;
 }
 .k-state-card {
   max-width: 30em;
   text-align: center;
-  font: 500 clamp(20px, 2.6vw, 30px) / 1.35 var(--chrome-font-display);
-  color: var(--chrome-fg);
+  font: italic 500 clamp(22px, 2.8vw, 34px) / 1.35 var(--chrome-font-display);
+  color: var(--chrome-muted, var(--chrome-fg));
+}
+/* a quick boot never flashes the words: they arrive only if loading actually takes a while */
+.k-state[data-state="loading"] .k-state-card p {
+  animation: k-arrive 0.9s ease 0.8s both;
+}
+@keyframes k-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 .k-state-mark {
   width: 56px;
