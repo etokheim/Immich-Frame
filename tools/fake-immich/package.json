@@ -1,0 +1,16 @@
+{
+  "name": "@frame/fake-immich",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "dev": "tsx watch src/cli.ts"
+  },
+  "dependencies": {
+    "hono": "^4.12.0",
+    "@hono/node-server": "^2.1.3",
+    "@frame/immich-types": "*"
+  },
+  "devDependencies": {}
+}

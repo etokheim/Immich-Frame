@@ -1,0 +1,35 @@
+import { z } from 'zod';
+import type { CreateActivityRequest, ControlCommand, FrameSettings, FrameStatusReport, ShownReport } from '@frame/shared';
+const name = z.string().trim().min(1).max(120);
+const id = z.string().min(1).max(120);
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const credentials = z.strictObject({username: z.string().trim().min(1).max(64), password: z.string().min(10).max(256)});
+export const createUser = credentials.extend({role: z.enum(['admin','user']).default('user')});
+export const createFrame = z.strictObject({name});
+export const frameSettings = z.strictObject({themeId: id, tempo: z.enum(['roleg','normal','livleg']), motion: z.enum(['full','redusert','ingen']),
+  captions: z.boolean(), matchContent: z.boolean(),
+  evening: z.strictObject({enabled: z.boolean(), start: time, end: time, themeId: id, dim: z.number().min(0).max(1)}),
+  timeZone: z.string().max(120).refine(zone => {
+    try { new Intl.DateTimeFormat(undefined, {timeZone: zone}); return !/^[+-]/.test(zone); } catch { return false; }
+  }),
+}) satisfies z.ZodType<FrameSettings>;
+export const framePatch = z.strictObject({name: name.optional(), settings: frameSettings.optional()});
+export const immichSettings = z.strictObject({url: z.url({protocol: /^https?$/}).max(2048).refine(raw => {
+  const u = new URL(raw); return !u.username && !u.password && !u.search && !u.hash;
+}).optional(), apiKey: z.string().trim().min(1).max(512)});
+export const albumPatch = z.strictObject({excluded: z.boolean().optional(), themeId: id.nullable().optional()});
+export const activityCreate = z.strictObject({assetId: id, type: z.enum(['comment','like']), comment: z.string().trim().min(1).max(2000).optional()})
+  .refine(a => a.type !== 'comment' || !!a.comment) satisfies z.ZodType<CreateActivityRequest>;
+export const statusReport = z.strictObject({viewport: z.strictObject({width: z.number().min(0), height: z.number().min(0), dpr: z.number().positive()}),
+  themeId: id, chapterId: id.nullable(), visibleAssetIds: z.array(id).max(64), fps: z.number().min(0).nullable(), userAgent: z.string().max(1024), evening: z.boolean()}) satisfies z.ZodType<FrameStatusReport>;
+export const shownReport = z.strictObject({assetIds: z.array(id).max(64), at: z.iso.datetime({offset: true})}) satisfies z.ZodType<ShownReport>;
+export const command = z.discriminatedUnion('cmd', [
+  z.strictObject({cmd: z.literal('pause')}),
+  z.strictObject({cmd: z.literal('resume')}),
+  z.strictObject({cmd: z.literal('next')}),
+  z.strictObject({cmd: z.literal('show_new')}),
+  z.strictObject({cmd: z.literal('reload')}),
+  z.strictObject({cmd: z.literal('evening'), value: z.boolean().nullable()}),
+  z.strictObject({cmd: z.literal('theme'), value: id.nullable()}),
+  z.strictObject({cmd: z.literal('dim'), value: z.number().min(0).max(1)}),
+]) satisfies z.ZodType<ControlCommand>;

@@ -1,0 +1,16 @@
+{
+  "name": "@frame/live-smoke",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@frame/shared": "*",
+    "@frame/server": "*",
+    "@frame/fake-immich": "*",
+    "@hono/node-server": "^2.1.3"
+  },
+  "devDependencies": {}
+}
