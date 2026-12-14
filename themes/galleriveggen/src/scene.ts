@@ -190,11 +190,25 @@ function wallLabel(photos: FramePhoto[], m: Metrics, e: EngineServices): { html:
   const title = dateSpan(photos, e);
   if (!title) return null;
   const sub = labelSub(photos, e);
-  const fsT = m.label * 1.3;
-  const fsS = Math.max(16, m.label * 0.92);
+  const fsT = m.label * 1.35;
+  const fsS = Math.max(17, m.label);
   const w = Math.min(Math.max(title.length * fsT * 0.48, (sub?.length ?? 0) * fsS * 0.56) + 8, 440 * m.u + 40, m.box.w);
   const h = Math.ceil(fsT * 1.15 + (sub ? fsS * 1.35 + m.label * 0.3 : 0));
   return { html: `<div class="gv-lt">${esc(title)}</div>${sub ? `<div class="gv-ls">${esc(sub)}</div>` : ""}`, w, h };
+}
+
+/**
+ * Optical centre: hang the group (plus `below` px of label under it) on the viewport's centre line rather
+ * than the centre of the box under the masthead, as far as the box allows. Returns the shift applied.
+ */
+function recentre(items: Placed[], m: Metrics, below: number): number {
+  if (!items.length) return 0;
+  const b = boundsOf(items);
+  const h = b.h + below;
+  const y = Math.max(m.box.y, Math.min(m.H / 2 - h / 2, m.box.y + m.box.h - h));
+  const dy = y - b.y;
+  for (const it of items) it.cy += dy;
+  return dy;
 }
 
 /** 0..1 "deserves the big slot": the engine's interest measure plus relevance (people, new). */
@@ -261,23 +275,33 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
     const lgap = Math.round(m.label * 0.9);
     const box = lab ? { ...m.box, h: m.box.h - lab.h - lgap } : m.box;
     const items = layoutSalon(plan.photos, box, m.portrait ? true : m.narrow ? "auto" : false, { weight, breath: plan.photos.length <= 3 ? 0.92 : 0.97 });
+    recentre(items, m, lab ? lab.h + lgap : 0);
     for (const it of items) add(it, sc.el);
     if (lab && items.length) {
+      // centred under the whole hang, so it reads as the group's label rather than one print's caption
       const b = boundsOf(items);
-      const w = Math.min(lab.w, m.box.w);
-      const x = Math.max(m.box.x, Math.min(b.x + b.w - w, m.box.x + m.box.w - w));
-      addText(textBox("gv-wlabel", { x, y: b.y + b.h + lgap, w, h: 0 }, lab.html));
+      const w = Math.min(Math.max(lab.w, b.w * 0.5), m.box.w);
+      const x = Math.max(m.box.x, Math.min(b.x + b.w / 2 - w / 2, m.box.x + m.box.w - w));
+      const el = addText(textBox("gv-wlabel", { x, y: b.y + b.h + lgap, w, h: 0 }, lab.html));
+      el.style.textAlign = "center";
     }
   } else if (kind === "par") {
     // lead = the stronger photograph
     const [a, b] = plan.photos as [FramePhoto, FramePhoto];
     const [lead, comp] = weight(b) > weight(a) + 0.04 ? [b, a] : [a, b];
     const lab = caps ? wallLabel(plan.photos, m, e) : null;
-    const L = layoutPair(lead, comp, m, { side: data.lead ?? "left", align: data.align ?? "top", label: lab ? { w: lab.w, h: lab.h } : null });
-    for (const it of L.items) add(it, sc.el);
-    if (lab && L.label) {
-      const el = addText(textBox("gv-wlabel", { ...L.label, h: 0 }, lab.html));
-      el.style.textAlign = L.label.align;
+    const lgap = Math.round(m.label * 0.9);
+    // same label system as the salon: one plate centred under the whole pair
+    const mp = lab ? { ...m, box: { ...m.box, h: m.box.h - lab.h - lgap } } : m;
+    const items = layoutPair(lead, comp, mp, { side: data.lead ?? "left", align: data.align ?? "top" });
+    recentre(items, m, lab ? lab.h + lgap : 0);
+    for (const it of items) add(it, sc.el);
+    if (lab) {
+      const b = boundsOf(items);
+      const w = Math.min(Math.max(lab.w, b.w * 0.5), m.box.w);
+      const x = Math.max(m.box.x, Math.min(b.x + b.w / 2 - w / 2, m.box.x + m.box.w - w));
+      const el = addText(textBox("gv-wlabel", { x, y: b.y + b.h + lgap, w, h: 0 }, lab.html));
+      el.style.textAlign = "center";
     }
   } else if (kind === "diptyk") {
     const { items, caps: capRects } = layoutDiptych(plan.photos.slice(0, 2), m, caps);
@@ -297,22 +321,29 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
   } else if (kind === "hovud") {
     const p = plan.photos[0]!;
     const { item, cap } = layoutHero(p, m, caps);
+    if (!m.narrow) {
+      const dy = recentre([item], m, 0);
+      if (cap) cap.y += dy;
+    }
     add(item, sc.el, { kb: true });
     if (cap) {
       const yrs = yearsAgo(p, now);
       const when = p.takenAt && yrs > 0 ? e.yearsAgoLabel(yrs) : p.isNew ? e.t("badge.newToday") : e.t("time.thisYear");
       const people = p.people.length > 0;
-      const title = photoTitle(p, e);
-      const fromAlbum = !people && !p.place?.city;
+      const named = people || !!p.place?.city;
+      // without people or a place, the date is the title (the album already stands in the masthead)
+      const title = named ? photoTitle(p, e) : p.takenAt ? e.formatTakenDate(p.takenAt) : photoTitle(p, e);
+      const albumInMast = data.placard?.title === `«${p.albumName}»`;
+      const showAlbum = !albumInMast;
       // display size that keeps the title to about two lines in the column (Cormorant ≈ 0.43 em per glyph)
       const lines = title.length > 16 ? 2 : 1;
       const fit = (lines * cap.w) / (0.43 * Math.max(6, title.length));
       const fs = Math.max(m.label * 1.5, Math.min(56 * m.u + 8, fit, m.narrow ? 44 : 999));
       const credit = p.uploader
-        ? `<div class="gv-meta">${avatar(p.uploader.name, p.uploader.id)}<span>${esc(e.t("photo.sharedBy", { name: "" }).trim())} <b>${esc(p.uploader.name)}</b>${fromAlbum ? "" : `<br><span class="gv-album">«${esc(p.albumName)}»</span>`}</span></div>`
-        : fromAlbum
-          ? ""
-          : `<div class="gv-meta"><span class="gv-album">«${esc(p.albumName)}»</span></div>`;
+        ? `<div class="gv-meta">${avatar(p.uploader.name, p.uploader.id)}<span>${esc(e.t("photo.sharedBy", { name: "" }).trim())} <b>${esc(p.uploader.name)}</b>${showAlbum ? `<br><span class="gv-album">«${esc(p.albumName)}»</span>` : ""}</span></div>`
+        : showAlbum
+          ? `<div class="gv-meta"><span class="gv-album">«${esc(p.albumName)}»</span></div>`
+          : "";
       const el = addText(
         textBox(
           "gv-cap",
@@ -321,7 +352,7 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
            <div class="gv-when">${esc(when)}</div>
            <h2 class="gv-display" ${display(fs)}>${esc(nbsp(title))}</h2>
            <div class="gv-rule"></div>
-           ${p.takenAt ? `<div class="gv-date-l">${esc(e.formatTakenDate(p.takenAt))}</div>` : ""}
+           ${p.takenAt && named ? `<div class="gv-date-l">${esc(e.formatTakenDate(p.takenAt))}</div>` : ""}
            ${credit}
            <div class="gv-stats" hidden></div>`,
         ),

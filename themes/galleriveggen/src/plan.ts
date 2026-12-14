@@ -9,7 +9,7 @@ export interface PlanData {
   /** Chapter title for the masthead placard (null for generic mixes: they carry no title at all). */
   placard: { kicker: string; title: string } | null;
   /** One frame finish for the whole chapter (calmer than mixing finishes on one wall). */
-  frame?: "none" | "oak" | "black";
+  frame?: "none" | "oak" | "black" | "walnut";
   /** Hero/diptych follow-up of photos from the previous scene (re-hang continuity). */
   echo?: boolean;
   /** Hero echo: the theme picks the most interesting of these once they are decoded. */
@@ -131,13 +131,13 @@ function planChapterInner(chapter: Chapter, env: PlanEnv): ScenePlan[] {
   return hangs(photos, placard, rnd, max);
 }
 
-/** Frame finish per chapter: archival black for memories, float mounts for fresh prints, else by id. */
-export function frameFor(chapter: Chapter): "none" | "oak" | "black" {
+/** Frame finish per chapter: archival black for memories, light oak for fresh prints, else by id. */
+export function frameFor(chapter: Chapter): "none" | "oak" | "black" | "walnut" {
   if (chapter.info.kind === "on_this_day") return "black";
-  if (chapter.info.kind === "new") return "none";
+  if (chapter.info.kind === "new") return "oak";
   let h = 0;
   for (let i = 0; i < chapter.id.length; i++) h = (h * 31 + chapter.id.charCodeAt(i)) >>> 0;
-  return (["oak", "none", "black"] as const)[h % 3]!;
+  return (["oak", "walnut", "black"] as const)[h % 3]!;
 }
 
 /** Two photos: an asymmetric pair (lead + companion), or an equal diptych when both are portraits. */

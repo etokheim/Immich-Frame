@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Chapter, FramePhoto } from "@frame/shared";
 import { t } from "@frame/shared/i18n";
 import { chunkSizes, planChapter } from "../src/plan.js";
-import { dims, layoutDiptych, layoutIntro, layoutOtd, layoutSalon, metrics } from "../src/geometry.js";
+import { dims, layoutDiptych, layoutIntro, layoutOtd, layoutPair, layoutSalon, metrics } from "../src/geometry.js";
 
 let seed = 1;
 const rnd = () => {
@@ -172,6 +172,17 @@ describe("layouts fit every target viewport", () => {
       for (const it of dip.items) {
         const d = dims(it.photo, it.S);
         expect(inside({ x: it.cx - d.w / 2, y: it.cy - d.h / 2, w: d.w, h: d.h }, W, H)).toBe(true);
+      }
+      for (const [a, b] of [[L("a"), P("b")], [P("a"), L("b")], [L("a"), L("b")], [S("a"), L("b")]] as const) {
+        for (const side of ["left", "right"] as const) {
+          const items = layoutPair(a, b, m, { side, align: "top" });
+          const [da, db] = items.map((it) => dims(it.photo, it.S));
+          for (const [it, d] of [[items[0]!, da!], [items[1]!, db!]] as const) {
+            expect(inside({ x: it.cx - d.w / 2, y: it.cy - d.h / 2, w: d.w, h: d.h }, W, H)).toBe(true);
+          }
+          // the companion is clearly smaller than the lead
+          expect(db!.w * db!.h).toBeLessThan(da!.w * da!.h * 0.8);
+        }
       }
       const intro = layoutIntro(mixed(5), m);
       expect(inside(intro.text, W, H)).toBe(true);

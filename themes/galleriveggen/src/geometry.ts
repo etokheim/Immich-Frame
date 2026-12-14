@@ -5,7 +5,7 @@
  */
 import type { FramePhoto } from "@frame/shared";
 
-export type FrameKind = "none" | "oak" | "black";
+export type FrameKind = "none" | "oak" | "black" | "walnut";
 
 export interface Rect {
   x: number;
@@ -36,12 +36,12 @@ export interface Metrics {
  * weighted bottom; the frameless float mount is a thin white border — closer to a real print than a card.
  * No dates live on the mat any more (one wall label per scene instead), so the bottom needs no extra room.
  */
-const KM: Record<FrameKind, number> = { none: 0.034, oak: 0.072, black: 0.072 };
-const KBM: Record<FrameKind, number> = { none: 1, oak: 1.22, black: 1.22 };
+const KM: Record<FrameKind, number> = { none: 0.034, oak: 0.072, black: 0.072, walnut: 0.072 };
+const KBM: Record<FrameKind, number> = { none: 1, oak: 1.22, black: 1.22, walnut: 1.22 };
 /** @deprecated kept for callers that need a typical mount: the framed value. */
 export const K = KM.oak;
 export const KB = KBM.oak;
-const KF: Record<FrameKind, number> = { none: 0, oak: 0.022, black: 0.014 };
+const KF: Record<FrameKind, number> = { none: 0, oak: 0.022, black: 0.014, walnut: 0.02 };
 
 export function metrics(W: number, H: number, dpr = 1): Metrics {
   const u = Math.max(0.44, Math.min(1.25, Math.min(W / 1280, H / 720)));
@@ -74,7 +74,7 @@ export function frameOf(photo: FramePhoto): FrameKind {
   if (frameStyle) return frameStyle;
   let h = 0;
   for (let i = 0; i < photo.id.length; i++) h = (h * 33 + photo.id.charCodeAt(i)) >>> 0;
-  const kinds: FrameKind[] = ["none", "oak", "black", "none", "black"];
+  const kinds: FrameKind[] = ["oak", "walnut", "black", "oak", "black"];
   return kinds[h % kinds.length]!;
 }
 
@@ -283,70 +283,47 @@ export function layoutIntro(photos: FramePhoto[], m: Metrics): { items: Placed[]
 
 /**
  * Par: an asymmetric pair — a lead print and a smaller companion with generous wall between them,
- * the companion aligned to the lead's top line (or centred on it). Side by side on wide frames, stacked
- * (companion tucked to one side) on tall ones, whichever hangs the lead larger. The wall label sits in the
- * open wall next to/below the companion.
+ * the companion aligned to the lead's top or bottom line. Side by side on wide frames, stacked
+ * (companion tucked to one side) on tall ones, whichever hangs the lead larger.
  */
-export function layoutPair(
-  lead: FramePhoto,
-  comp: FramePhoto,
-  m: Metrics,
-  o: { side: "left" | "right"; align: "top" | "bottom"; label: { w: number; h: number } | null },
-): { items: Placed[]; label: (Rect & { align: "left" | "right" }) | null } {
+export function layoutPair(lead: FramePhoto, comp: FramePhoto, m: Metrics, o: { side: "left" | "right"; align: "top" | "bottom" }): Placed[] {
   const box = m.box;
   const A = printAspect(lead);
   const B = printAspect(comp);
-  const r = 0.6; // companion height (or width, stacked) relative to the lead
+  // the companion gets ~45 % of the lead's area, whatever the two orientations are
+  const rs = Math.max(0.42, Math.min(0.8, Math.sqrt((0.45 * A) / B))); // height ratio side by side
+  const rt = Math.max(0.42, Math.min(0.8, Math.sqrt((0.45 * B) / A))); // width ratio stacked
   const gap = Math.max(m.pad * 1.6, m.W * 0.055);
-  const lab = o.label;
-  const lgap = Math.round(m.label * 0.9);
-  // side by side: the label goes under the companion (top-aligned) or above it (bottom-aligned)
-  const HL = Math.min(box.h * 0.94, (box.w * 0.96 - gap) / (A + r * B));
+  const HL = Math.min(box.h * 0.94, (box.w * 0.96 - gap) / (A + rs * B));
   const sideArea = HL * HL * A;
-  // stacked: lead full width, companion below at r × width
-  const WL = Math.min(box.w * 0.94, (box.h * 0.96 - gap * 0.6) / (1 / A + r / B));
+  // stacked: lead full width, companion below at rt × width
+  const WL = Math.min(box.w * 0.94, (box.h * 0.96 - gap * 0.6) / (1 / A + rt / B));
   const stackArea = (WL * WL) / A;
-  const items: Placed[] = [];
-  let label: (Rect & { align: "left" | "right" }) | null = null;
   if (sideArea >= stackArea * 0.95 || !m.narrow) {
     const wl = HL * A;
-    const hc = HL * r;
+    const hc = HL * rs;
     const wc = hc * B;
-    const total = wl + gap + wc;
-    const x0 = box.x + (box.w - total) / 2;
+    const x0 = box.x + (box.w - (wl + gap + wc)) / 2;
     const yl = box.y + (box.h - HL) / 2;
     const leadX = o.side === "left" ? x0 : x0 + wc + gap;
     const compX = o.side === "left" ? x0 + wl + gap : x0;
     const compY = o.align === "top" ? yl : yl + HL - hc;
-    items.push({ photo: lead, cx: leadX + wl / 2, cy: yl + HL / 2, S: HL / unit(lead).uh, rot: 0 });
-    items.push({ photo: comp, cx: compX + wc / 2, cy: compY + hc / 2, S: hc / unit(comp).uh, rot: 0 });
-    if (lab && HL * (1 - r) >= lab.h + lgap) {
-      const lw = Math.max(wc, Math.min(lab.w, o.side === "left" ? box.x + box.w - compX : compX + wc - box.x));
-      const lx = o.side === "left" ? compX : compX + wc - lw;
-      const y = o.align === "top" ? compY + hc + lgap : compY - lgap - lab.h;
-      label = { x: lx, y, w: lw, h: lab.h, align: o.side === "left" ? "left" : "right" };
-    }
-    return { items, label };
+    return [
+      { photo: lead, cx: leadX + wl / 2, cy: yl + HL / 2, S: HL / unit(lead).uh, rot: 0 },
+      { photo: comp, cx: compX + wc / 2, cy: compY + hc / 2, S: hc / unit(comp).uh, rot: 0 },
+    ];
   }
   const hl = WL / A;
-  const wc = WL * r;
+  const wc = WL * rt;
   const hc = wc / B;
-  const total = hl + gap * 0.6 + hc;
-  const y0 = box.y + (box.h - total) / 2;
+  const y0 = box.y + (box.h - (hl + gap * 0.6 + hc)) / 2;
   const xl = box.x + (box.w - WL) / 2;
   const compX = o.side === "left" ? xl + WL - wc : xl;
   const compY = y0 + hl + gap * 0.6;
-  items.push({ photo: lead, cx: xl + WL / 2, cy: y0 + hl / 2, S: WL / unit(lead).uw, rot: 0 });
-  items.push({ photo: comp, cx: compX + wc / 2, cy: compY + hc / 2, S: wc / unit(comp).uw, rot: 0 });
-  if (lab) {
-    const room = o.side === "left" ? compX - lgap - box.x : box.x + box.w - (compX + wc + lgap);
-    if (room >= Math.min(lab.w, 150)) {
-      const lw = Math.min(lab.w, room);
-      const lx = o.side === "left" ? compX - lgap - lw : compX + wc + lgap;
-      label = { x: lx, y: compY + hc - lab.h, w: lw, h: lab.h, align: o.side === "left" ? "right" : "left" };
-    }
-  }
-  return { items, label };
+  return [
+    { photo: lead, cx: xl + WL / 2, cy: y0 + hl / 2, S: WL / unit(lead).uw, rot: 0 },
+    { photo: comp, cx: compX + wc / 2, cy: compY + hc / 2, S: wc / unit(comp).uw, rot: 0 },
+  ];
 }
 
 /** Hero: one print with a caption column (or below it when narrow / captions off). */
