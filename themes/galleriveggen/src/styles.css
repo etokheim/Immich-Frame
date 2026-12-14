@@ -199,7 +199,7 @@
   position: absolute;
 }
 [data-theme="galleriveggen"] .gv-kicker {
-  font: 600 max(15px, calc(var(--u) * 14px)) / 1.3 var(--sans);
+  font: 600 max(15px, calc(var(--u) * 15.5px)) / 1.3 var(--sans);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
@@ -313,7 +313,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font: 400 max(16px, calc(var(--u) * 17px)) / 1.35 var(--sans);
+  font: 400 max(16px, calc(var(--label) * 0.95)) / 1.35 var(--sans);
   color: #4d443a;
 }
 [data-theme="galleriveggen"] .gv-hint {
@@ -437,7 +437,7 @@
   right: 0;
   top: 0;
   bottom: 0;
-  width: max(150px, 17%);
+  width: max(110px, 11%);
   pointer-events: none;
   z-index: 3;
 }

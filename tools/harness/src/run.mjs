@@ -100,7 +100,7 @@ for (const vp of viewports) {
     lyssveip: [{ label: "1050ms", ms: 1050 }],
     blekk: [
       { label: "cover", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 1 && f.progress >= 0.6; })()" },
-      { label: "card", fn: "(() => { const c = document.querySelector('.gv-card'); return c && !c.hidden && c.getAnimations().length && c.getAnimations()[0].currentTime > 600; })()" },
+      { label: "card", fn: "(() => { const c = document.querySelector('.gv-card'); return c && !c.hidden && Number(getComputedStyle(c).opacity) > 0.97; })()" },
       { label: "reveal", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 2 && f.progress >= 0.75; })()" },
     ],
     krossfade: [{ label: "330ms", ms: 330 }],
