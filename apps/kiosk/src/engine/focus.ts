@@ -1,0 +1,501 @@
+import type { FrameActivity, FramePhoto, PhotoActivity } from "@frame/shared";
+import { formatTakenDate, joinNames, relativeTime, t, yearsAgoLabel, yearsBetween } from "@frame/shared/i18n";
+import type { MessageKey } from "@frame/shared/i18n";
+import type { KioskApi } from "../api.js";
+import type { ImageCache } from "./images.js";
+import type { Motion } from "./motion.js";
+import { avatarColor, escapeHtml, initials } from "./util.js";
+
+const HEART =
+  "M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.7 4.5 6.6 4.5c2.3 0 3.8 1.3 5.4 3.2 1.6-1.9 3.1-3.2 5.4-3.2 3.9 0 5.7 4.1 4.2 7.4C19.5 16.4 12 21 12 21z";
+const QUICK: MessageKey[] = ["quick.sofint", "quick.nydeleg", "quick.haha", "quick.when"];
+const EASE = "cubic-bezier(.65,.02,.23,1)";
+const EASE_OUT = "cubic-bezier(.16,.84,.3,1)";
+
+export interface FocusDeps {
+  chrome: HTMLElement;
+  api: Pick<KioskApi, "activity" | "createActivity" | "deleteActivity">;
+  images: ImageCache;
+  motion: Motion;
+  now: () => Date;
+  frameUser: () => { id: string; name: string };
+  /** Called before opening (director settles transitions and pauses). */
+  onOpen: () => Promise<void> | void;
+  onClose: () => void;
+  /** The current on-screen element for a photo (it can change on resize). */
+  elementFor: (photoId: string) => HTMLElement | null;
+  /** Activity for this asset changed (likes/comments) — engine refreshes caches/decorations. */
+  onActivityChanged: (assetId: string) => void;
+  onError: (message: string) => void;
+  inactivityMs?: number;
+}
+
+interface OpenState {
+  photo: FramePhoto;
+  source: HTMLElement | null;
+  activity: PhotoActivity | null;
+  pending: Set<string>;
+  closing: boolean;
+  idle: ReturnType<typeof setTimeout> | null;
+}
+
+/** Engine-owned focus mode (tap a photo): enlarged print, likes, comments, quick replies. */
+export class FocusHost {
+  readonly el: HTMLElement;
+  private q: <T extends HTMLElement = HTMLElement>(sel: string) => T;
+  private s: OpenState | null = null;
+  private lastTap = 0;
+
+  constructor(private d: FocusDeps) {
+    const el = document.createElement("div");
+    el.className = "k-focus";
+    el.hidden = true;
+    el.innerHTML = `
+      <div class="k-focus-scrim"></div>
+      <figure class="k-focus-print"><img alt=""><div class="k-bigheart" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="${HEART}"/></svg></div></figure>
+      <aside class="k-panel" role="dialog" aria-modal="true" aria-label="${escapeHtml(t("focus.label"))}">
+        <div class="k-panel-top">
+          <div class="k-kicker" data-k="kicker"></div>
+          <button class="k-close" type="button" data-k="close"><span>${escapeHtml(t("action.close"))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="k-title" data-k="title"></div>
+        <div class="k-meta" data-k="meta"></div>
+        <div class="k-likes" data-k="likes">
+          <button class="k-like" type="button" aria-pressed="false" data-k="like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg><span></span></button>
+          <span class="k-liketext" data-k="liketext"></span>
+        </div>
+        <div class="k-thread" data-k="thread"><ul class="k-comments" data-k="comments"></ul></div>
+        <div class="k-chips" data-k="chips">${QUICK.map((k) => `<button class="k-chip" type="button">${escapeHtml(t(k))}</button>`).join("")}</div>
+        <form class="k-compose" data-k="form" autocomplete="off">
+          <input data-k="input" type="text" enterkeyhint="send" maxlength="500" placeholder="${escapeHtml(t("comment.placeholder"))}" aria-label="${escapeHtml(t("comment.placeholder"))}">
+          <button class="k-send" type="submit" data-k="send" disabled>${escapeHtml(t("action.send"))}</button>
+        </form>
+        <p class="k-off" data-k="off" hidden>${escapeHtml(t("activity.off"))}</p>
+      </aside>`;
+    d.chrome.appendChild(el);
+    this.el = el;
+    this.q = <T extends HTMLElement>(sel: string) => el.querySelector(`[data-k="${sel}"]`) as T;
+
+    this.q("close").addEventListener("click", () => void this.close());
+    el.querySelector(".k-focus-scrim")!.addEventListener("click", () => void this.close());
+    this.q("like").addEventListener("click", () => void this.toggleLike());
+    const print = el.querySelector<HTMLElement>(".k-focus-print")!;
+    print.addEventListener("click", () => {
+      const now = performance.now();
+      if (now - this.lastTap < 350) void this.toggleLike(true);
+      this.lastTap = now;
+    });
+    this.q("chips").addEventListener("click", (e) => {
+      const chip = (e.target as HTMLElement).closest<HTMLButtonElement>(".k-chip");
+      if (!chip) return;
+      void this.d.motion.animate(chip, [{ transform: "scale(.94)" }, { transform: "none" }], { duration: 260, easing: EASE_OUT });
+      void this.sendComment(chip.textContent ?? "");
+    });
+    const input = this.q<HTMLInputElement>("input");
+    input.addEventListener("input", () => this.syncSend());
+    this.q("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (!v) return;
+      input.value = "";
+      this.syncSend();
+      void this.sendComment(v);
+    });
+    this.q("thread").addEventListener("scroll", () => {
+      this.q("thread").classList.toggle("scrolled", this.q("thread").scrollTop > 4);
+    });
+    el.addEventListener("pointerdown", () => this.touch(), { passive: true });
+    el.addEventListener("keydown", () => this.touch());
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && this.s) void this.close();
+    });
+  }
+
+  get isOpen(): boolean {
+    return !!this.s;
+  }
+  get photoId(): string | null {
+    return this.s?.photo.id ?? null;
+  }
+
+  private syncSend() {
+    this.q<HTMLButtonElement>("send").disabled = !this.q<HTMLInputElement>("input").value.trim();
+  }
+
+  private touch() {
+    if (!this.s) return;
+    if (this.s.idle) clearTimeout(this.s.idle);
+    this.s.idle = setTimeout(() => void this.close(), this.d.inactivityMs ?? 60000);
+  }
+
+  async open(photo: FramePhoto, source: HTMLElement | null): Promise<void> {
+    if (this.s) return;
+    this.s = { photo, source, activity: null, pending: new Set(), closing: false, idle: null };
+    await this.d.onOpen();
+    const s = this.s;
+    if (!s) return;
+    this.renderHeader(photo);
+    this.renderActivity();
+    const input = this.q<HTMLInputElement>("input");
+    input.value = "";
+    this.syncSend();
+
+    const fimg = this.el.querySelector<HTMLImageElement>(".k-focus-print img")!;
+    try {
+      const img = await this.d.images.get(photo);
+      fimg.src = img.src;
+    } catch {
+      fimg.src = photo.src;
+    }
+    this.el.hidden = false;
+    this.layout();
+    this.touch();
+
+    const srcImg = source?.querySelector("img") ?? source;
+    const print = this.el.querySelector<HTMLElement>(".k-focus-print")!;
+    const panel = this.el.querySelector<HTMLElement>(".k-panel")!;
+    const scrim = this.el.querySelector<HTMLElement>(".k-focus-scrim")!;
+    const anims: Promise<void>[] = [];
+    anims.push(this.d.motion.animate(scrim, [{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "ease-out", essential: true }));
+    if (srcImg) {
+      const from = srcImg.getBoundingClientRect();
+      if (source) source.style.visibility = "hidden";
+      anims.push(this.d.motion.flip(fimg.parentElement as HTMLElement, from, { duration: 760, easing: EASE }));
+    }
+    const land = panel.dataset.side === "right";
+    anims.push(
+      this.d.motion.animate(
+        panel,
+        [
+          { opacity: 0, transform: land ? "translateX(28px)" : "translateY(28px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 600, delay: 220, easing: EASE_OUT, fill: "backwards", essential: true },
+      ),
+    );
+    void print;
+    // load activity in parallel with the flight
+    this.d.api
+      .activity(photo.id)
+      .then((a) => {
+        if (this.s !== s) return;
+        s.activity = a;
+        this.renderActivity();
+      })
+      .catch(() => {
+        if (this.s !== s) return;
+        s.activity = { assetId: photo.id, albumId: photo.albumId, activityEnabled: photo.activityEnabled, items: [] };
+        this.renderActivity();
+      });
+    await Promise.all(anims);
+  }
+
+  async close(): Promise<void> {
+    const s = this.s;
+    if (!s || s.closing) return;
+    s.closing = true;
+    if (s.idle) clearTimeout(s.idle);
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    const print = this.el.querySelector<HTMLElement>(".k-focus-print")!;
+    const panel = this.el.querySelector<HTMLElement>(".k-panel")!;
+    const scrim = this.el.querySelector<HTMLElement>(".k-focus-scrim")!;
+    const target = this.d.elementFor(s.photo.id) ?? s.source;
+    const targetImg = target?.isConnected ? (target.querySelector("img") ?? target) : null;
+    const anims: Promise<void>[] = [
+      this.d.motion.animate(panel, [{ opacity: 1 }, { opacity: 0, transform: panel.dataset.side === "right" ? "translateX(20px)" : "translateY(20px)" }], {
+        duration: 280,
+        easing: "ease-in",
+        fill: "forwards",
+        essential: true,
+      }),
+      this.d.motion.animate(scrim, [{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 140, fill: "forwards", essential: true }),
+    ];
+    if (targetImg) {
+      const to = targetImg.getBoundingClientRect();
+      const cur = print.querySelector("img")!.getBoundingClientRect();
+      const dx = to.left + to.width / 2 - (cur.left + cur.width / 2);
+      const dy = to.top + to.height / 2 - (cur.top + cur.height / 2);
+      const sc = to.width / Math.max(1, cur.width);
+      anims.push(
+        this.d.motion.animate(print, [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], {
+          duration: 640,
+          easing: EASE,
+          fill: "forwards",
+        }),
+      );
+    } else {
+      anims.push(this.d.motion.animate(print, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards", essential: true }));
+    }
+    await Promise.all(anims);
+    if (target) target.style.visibility = "";
+    if (s.source && s.source !== target) s.source.style.visibility = "";
+    this.el.hidden = true;
+    for (const a of this.el.getAnimations({ subtree: true })) a.cancel();
+    this.s = null;
+    this.d.onClose();
+  }
+
+  /** Re-layout after a viewport change. */
+  layout(): void {
+    if (!this.s) return;
+    const W = this.d.chrome.clientWidth || window.innerWidth;
+    const H = this.d.chrome.clientHeight || window.innerHeight;
+    const u = Math.max(0.6, Math.min(1.2, Math.min(W / 1280, H / 720)));
+    const pad = Math.round(Math.max(12, 32 * u));
+    const p = this.s.photo;
+    const a = p.width / Math.max(1, p.height);
+    const print = this.el.querySelector<HTMLElement>(".k-focus-print")!;
+    const panel = this.el.querySelector<HTMLElement>(".k-panel")!;
+    const land = W / H >= 1.05 && W >= 720;
+    let pr: { x: number; y: number; w: number; h: number };
+    let pn: { x: number; y: number; w: number; h: number };
+    if (land) {
+      const pw = Math.round(Math.min(500, Math.max(330, W * 0.4)));
+      pn = { x: W - pad - pw, y: pad, w: pw, h: H - 2 * pad };
+      pr = { x: pad, y: pad, w: W - 3 * pad - pw, h: H - 2 * pad };
+    } else {
+      const ph = Math.round(Math.min(H - 150, Math.max(H * 0.58, 340)));
+      pn = { x: pad, y: H - pad - ph, w: W - 2 * pad, h: ph };
+      pr = { x: pad, y: pad, w: W - 2 * pad, h: H - 3 * pad - ph };
+    }
+    const m = Math.round(Math.max(8, 16 * u));
+    let iw = pr.w - 2 * m;
+    let ih = iw / a;
+    if (ih > pr.h - 2 * m) {
+      ih = pr.h - 2 * m;
+      iw = ih * a;
+    }
+    Object.assign(print.style, {
+      left: `${pr.x + (pr.w - iw - 2 * m) / 2}px`,
+      top: `${pr.y + (pr.h - ih - 2 * m) / 2}px`,
+      width: `${iw + 2 * m}px`,
+      height: `${ih + 2 * m}px`,
+      padding: `${m}px`,
+    });
+    Object.assign(panel.style, { left: `${pn.x}px`, top: `${pn.y}px`, width: `${pn.w}px`, height: `${pn.h}px` });
+    panel.dataset.side = land ? "right" : "bottom";
+    panel.classList.toggle("compact", pn.h < 470);
+    panel.classList.toggle("tight", pn.h < 400);
+  }
+
+  private renderHeader(photo: FramePhoto) {
+    const now = this.d.now();
+    const nb = (s: string) => s.replace(/ /g, "\u00a0");
+    let kicker = "";
+    if (photo.takenAt) {
+      const years = yearsBetween(photo.takenAt, now);
+      kicker = `${nb(formatTakenDate(photo.takenAt))} · ${nb(years > 0 ? yearsAgoLabel(years).toLowerCase() : t("time.thisYear").toLowerCase())}`;
+    }
+    this.q("kicker").textContent = kicker;
+    const people = photo.people.map((x) => x.name).filter(Boolean);
+    const city = photo.place?.city;
+    this.q("title").textContent = people.length
+      ? joinNames(people.slice(0, 3))
+      : city
+        ? city
+        : t("focus.from", { album: photo.albumName });
+    const meta: string[] = [];
+    if (photo.uploader) meta.push(t("photo.sharedBy", { name: photo.uploader.name }));
+    meta.push(`«${photo.albumName}»`);
+    this.q("meta").innerHTML =
+      escapeHtml(meta.join(" · ")) + (photo.isNew ? ` <span class="k-new">${escapeHtml(t("badge.newToday"))}</span>` : "");
+  }
+
+  private renderActivity() {
+    const s = this.s;
+    if (!s) return;
+    const a = s.activity;
+    const enabled = a ? a.activityEnabled : s.photo.activityEnabled;
+    const panel = this.el.querySelector<HTMLElement>(".k-panel")!;
+    panel.classList.toggle("off", !enabled);
+    this.q("off").hidden = enabled;
+    for (const k of ["likes", "thread", "chips", "form"]) this.q(k).hidden = !enabled;
+    if (!enabled) return;
+    const items = a?.items ?? [];
+    const mine = items.find((i) => i.type === "like" && i.isMine);
+    const likers = items.filter((i) => i.type === "like" && !i.isMine).map((i) => i.user.name);
+    const uniq = [...new Set(likers)];
+    const btn = this.q<HTMLButtonElement>("like");
+    btn.classList.toggle("on", !!mine);
+    btn.setAttribute("aria-pressed", String(!!mine));
+    btn.querySelector("span")!.textContent = t(mine ? "action.liked" : "action.like");
+    this.q("liketext").textContent = !a
+      ? ""
+      : mine
+        ? uniq.length
+          ? t("likes.youAnd", { names: joinNames(uniq) })
+          : t("likes.you")
+        : uniq.length
+          ? t("likes.others", { names: joinNames(uniq) })
+          : t("likes.none");
+    const ul = this.q("comments");
+    const comments = items.filter((i) => i.type === "comment");
+    if (!a) {
+      ul.innerHTML = `<li class="k-empty">${escapeHtml(t("focus.loading"))}</li>`;
+    } else if (!comments.length) {
+      ul.innerHTML = `<li class="k-empty">${escapeHtml(t("comment.none"))}</li>`;
+    } else {
+      ul.innerHTML = comments.map((c) => this.commentHtml(c, s.pending.has(c.id))).join("");
+      const th = this.q("thread");
+      th.scrollTop = th.scrollHeight;
+      th.classList.toggle("scrolled", th.scrollTop > 4);
+    }
+  }
+
+  private commentHtml(c: FrameActivity, pending: boolean): string {
+    const when = pending ? t("comment.sending") : relativeTime(c.createdAt, this.d.now());
+    const text = escapeHtml(c.comment ?? "").replace(/ (\S{1,3})$/u, "\u00a0$1");
+    return `<li data-id="${escapeHtml(c.id)}"><span class="k-av" style="--c:${avatarColor(c.user.id)}">${escapeHtml(initials(c.user.name))}</span><div><div class="k-cn">${escapeHtml(c.user.name)}<span>${escapeHtml(when)}</span></div><div class="k-ct">${text}</div></div></li>`;
+  }
+
+  private animateLastComment() {
+    const li = this.q("comments").lastElementChild as HTMLElement | null;
+    if (li) void this.d.motion.animate(li, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 480, easing: EASE_OUT });
+    const th = this.q("thread");
+    th.scrollTo({ top: th.scrollHeight, behavior: this.d.motion.level() === "full" ? "smooth" : "auto" });
+  }
+
+  private async toggleLike(fromPhoto = false): Promise<void> {
+    const s = this.s;
+    if (!s || !s.activity || !s.activity.activityEnabled) return;
+    this.touch();
+    const mine = s.activity.items.find((i) => i.type === "like" && i.isMine);
+    if (fromPhoto && mine) {
+      this.bigHeart();
+      return;
+    }
+    if (mine) {
+      // only our own like can be removed
+      s.activity.items = s.activity.items.filter((i) => i !== mine);
+      this.renderActivity();
+      try {
+        await this.d.api.deleteActivity(mine.id);
+        this.d.onActivityChanged(s.photo.id);
+      } catch {
+        if (this.s === s && s.activity) {
+          s.activity.items.push(mine);
+          this.renderActivity();
+        }
+        this.d.onError(t("error.generic"));
+      }
+      return;
+    }
+    const me = this.d.frameUser();
+    const temp: FrameActivity = {
+      id: `pending-like-${Date.now()}`,
+      type: "like",
+      assetId: s.photo.id,
+      albumId: s.activity.albumId,
+      comment: null,
+      createdAt: this.d.now().toISOString(),
+      user: me,
+      isMine: true,
+    };
+    s.activity.items.push(temp);
+    this.renderActivity();
+    this.likeBurst();
+    try {
+      const created = await this.d.api.createActivity({ assetId: s.photo.id, type: "like" });
+      if (s.activity) s.activity.items = s.activity.items.map((i) => (i === temp ? created : i));
+      if (this.s === s) this.renderActivity();
+      this.d.onActivityChanged(s.photo.id);
+    } catch {
+      if (s.activity) s.activity.items = s.activity.items.filter((i) => i !== temp);
+      if (this.s === s) this.renderActivity();
+      this.d.onError(t("error.generic"));
+    }
+  }
+
+  private likeBurst() {
+    const btn = this.q("like");
+    const svg = btn.querySelector("svg")!;
+    void this.d.motion.animate(
+      svg,
+      [{ transform: "scale(1)" }, { transform: "scale(.68)", offset: 0.18 }, { transform: "scale(1.42)", offset: 0.52 }, { transform: "scale(.94)", offset: 0.78 }, { transform: "scale(1)" }],
+      { duration: 700, easing: "ease-out" },
+    );
+    if (this.d.motion.level() === "full") {
+      const cols = ["#c23f38", "#e0806a", "#d9a441", "#a4502b", "#f0b7a4"];
+      for (let i = 0; i < 12; i++) {
+        const sp = document.createElement("i");
+        sp.className = "k-spark";
+        sp.style.background = cols[i % cols.length]!;
+        btn.appendChild(sp);
+        const ang = (i / 12) * Math.PI * 2 + (i % 2) * 0.2;
+        const r = 30 + (i % 3) * 10;
+        sp.animate(
+          [
+            { transform: "translate(0,0) scale(1)", opacity: 1 },
+            { transform: `translate(${Math.cos(ang) * r}px, ${Math.sin(ang) * r}px) scale(.2)`, opacity: 0 },
+          ],
+          { duration: 700 + (i % 4) * 60, easing: "cubic-bezier(.2,.8,.3,1)" },
+        ).onfinish = () => sp.remove();
+      }
+      const ring = document.createElement("i");
+      ring.className = "k-ring";
+      btn.appendChild(ring);
+      ring.animate([{ transform: "scale(.4)", opacity: 0.7 }, { transform: "scale(1.6)", opacity: 0 }], { duration: 650, easing: "ease-out" }).onfinish = () =>
+        ring.remove();
+    }
+    this.bigHeart();
+  }
+
+  private bigHeart() {
+    const h = this.el.querySelector<HTMLElement>(".k-bigheart")!;
+    void this.d.motion.animate(
+      h,
+      [
+        { transform: "translate(-50%,-50%) scale(.2)", opacity: 0 },
+        { transform: "translate(-50%,-50%) scale(1.15)", opacity: 0.95, offset: 0.32 },
+        { transform: "translate(-50%,-50%) scale(.97)", opacity: 0.92, offset: 0.52 },
+        { transform: "translate(-50%,-50%) scale(1.06)", opacity: 0 },
+      ],
+      { duration: 1150, easing: "cubic-bezier(.2,.8,.3,1)" },
+    );
+  }
+
+  private async sendComment(text: string): Promise<void> {
+    const s = this.s;
+    const v = text.trim();
+    if (!s || !s.activity || !v) return;
+    this.touch();
+    const temp: FrameActivity = {
+      id: `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      type: "comment",
+      assetId: s.photo.id,
+      albumId: s.activity.albumId,
+      comment: v,
+      createdAt: this.d.now().toISOString(),
+      user: this.d.frameUser(),
+      isMine: true,
+    };
+    s.activity.items.push(temp);
+    s.pending.add(temp.id);
+    this.renderActivity();
+    this.animateLastComment();
+    try {
+      const created = await this.d.api.createActivity({ assetId: s.photo.id, type: "comment", comment: v });
+      s.pending.delete(temp.id);
+      if (s.activity) s.activity.items = s.activity.items.map((i) => (i === temp ? created : i));
+      if (this.s === s) this.renderActivity();
+      this.d.onActivityChanged(s.photo.id);
+    } catch {
+      s.pending.delete(temp.id);
+      if (s.activity) s.activity.items = s.activity.items.filter((i) => i !== temp);
+      if (this.s === s) this.renderActivity();
+      this.d.onError(t("error.generic"));
+    }
+  }
+
+  /** Live activity from someone else. Returns true if it was shown inside the open panel. */
+  receive(activity: FrameActivity): boolean {
+    const s = this.s;
+    if (!s || !s.activity || activity.assetId !== s.photo.id) return false;
+    if (s.activity.items.some((i) => i.id === activity.id)) return true;
+    s.activity.items.push(activity);
+    this.renderActivity();
+    if (activity.type === "comment") this.animateLastComment();
+    else this.bigHeart();
+    return true;
+  }
+}

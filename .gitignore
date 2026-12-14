@@ -9,3 +9,7 @@ data
 **/shots/
 test-results
 playwright-report
+tools/harness/out/*
+!tools/harness/out/*/
+tools/harness/out/*/*
+!tools/harness/out/*/review/

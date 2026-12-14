@@ -16,7 +16,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "e2e": "npm run e2e -w tools/e2e --if-present",
-    "harness": "npm run harness -w tools/harness --if-present",
+    "harness": "node tools/harness/src/run.mjs",
     "dev": "npm run dev --workspaces --if-present"
   },
   "devDependencies": {

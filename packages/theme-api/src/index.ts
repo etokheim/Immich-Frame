@@ -30,6 +30,10 @@ export interface ThemeManifest {
   /** Background luminance; the engine uses it for toasts/fallbacks and HA day/evening pairing. */
   tone: "light" | "dark";
   verified: boolean;
+  /** Scene kinds planScenes can produce (harness enumerates them). */
+  scenes?: string[];
+  /** Named transitions the theme understands as `TransitionContext.hint` (harness forces each one). */
+  transitions?: string[];
 }
 
 export interface Viewport {
@@ -72,6 +76,20 @@ export interface TransitionContext {
   chapter: Chapter;
   /** Resolves/aborts when the engine needs to cut the transition short (e.g. user tapped). */
   signal: AbortSignal;
+  /** Planned hold after the transition (plan.dwell × tempo), so ambient motion (pans) can be timed. */
+  dwellMs: number;
+  /**
+   * Requested transition name from the harness or dev tools (one of manifest.transitions, or "cut" for
+   * no animation). Themes should honour it when they know it and otherwise ignore it.
+   */
+  hint?: string;
+}
+
+/** Cheap per-photo reaction counts (cached by the engine, refreshed on live activity). */
+export interface ActivitySummary {
+  likes: number;
+  comments: number;
+  likedByMe: boolean;
 }
 
 export interface AnimateOptions extends KeyframeAnimationOptions {
@@ -86,8 +104,15 @@ export interface EngineServices {
   animate(el: Element, keyframes: Keyframe[], options: AnimateOptions): Promise<void>;
   /** FLIP helper: moves `el` from `from` rect to its current layout rect. */
   flip(el: HTMLElement, from: DOMRect, options: AnimateOptions): Promise<void>;
-  /** Optional WebGL effect overlay (DOM backend). Null when WebGL is unavailable or motion != "full". */
-  effects: EffectOverlay | null;
+  /**
+   * Optional WebGL effect overlay (DOM backend). Null when WebGL is unavailable or motion != "full".
+   * It is a getter: read it when you need it, because the motion setting can change at runtime.
+   */
+  readonly effects: EffectOverlay | null;
+  /** Average colour of a photo as sRGB 0..1 (tiny downsample, cached). Null if unavailable. */
+  colorOf(photo: FramePhoto): Promise<[number, number, number] | null>;
+  /** Like/comment counts for a photo; null when activity is disabled or unavailable. Cached by the engine. */
+  activity(photo: FramePhoto): Promise<ActivitySummary | null>;
   /** Seeded RNG (deterministic in the harness). */
   random(): number;
   /** Time source (the harness controls it). */
@@ -103,9 +128,16 @@ export interface EffectOverlay {
 }
 
 export interface EffectSpec {
-  /** GLSL ES 1.0 fragment shader. Uniforms: u_t (0..1), u_res, u_seed, u_color0..u_color2 (vec3). */
+  /**
+   * GLSL ES 1.0 fragment shader body. The engine prepends a header declaring
+   * `precision mediump float; varying vec2 v_uv;` and the uniforms `u_t` (0..1, linear over durationMs; ease it in the shader),
+   * `u_res` (vec2, backing pixels), `u_seed`, `u_color0..u_color2` (vec3). Write `void main(){...}` only.
+   * Output premultiplied alpha.
+   */
   fragment: string;
   durationMs: number;
+  /** Value for `u_seed` (take it from engine.random() for determinism). Default: random. */
+  seed?: number;
   colors?: [number, number, number][];
   /** Called at u_t == midpoint so the theme can swap DOM under the effect. */
   onMidpoint?: () => void;
@@ -115,7 +147,9 @@ export interface EffectSpec {
 export interface ThemeContext {
   /** Container the theme owns exclusively. Sized to the stage; position: absolute; inset: 0. */
   root: HTMLElement;
+  /** Viewport at creation time; later changes arrive through resize(). */
   viewport: Viewport;
+  /** Live object: the engine updates it in place when settings change. Read it at render time. */
   settings: ThemeSettings;
   engine: EngineServices;
 }
