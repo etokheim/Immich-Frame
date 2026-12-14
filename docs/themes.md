@@ -38,7 +38,8 @@ themes/<id>/
     or `motion` is not `full`), so fall back. Read it when you need it: it is a getter. Your fragment shader
     is a body only (`void main(){…}`); the engine prepends the precision, `varying vec2 v_uv` and the uniforms
     `u_t` (0..1, linear — ease it in the shader), `u_res`, `u_seed` (`EffectSpec.seed`, take it from
-    `engine.random()`), `u_color0..2`. Output premultiplied alpha.
+    `engine.random()`), `u_color0..2`. Output premultiplied alpha. `onFrame(t)` reports the real progress
+    each frame (follow it with DOM rather than wall-clock delays; slow GPUs run effects late).
   - The effect canvas sits at `z-index: 5` in the stage. Theme elements with `z-index` ≥ 6 (and no
     stacking context on the way up) render above it, e.g. a chapter title printed on a wash.
   - Keep no more than about 12 photos on screen.
