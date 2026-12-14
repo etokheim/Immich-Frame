@@ -70,7 +70,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     c.set('who', who); await next();
   };
   const who = (c: import('hono').Context): Identity => c.get('who');
-  app.get('/api/server/version', c => c.json({major: 3, minor: 4, patch: 2, prerelease: null, featureLevel: 0} satisfies S['ServerVersionResponseDto']));
+  app.get('/api/server/version', c => c.json({major: 3, minor: 4, patch: 2, prerelease: null, featureLevel: 2} satisfies S['ServerVersionResponseDto']));
   app.get('/api/users/me', auth('user.read'), c => c.json({ ...users.get(who(c).id)!, clusterGroupId: uuid(6), storageLabel: null, shouldChangePassword: false,
     isAdmin: false, createdAt: fixed, deletedAt: null, updatedAt: fixed, oauthId: '', quotaSizeInBytes: null, quotaUsageInBytes: 0, status: 'active', license: null } satisfies S['UserAdminResponseDto']));
   app.get('/api/users/:id', auth('user.read'), c => { const u = users.get(c.req.param('id')!); return u ? c.json(u) : c.json({message: 'User not found'}, 404); });
