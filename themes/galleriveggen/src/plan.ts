@@ -8,6 +8,8 @@ export const SCENE_KINDS: SceneKind[] = ["nye-bilete", "salong", "diptyk", "hovu
 export interface PlanData {
   /** Chapter-level label for the masthead placard. */
   placard: { kicker: string; title: string } | null;
+  /** One frame finish for the whole chapter (calmer than mixing finishes on one wall). */
+  frame?: "none" | "oak" | "black";
   /** Hero/diptych follow-up of photos from the previous scene (re-hang continuity). */
   echo?: boolean;
 }
@@ -63,6 +65,11 @@ function placardFor(chapter: Chapter, t: (k: "chapter.fromAlbum" | "chapter.sele
 
 /** Galleriveggen's planScenes: multiple prints most of the time, hero sparingly. */
 export function planChapter(chapter: Chapter, env: { random: () => number; t: (key: string, p?: Record<string, string | number>) => string }): ScenePlan[] {
+  const frame = frameFor(chapter);
+  return planChapterInner(chapter, env).map((p) => ({ ...p, data: { ...(p.data as PlanData), frame } }));
+}
+
+function planChapterInner(chapter: Chapter, env: { random: () => number; t: (key: string, p?: Record<string, string | number>) => string }): ScenePlan[] {
   const photos = chapter.photos.filter((p) => p.width > 0 && p.height > 0);
   if (!photos.length) return [];
   const rnd = env.random;
@@ -97,6 +104,15 @@ export function planChapter(chapter: Chapter, env: { random: () => number; t: (k
   }
 
   return hangs(photos, placard, rnd);
+}
+
+/** Frame finish per chapter: archival black for memories, float mounts for fresh prints, else by id. */
+export function frameFor(chapter: Chapter): "none" | "oak" | "black" {
+  if (chapter.info.kind === "on_this_day") return "black";
+  if (chapter.info.kind === "new") return "none";
+  let h = 0;
+  for (let i = 0; i < chapter.id.length; i++) h = (h * 31 + chapter.id.charCodeAt(i)) >>> 0;
+  return (["oak", "none", "black"] as const)[h % 3]!;
 }
 
 /** Regular walls: salong / diptyk, with an occasional hero echo of a print from the previous wall. */

@@ -30,8 +30,6 @@ const only = arg("viewports", null);
 const viewports = only ? VIEWPORTS.filter((v) => only.split(",").includes(v.name) || only.split(",").includes(v.name.split("@")[0])) : VIEWPORTS;
 const outRoot = join(here, "out", theme);
 
-/** Mid-transition capture points (ms after start) per transition. */
-const MID = { omheng: [950], lyssveip: [1050], blekk: [1150, 1900], krossfade: [330] };
 
 const server = await createServer({ configFile: join(here, "vite.config.ts") });
 await server.listen();
@@ -61,7 +59,7 @@ for (const vp of viewports) {
   let n = 0;
   const shot = async (name, check = true) => {
     const file = `${String(n++).padStart(2, "0")}-${name}.png`;
-    await page.screenshot({ path: join(dir, file) });
+    await page.screenshot({ path: join(dir, file), timeout: 90000 });
     rec.shots.push(file);
     if (check) {
       const c = await page.evaluate(() => window.H.checks());
@@ -92,20 +90,40 @@ for (const vp of viewports) {
     await shot(`entry-${info.chapterId}-${info.kind}`);
   }
 
-  // 2) mid-transition frames: intro -> salong (omheng with shared prints) -> otd (lyssveip) -> mix (blekk) -> krossfade
+  // 2) mid-transition frames: intro -> salong (omheng with shared prints) -> otd (lyssveip) -> mix (blekk) -> krossfade.
+  // WAAPI transitions are sampled on the wall clock; the WebGL wash is sampled on its own progress, because
+  // SwiftShader renders it far slower than real time.
   info = await boot();
   await sleep(800);
+  const MIDS = {
+    omheng: [{ label: "950ms", ms: 950 }],
+    lyssveip: [{ label: "1050ms", ms: 1050 }],
+    blekk: [
+      { label: "cover", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 1 && f.progress >= 0.6; })()" },
+      { label: "card", fn: "(() => { const c = document.querySelector('.gv-card'); return c && !c.hidden && c.getAnimations().length && c.getAnimations()[0].currentTime > 600; })()" },
+      { label: "reveal", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 2 && f.progress >= 0.75; })()" },
+    ],
+    krossfade: [{ label: "330ms", ms: 330 }],
+  };
   for (const tr of ["omheng", "lyssveip", "blekk", "krossfade"]) {
-    const marks = MID[tr];
+    await page.evaluate(() => (window.__runs0 = window.H.kiosk.debug.effects?.runs ?? 0));
     await page.evaluate((h) => window.H.startAdvance(h), tr);
     const t0 = Date.now();
-    for (const at of marks) {
-      // wait until the transition is running, then until the mark
-      await page.waitForFunction(() => window.H.kiosk.director.transitioning, null, { timeout: 15000 });
-      const wait = at - (Date.now() - t0);
-      if (wait > 0) await sleep(wait);
+    await page.waitForFunction(() => window.H.kiosk.director.transitioning, null, { timeout: 15000 });
+    for (const mark of MIDS[tr]) {
+      if (mark.fn) {
+        try {
+          await page.waitForFunction(mark.fn, null, { timeout: 60000, polling: 16 });
+        } catch {
+          rec.errors.push(`harness: mid mark ${tr}/${mark.label} not reached`);
+          continue;
+        }
+      } else {
+        const wait = mark.ms - (Date.now() - t0);
+        if (wait > 0) await sleep(wait);
+      }
       await page.evaluate(() => window.H.freeze());
-      await shot(`mid-${tr}-${at}ms`, false);
+      await shot(`mid-${tr}-${mark.label}`, false);
       await page.evaluate(() => window.H.unfreeze());
     }
     info = await page.evaluate(() => window.H.waitAdvance());

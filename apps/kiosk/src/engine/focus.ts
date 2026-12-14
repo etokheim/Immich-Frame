@@ -336,10 +336,30 @@ export class FocusHost {
       ul.innerHTML = `<li class="k-empty">${escapeHtml(t("comment.none"))}</li>`;
     } else {
       ul.innerHTML = comments.map((c) => this.commentHtml(c, s.pending.has(c.id))).join("");
-      const th = this.q("thread");
-      th.scrollTop = th.scrollHeight;
-      th.classList.toggle("scrolled", th.scrollTop > 4);
+      this.alignThread();
     }
+  }
+
+  /**
+   * Show the newest comments, with the view starting on a whole comment (never a half-cut author
+   * line). A little bottom padding lets the scroll position land exactly on a comment boundary.
+   */
+  private alignThread() {
+    const th = this.q("thread");
+    const ul = this.q("comments");
+    ul.style.paddingBottom = "0px";
+    const lis = [...ul.children] as HTMLElement[];
+    const maxTop = th.scrollHeight - th.clientHeight;
+    if (maxTop <= 0 || !lis.length) {
+      th.scrollTop = 0;
+      th.classList.remove("scrolled");
+      return;
+    }
+    const starts = lis.map((li) => Math.max(0, li.offsetTop - 14));
+    const s = starts.find((x) => x >= maxTop) ?? starts[starts.length - 1]!;
+    if (s > maxTop) ul.style.paddingBottom = `${s - maxTop}px`;
+    th.scrollTop = s;
+    th.classList.toggle("scrolled", s > 4);
   }
 
   private commentHtml(c: FrameActivity, pending: boolean): string {
@@ -351,8 +371,7 @@ export class FocusHost {
   private animateLastComment() {
     const li = this.q("comments").lastElementChild as HTMLElement | null;
     if (li) void this.d.motion.animate(li, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 480, easing: EASE_OUT });
-    const th = this.q("thread");
-    th.scrollTo({ top: th.scrollHeight, behavior: this.d.motion.level() === "full" ? "smooth" : "auto" });
+    this.alignThread();
   }
 
   private async toggleLike(fromPhoto = false): Promise<void> {

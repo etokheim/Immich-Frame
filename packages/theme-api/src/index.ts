@@ -141,6 +141,8 @@ export interface EffectSpec {
   colors?: [number, number, number][];
   /** Called at u_t == midpoint so the theme can swap DOM under the effect. */
   onMidpoint?: () => void;
+  /** Called after every drawn frame with u_t, so DOM can follow the effect's real progress. */
+  onFrame?: (t: number) => void;
   midpoint?: number;
 }
 

@@ -8,6 +8,7 @@ import {
   layoutOtd,
   layoutSalon,
   frameOf,
+  setFrameStyle,
   type Metrics,
   type OtdGroup,
   type Placed,
@@ -141,7 +142,7 @@ export function makePrint(it: Placed, env: BuildEnv, opts: { label: boolean; bad
       const ins = document.createElement("div");
       ins.className = "gv-ins";
       ins.style.fontSize = `${fs.toFixed(1)}px`;
-      ins.innerHTML = `<span class="gv-hl"></span><span class="gv-date">${esc(text)}</span>`;
+      ins.innerHTML = `<span class="gv-date">${esc(text)}</span><span class="gv-hl"></span>`;
       likes = ins.querySelector(".gv-hl");
       mat.appendChild(ins);
     }
@@ -163,6 +164,15 @@ export function fillLikes(rec: PrintRec, engine: EngineServices, delta = 0): voi
 }
 
 export async function buildScene(plan: ScenePlan, m: Metrics, env: BuildEnv): Promise<GvScene> {
+  setFrameStyle(((plan.data ?? {}) as PlanData).frame ?? null);
+  try {
+    return buildSceneInner(plan, m, env);
+  } finally {
+    setFrameStyle(null);
+  }
+}
+
+function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
   const kind = plan.kind as SceneKind;
   const sc = new GvScene(plan, kind, m);
   const e = env.engine;
@@ -206,7 +216,7 @@ export async function buildScene(plan: ScenePlan, m: Metrics, env: BuildEnv): Pr
     const okLabel = items.every((it) => dims(it.photo, it.S).mb * 0.5 >= 16);
     for (const it of items) add(it, sc.el, { label: okLabel });
   } else if (kind === "salong") {
-    const items = layoutSalon(plan.photos, m.box, m.portrait);
+    const items = layoutSalon(plan.photos, m.box, m.portrait ? true : m.narrow ? "auto" : false);
     for (const it of items) add(it, sc.el, { label: true });
   } else if (kind === "diptyk") {
     const { items, caps: capRects } = layoutDiptych(plan.photos.slice(0, 2), m, caps);
@@ -302,6 +312,10 @@ export async function buildScene(plan: ScenePlan, m: Metrics, env: BuildEnv): Pr
       const cue = document.createElement("div");
       cue.className = "gv-cue";
       cue.innerHTML = `<div class="gv-cue-fade"></div><div class="gv-cue-label">${esc(e.t("onThisDay.more"))}<svg viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6h21M16 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></div>`;
+      // the note sits on bare wall just below the print row, never on a photo
+      const first = L.items[0];
+      const rowY = first ? first.cy + dims(first.photo, first.S).h / 2 + m.label * 1.6 : m.H - m.pad * 2;
+      cue.style.setProperty("--cue-y", `${rowY.toFixed(0)}px`);
       sc.el.appendChild(cue);
       sc.cue = cue;
     }

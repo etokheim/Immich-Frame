@@ -34,7 +34,7 @@ export interface Metrics {
 /** Side/top mat as a fraction of the unit; bottom mat is K × KB (room for the pencilled date). */
 export const K = 0.085;
 export const KB = 1.8;
-const KF: Record<FrameKind, number> = { none: 0, oak: 0.024, black: 0.018 };
+const KF: Record<FrameKind, number> = { none: 0, oak: 0.022, black: 0.014 };
 
 export function metrics(W: number, H: number, dpr = 1): Metrics {
   const u = Math.max(0.44, Math.min(1.25, Math.min(W / 1280, H / 720)));
@@ -51,13 +51,20 @@ export function metrics(W: number, H: number, dpr = 1): Metrics {
     head,
     portrait: W / H < 0.95,
     narrow: W / H < 1.2,
-    box: { x: pad, y: top, w: W - 2 * pad, h: H - top - Math.round(pad * 0.9) },
+    box: { x: pad, y: top, w: W - 2 * pad, h: H - top - Math.round(pad * 1.15) },
     label,
     dpr,
   };
 }
 
+let frameStyle: FrameKind | null = null;
+/** One finish per hang (set per chapter by the theme); null = per-photo variety. */
+export function setFrameStyle(kind: FrameKind | null): void {
+  frameStyle = kind;
+}
+
 export function frameOf(photo: FramePhoto): FrameKind {
+  if (frameStyle) return frameStyle;
   let h = 0;
   for (let i = 0; i < photo.id.length; i++) h = (h * 33 + photo.id.charCodeAt(i)) >>> 0;
   const kinds: FrameKind[] = ["none", "oak", "black", "none", "black"];
@@ -116,7 +123,18 @@ function permutations<T>(a: T[]): T[][] {
  * Salon hang: columns on a shared centre line (rows when the frame is portrait). Tries every photo as
  * the centre piece and every arrangement of the rest, scoring size, symmetry and balance.
  */
-export function layoutSalon(photos: FramePhoto[], box: Rect, portrait: boolean): Placed[] {
+export function layoutSalon(photos: FramePhoto[], box: Rect, portrait: boolean | "auto"): Placed[] {
+  if (portrait === "auto") {
+    // near-square frames: take whichever orientation hangs the prints larger
+    const a = layoutSalonDir(photos, box, false);
+    const b = layoutSalonDir(photos, box, true);
+    const area = (xs: Placed[]) => xs.reduce((s, it) => s + dims(it.photo, it.S).w * dims(it.photo, it.S).h, 0);
+    return area(b) > area(a) * 1.08 ? b : a;
+  }
+  return layoutSalonDir(photos, box, portrait);
+}
+
+function layoutSalonDir(photos: FramePhoto[], box: Rect, portrait: boolean): Placed[] {
   const asp = (p: FramePhoto) => (portrait ? 1 / printAspect(p) : printAspect(p));
   const bw = portrait ? box.h : box.w;
   const bh = portrait ? box.w : box.h;
@@ -140,7 +158,10 @@ export function layoutSalon(photos: FramePhoto[], box: Rect, portrait: boolean):
       const thin = Math.min(...ws) / Math.max(...ws);
       // used area of the box, favouring symmetric hangs and avoiding sliver columns
       const area = (total * scale * scale) / (bw * bh);
-      const score = area * (1 - sym * 0.3) * (0.7 + 0.3 * thin);
+      // print areas (unit-relative): avoid a tiny print stranded next to big ones
+      const areas = cols.flatMap((c, k) => c.map((p) => ws[k]! * (ws[k]! / asp(p))));
+      const small = Math.sqrt(Math.min(...areas) / Math.max(...areas));
+      const score = area * (1 - sym * 0.3) * (0.7 + 0.3 * thin) * (0.62 + 0.38 * small);
       if (!best || score > best.score) best = { cols, hs, ws, total, scale, score };
     }
   }
@@ -194,11 +215,11 @@ export function layoutIntro(photos: FramePhoto[], m: Metrics): { items: Placed[]
               [0.31, 0.18, 4.5, 0.48],
             ]
           : [
-              [0.0, 0.02, -1.2, 0.54],
-              [-0.33, -0.25, -4.5, 0.4],
-              [0.33, -0.26, 3.5, 0.38],
-              [-0.32, 0.27, 2.5, 0.38],
-              [0.33, 0.27, -3, 0.4],
+              [0.0, 0.0, -1, 0.5],
+              [-0.34, -0.26, -3.5, 0.4],
+              [0.34, -0.27, 3, 0.38],
+              [-0.33, 0.28, 2, 0.38],
+              [0.34, 0.28, -2.5, 0.4],
             ];
   const items = photos.slice(0, 5).map((p, i) => {
     const s = spots[i % spots.length]!;
@@ -255,7 +276,7 @@ export function layoutDiptych(ps: FramePhoto[], m: Metrics, caption: boolean): {
   const areaStack = Wstack * Wstack * sumInv;
   const items: Placed[] = [];
   const caps: Array<Rect & { photo: FramePhoto }> = [];
-  if (areaStack > areaSide * 1.25) {
+  if (areaStack > areaSide * 1.02) {
     let y = box.y + (box.h - (Wstack * sumInv + gap + 2 * capH)) / 2;
     for (const p of [a, b]) {
       const h = Wstack / printAspect(p);

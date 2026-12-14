@@ -24,6 +24,9 @@ export interface EffectHost extends EffectOverlay {
   /** Freeze effect time (harness mid-transition captures). */
   setFrozen(frozen: boolean): void;
   readonly running: boolean;
+  /** Progress (0..1) of the current/last run and the number of runs started (harness sync). */
+  readonly progress: number;
+  readonly runs: number;
   dispose(): void;
 }
 
@@ -63,6 +66,8 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
   const programs = new Map<string, Program | null>();
   let frozen = false;
   let running = false;
+  let progress = 0;
+  let runs = 0;
 
   function setupBuffer() {
     const b = g.createBuffer();
@@ -137,6 +142,8 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
       return;
     }
     running = true;
+    runs++;
+    progress = 0;
     size();
     canvas.style.display = "block";
     g.useProgram(p.prog);
@@ -168,12 +175,19 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
       signal?.addEventListener("abort", finish, { once: true });
       const frame = (now: number) => {
         if (!running) return;
-        if (!frozen) elapsed += Math.min(100, now - last);
+        // cap the step so a stalled tab does not jump straight to the end
+        if (!frozen) elapsed += Math.min(250, now - last);
         last = now;
         const t = Math.min(1, elapsed / spec.durationMs);
+        progress = t;
         g.uniform1f(p.u.u_t!, t);
         g.drawArrays(g.TRIANGLES, 0, 3);
         if (t >= mid) fireMid();
+        try {
+          spec.onFrame?.(t);
+        } catch (err) {
+          console.error(err);
+        }
         if (t >= 1 || lost) finish();
         else requestAnimationFrame(frame);
       };
@@ -188,6 +202,12 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
     },
     get running() {
       return running;
+    },
+    get progress() {
+      return progress;
+    },
+    get runs() {
+      return runs;
     },
     dispose() {
       programs.forEach((p) => p && g.deleteProgram(p.prog));

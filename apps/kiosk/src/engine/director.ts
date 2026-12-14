@@ -61,6 +61,8 @@ export class Director {
   private state: DirectorState = "loading";
   private hint: string | undefined;
   private wantNew = false;
+  /** next() was requested: advance one scene even if paused, and skip the coming dwell. */
+  private advanceOnce = false;
   private replayIdx = 0;
 
   current: { step: Step; scene: SceneHandle } | null = null;
@@ -153,6 +155,7 @@ export class Director {
   /** Skip to the next scene. During a transition, jumps the transition to its end first. */
   next(hint?: string): void {
     this.hint = hint;
+    this.advanceOnce = true;
     if (this.transitioning) this.transitionAbort?.abort();
     this.skipDwell();
     // a "next" while paused advances one scene but stays paused
@@ -207,8 +210,9 @@ export class Director {
   // ---------------------------------------------------------------- loop
   private async loop(): Promise<void> {
     while (!this.stopped) {
-      if (this.paused && this.current) await this.waitResume();
+      if (this.paused && this.current && !this.advanceOnce) await this.waitResume();
       if (this.stopped) break;
+      this.advanceOnce = false;
       let step: Step | null = null;
       try {
         step = await this.nextStep();
@@ -384,6 +388,7 @@ export class Director {
 
   private dwell(step: Step): Promise<void> {
     this.dwellRemaining = this.dwellMs(step);
+    if (this.advanceOnce) return Promise.resolve();
     return new Promise<void>((resolve) => {
       this.dwellResolve = () => {
         if (this.dwellTimer) clearTimeout(this.dwellTimer);

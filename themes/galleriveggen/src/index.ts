@@ -25,9 +25,9 @@ const WALL: [number, number, number][] = [
 
 /** Default wash: warm watercolour paper, a shade deeper than the wall so the wash reads as intentional. */
 const INK: [number, number, number][] = [
-  [0.97, 0.94, 0.89],
-  [0.88, 0.82, 0.74],
-  [0.76, 0.68, 0.58],
+  [0.985, 0.97, 0.94],
+  [0.93, 0.89, 0.83],
+  [0.86, 0.8, 0.72],
 ];
 
 function mixRgb(a: [number, number, number], b: [number, number, number], t: number): [number, number, number] {
@@ -55,6 +55,7 @@ function create(ctx: ThemeContext): ThemeInstance {
     <div class="gv-light" data-l="0"></div><div class="gv-light" data-l="1"></div>
     <div class="gv-scenes"></div>
     <div class="gv-sweep"></div>
+    <div class="gv-card" hidden><div class="gv-kicker gv-accent gv-card-k"></div><div class="gv-display gv-card-t"></div></div>
     <header class="gv-mast">
       <div class="gv-placard"><div class="gv-kicker gv-pk"></div><div class="gv-pt"></div></div>
       <div class="gv-clock"><div class="gv-time"></div><div class="gv-kicker gv-day"></div></div>
@@ -62,6 +63,27 @@ function create(ctx: ThemeContext): ThemeInstance {
   const scenesEl = root.querySelector<HTMLElement>(".gv-scenes")!;
   const sweep = root.querySelector<HTMLElement>(".gv-sweep")!;
   const placard = root.querySelector<HTMLElement>(".gv-placard")!;
+  const card = root.querySelector<HTMLElement>(".gv-card")!;
+
+  /** Title card for a chapter boundary (blekk). */
+  function setCard(plan: ScenePlan, chapter: TransitionContext["chapter"]) {
+    const info = chapter.info;
+    const data = (plan.data ?? {}) as { placard?: { kicker: string; title: string } | null };
+    let kicker = data.placard?.kicker ?? "";
+    let title = data.placard?.title ?? info.title ?? "";
+    if (info.kind === "on_this_day") {
+      kicker = engine.t("onThisDay.kicker", { date: engine.formatTakenDate(engine.now().toISOString().slice(0, 10), { withYear: false }) });
+      title = engine.t("chapter.onThisDay");
+    } else if (info.kind === "new") {
+      kicker = engine.t("chapter.today");
+      title = info.uploader ? engine.t("chapter.newFrom", { name: info.uploader.name }) : engine.t("chapter.new");
+    }
+    card.querySelector(".gv-card-k")!.textContent = kicker;
+    card.querySelector(".gv-card-t")!.textContent = title;
+    const fs = Math.min(96 * m.u + 8, (m.W * 0.8) / Math.max(6, title.length * 0.42));
+    (card.querySelector(".gv-card-t") as HTMLElement).style.fontSize = `${fs.toFixed(1)}px`;
+    return !!title;
+  }
   const lights = [...root.querySelectorAll<HTMLElement>(".gv-light")];
   let lightIdx = 0;
   const applyVars = () => {
@@ -205,9 +227,10 @@ function create(ctx: ThemeContext): ThemeInstance {
       tctx.signal.addEventListener("abort", finishAll, { once: true });
       const tintNow = await Promise.race([tintP, new Promise<null>((r) => setTimeout(() => r(null), 60))]);
       const inkColors: [number, number, number][] = tintNow
-        ? [mixRgb([0.97, 0.95, 0.91], tintNow, 0.35), mixRgb([0.9, 0.86, 0.8], tintNow, 0.5), mixRgb([0.78, 0.72, 0.64], tintNow, 0.45)]
+        ? [mixRgb([0.985, 0.97, 0.94], tintNow, 0.22), mixRgb([0.93, 0.9, 0.85], tintNow, 0.38), mixRgb([0.86, 0.81, 0.74], tintNow, 0.32)]
         : INK;
-      const env: TrEnv = { engine, root, sweep, signal: tctx.signal, W: m.W, H: m.H, inkColors };
+      const hasCard = tr === "blekk" && setCard(plan, tctx.chapter);
+      const env: TrEnv = { engine, root, sweep, signal: tctx.signal, W: m.W, H: m.H, inkColors, card: hasCard ? card : null };
       if (tr !== "blekk") void tintP.then(setLight);
       try {
         if (tr === "cut") {
@@ -224,6 +247,9 @@ function create(ctx: ThemeContext): ThemeInstance {
         else await trCrossfade(env, from, nx);
       } finally {
         tctx.signal.removeEventListener("abort", finishAll);
+        card.hidden = true;
+        root.classList.remove("gv-carding");
+        for (const a of card.getAnimations()) a.cancel();
         from?.destroy();
         // drop the fill-forwards/backwards effects now that the end state is reached
         for (const a of nx.el.getAnimations({ subtree: true })) {
@@ -311,7 +337,7 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-line": "rgba(41,36,30,.16)",
         "--chrome-field": "#ffffff",
         "--chrome-chip": "#f4eee5",
-        "--chrome-toast-top": `${Math.round(m.pad * 0.45)}px`,
+        "--chrome-toast-top": `${Math.max(12, Math.round(m.pad * 0.5))}px`,
         "--chrome-toast-left": `${Math.round(m.pad * 0.7)}px`,
       };
     },

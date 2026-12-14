@@ -158,8 +158,8 @@
   height: var(--mb);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: center;
+  gap: 0.9em;
   font-family: var(--sans);
   font-weight: 500;
   letter-spacing: 0.01em;
@@ -168,6 +168,9 @@
   color: #51463a;
   white-space: nowrap;
   overflow: hidden;
+}
+[data-theme="galleriveggen"] .gv-hl:empty {
+  display: none;
 }
 [data-theme="galleriveggen"] .gv-hl {
   color: var(--rose);
@@ -260,7 +263,8 @@
   min-width: 0;
   transition: opacity 0.4s ease;
 }
-.k-root[data-toast] [data-theme="galleriveggen"] .gv-placard {
+.k-root[data-toast] [data-theme="galleriveggen"] .gv-placard,
+[data-theme="galleriveggen"].gv-carding .gv-placard {
   opacity: 0;
 }
 [data-theme="galleriveggen"] .gv-pt {
@@ -313,8 +317,8 @@
   color: #4d443a;
 }
 [data-theme="galleriveggen"] .gv-hint {
-  font: italic 500 max(17px, calc(var(--u) * 20px)) / 1.3 var(--serif);
-  color: var(--muted);
+  font: italic 500 max(18px, calc(var(--u) * 21px)) / 1.3 var(--serif);
+  color: #5b5045;
   display: flex;
   align-items: center;
   gap: 0.6em;
@@ -331,7 +335,16 @@
 /* hero caption column */
 [data-theme="galleriveggen"] .gv-cap.gv-cap-below {
   justify-content: flex-start;
+  align-items: center;
+  text-align: center;
   gap: 10px;
+}
+[data-theme="galleriveggen"] .gv-cap-below .gv-newtag {
+  align-self: center;
+}
+[data-theme="galleriveggen"] .gv-cap-below .gv-meta {
+  justify-content: center;
+  text-align: left;
 }
 [data-theme="galleriveggen"] .gv-when {
   font: italic 500 max(20px, calc(var(--u) * 25px)) / 1.2 var(--serif);
@@ -424,19 +437,20 @@
   right: 0;
   top: 0;
   bottom: 0;
-  width: max(90px, 12%);
+  width: max(150px, 17%);
   pointer-events: none;
   z-index: 3;
 }
+/* the wall continues: prints walk out under a soft wall-coloured edge, with a pencilled "more" note */
 [data-theme="galleriveggen"] .gv-cue-fade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(222, 212, 196, 0), rgba(222, 212, 196, 0.92) 70%);
+  background: linear-gradient(90deg, rgba(226, 217, 202, 0), rgba(226, 217, 202, 0.85) 45%, rgba(224, 214, 199, 0.98) 75%);
 }
 [data-theme="galleriveggen"] .gv-cue-label {
   position: absolute;
   right: var(--pad);
-  bottom: calc(var(--pad) * 0.6);
+  top: calc(var(--cue-y, 50%) - 0.5em);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -460,4 +474,28 @@
   pointer-events: none;
   z-index: 4;
   background: linear-gradient(90deg, rgba(255, 248, 232, 0), rgba(255, 248, 232, 0.24) 38%, rgba(255, 252, 244, 0.46) 50%, rgba(255, 248, 232, 0.24) 62%, rgba(255, 248, 232, 0));
+}
+
+/* chapter title card on the wet paper (z-index above the engine's effect canvas, which sits at 5) */
+[data-theme="galleriveggen"] .gv-card {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 18px + 6px);
+  padding: 0 var(--pad);
+  text-align: center;
+  pointer-events: none;
+}
+[data-theme="galleriveggen"] .gv-card .gv-kicker {
+  font-size: max(16px, calc(var(--label) * 0.85));
+}
+[data-theme="galleriveggen"] .gv-card-t {
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1;
+  color: #3a3128;
 }

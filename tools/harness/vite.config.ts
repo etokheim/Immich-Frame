@@ -27,6 +27,7 @@ export default defineConfig({
   root: fileURLToPath(new URL("./page", import.meta.url)),
   publicDir: false,
   plugins: [photos()],
-  server: { port: 5181, strictPort: true, fs: { allow: [repo] } },
+  // no HMR: editing sources during a run must not reload the page under test
+  server: { port: 5181, strictPort: true, hmr: false, fs: { allow: [repo] } },
   logLevel: "warn",
 });
