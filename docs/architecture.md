@@ -12,7 +12,8 @@
 
 ## Server (`apps/server`)
 - **Config:** env vars (`APP_URL`, `APP_SECRET`, `DATA_DIR`, `IMMICH_URL` default, `AUTH_MODE`, `OIDC_*`,
-  `FRAME_ANCESTORS`, `IMAGE_CACHE_MB`).
+  `FRAME_ANCESTORS`, `IMAGE_CACHE_MB`, `ACTIVITY_POLL_MS`). `IMMICH_ALBUM_IDS` optionally limits the
+  server to a comma-separated list of album UUIDs, used to isolate the live test fixture.
 - **DB** (`node:sqlite`, WAL, migrations in code): `users`, `sessions`, `oidc_pending`, `frames`,
   `frame_albums`, `assets`, `album_assets`, `people`, `shown`, `frame_status`, `activity_seen`.
   - `frames` holds `immich_url`, `api_key_enc` (AES-GCM) and `settings` (JSON validated by zod, matching
@@ -105,8 +106,10 @@ React. Screens: onboarding, login, frames, frame detail, users, instance. Frame 
 ## Testing
 - Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
 - Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
-- E2E (Playwright): onboarding → create frame → kiosk shows photos → like/comment round-trip → SSE live
-  event. Run against the fake Immich in CI, and against the real test Immich via `npm run e2e:live`.
+- E2E (Playwright): `npm run e2e` covers boot at 1480×1040 and 560×560, like/comment round-trips,
+  an SSE activity toast and a newly synced chapter against fake Immich. Opt-in `npm run e2e:live`
+  repeats browser boot and activity round-trips against the isolated real fixture album and verifies
+  cleanup directly against Immich. See [`tools/e2e`](../tools/e2e/README.md).
 - Harness: `tools/harness` renders every theme × scene × collection × viewport, then screenshots and checks
   for console errors and layout overflow.
 - Soak: kiosk runs for 30 min accelerated. Heap and DOM-node growth are asserted.
