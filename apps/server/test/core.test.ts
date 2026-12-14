@@ -60,12 +60,13 @@ describe('collections and first seen', () => {
   it('groups new photos by uploader and uses the frame-zone calendar with the photographer local date', () => {
     const a = {id:'marit',name:'Marit'}, b = {id:'odd',name:'Odd'};
     const photos = [makePhoto('one',{isNew:true,uploader:a}),makePhoto('two',{isNew:true,uploader:b}),
-      makePhoto('prior',{takenAt:'2021-12-14T00:01:00'}),makePhoto('current',{takenAt:'2026-12-14T07:00:00'}),makePhoto('other',{takenAt:'2020-12-13T23:59:00'})];
-    const localMidnight = Date.parse('2026-12-13T23:02:00Z');
-    expect(localClock(localMidnight,ZONE)).toMatchObject({day:'2026-12-14',hour:0});
+      makePhoto('prior',{takenAt:'2021-12-15T00:01:00'}),makePhoto('current',{takenAt:'2026-12-15T07:00:00'}),makePhoto('other',{takenAt:'2020-12-14T23:59:00'})];
+    const localMidnight = Date.parse('2026-12-14T23:02:00Z');
+    expect(localClock(localMidnight,ZONE)).toMatchObject({day:'2026-12-15',hour:0});
     const groups = collections(photos,localMidnight,ZONE);
     expect(groups.filter(g => g.info.kind === 'new').map(g => g.info.title)).toEqual(['Nye bilete frå Marit','Nye bilete frå Odd']);
     expect(groups.find(g => g.info.kind === 'on_this_day')?.photos.map(x => x.photo.id)).toEqual(['prior']);
+    expect(collections(photos,localMidnight,'UTC').find(g => g.info.kind === 'on_this_day')?.photos.map(x => x.photo.id)).toEqual(['other']);
   });
 });
 
@@ -77,15 +78,36 @@ describe('programme scheduling', () => {
     expect(schedule(photos,options)).toEqual(page);
     expect(schedule(photos,{...options, seed:'other'})).not.toEqual(page);
     expect(page.chapters[0]?.info.kind).toBe('new');
-    expect(page.chapters[0]?.photos[0]?.id).toBe('55');
-    let recent = options.recent;
-    for (const c of page.chapters) {
+    expect(page.chapters[0]?.photos.map(p => p.id)).toEqual(['55']);
+    let recent = ['55', ...options.recent].slice(0, RECENT_SHOWN);
+    for (const c of page.chapters.slice(1)) {
+      expect(c.info).toMatchObject({kind:'mix',title:null,subtitle:null});
       expect(c.photos.length).toBeGreaterThanOrEqual(3); expect(c.photos.length).toBeLessThanOrEqual(12);
       const ids = c.photos.map(p => p.id);
       expect(new Set(ids).size).toBe(ids.length);
       for (const id of ids) expect(recent).not.toContain(id);
       recent = [...ids,...recent].slice(0,RECENT_SHOWN);
     }
+  });
+  it('allows a two-photo new chapter and waits for 45 estimated minutes before repeating it', () => {
+    const two = [makePhoto('new1',{isNew:true}), makePhoto('new2',{isNew:true}), ...photos.slice(0,40)];
+    const options = {now:NOW,zone:ZONE,seed:'cadence',count:120,recent:[]};
+    const {chapters} = schedule(two,options);
+    expect(chapters[0]?.info.kind).toBe('new');
+    expect(chapters[0]?.photos.map(p => p.id).sort()).toEqual(['new1','new2']);
+    let last = 0, estimatedMs = 0, repeats = 0;
+    for (const [i, chapter] of chapters.entries()) {
+      if (i > 0 && chapter.info.kind === 'new') {
+        expect(chapter.photos.every(p => p.isNew)).toBe(true);
+        expect(estimatedMs).toBeGreaterThanOrEqual(45 * 60_000);
+        expect(i - last).toBeGreaterThan(6);
+        last = i; estimatedMs = 0; repeats++;
+      }
+      estimatedMs += chapter.photos.length * 9_000;
+    }
+    expect(repeats).toBeGreaterThan(0);
+    expect(schedule(two, {...options,count:1,after:'previous',cadence:{elapsedMs:45 * 60_000,interveningChapters:5}}).chapters[0]?.info.kind).toBe('mix');
+    expect(schedule(two, {...options,count:1,after:'previous',cadence:{elapsedMs:45 * 60_000,interveningChapters:6}}).chapters[0]?.info.kind).toBe('new');
   });
   it('returns an empty state or keeps tiny libraries playable without duplicating photos in a chapter', () => {
     const options = {now:NOW,zone:ZONE,seed:'small',count:1,recent:[]};

@@ -128,7 +128,10 @@ it('marks holdback photos new, persists kiosk reports, and streams activity and 
     expect(await sse.next('new_photos')).toEqual({type:'new_photos',count:1,uploaderName:'Marit'});
     const page = await (await call(`${f.kiosk}/programme?count=3`,200)).json() as ProgrammePage;
     const first = page.chapters[0]!;
-    expect(first.info.kind).toBe('new'); expect(first.photos[0]).toMatchObject({id:added,isNew:true});
+    expect(first.info.kind).toBe('new'); expect(first.photos).toMatchObject([{id:added,isNew:true}]);
+    const {chapters: rest} = await (await call(`${f.kiosk}/programme?after=${first.id}&count=6`,200)).json() as ProgrammePage;
+    expect(rest).toHaveLength(6);
+    expect(rest.every(c => c.info.kind !== 'new')).toBe(true);
     const last = page.chapters.at(-1)!;
     const continuation = await (await call(`${f.kiosk}/programme?after=${last.id}&count=1`,200)).json() as ProgrammePage;
     const prior = new Set(page.chapters.flatMap(c => c.photos.map(p => p.id)));

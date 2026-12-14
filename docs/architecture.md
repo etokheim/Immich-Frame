@@ -31,7 +31,11 @@
   `on_this_day`, `birthday`, `album_story`, `occasion`, `trip`, `vintage`, `mix`. Each yields candidate
   chapters with a priority and a size range. See decision 0004.
 - **Scheduler:** builds a rolling **programme**, a queue of chapters, per frame.
-  - New photos are given priority the day they arrive.
+  - New photos (24 h window) lead a fresh programme, without padding from other collections. In a
+    paginated programme they recur no sooner than 45 estimated minutes and six intervening chapters.
+    The estimate is nine seconds per photo at normal tempo, independent of themes or client playback.
+  - On-this-day uses the frame's timezone for today's date and the photographer's local date for photos.
+  - Mix chapters have no title or subtitle.
   - On-this-day and birthday chapters appear a few times per day.
   - Album stories, trips and occasions are mixed with `mix` chapters.
   - Recently shown assets are down-weighted (`shown` table, reported by the kiosk).
@@ -40,8 +44,8 @@
   assets outside the frame's set and keeps an on-disk LRU cache. Headers: `Cache-Control: private,
   max-age=86400`, `ETag` = thumbhash.
 - **Activity:** proxies list/create/delete as the frame user, choosing an album that contains the asset
-  and has activity enabled. A **live poller** (per frame, 60 s) diffs album activity and pushes new likes
-  and comments by others to kiosks over SSE.
+  and has activity enabled. A **live poller** (per frame, `ACTIVITY_POLL_MS`, default 60 s) diffs album
+  activity and pushes new likes and comments by others to kiosks over SSE.
 - **Control and status:** `POST /api/control/{frameId}` (bearer control token per frame) → SSE to kiosks.
   The kiosk reports status every minute.
 - **Auth:** decision 0003.
