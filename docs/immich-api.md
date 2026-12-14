@@ -19,15 +19,24 @@ server source at tag `v3.4.2`. Each fact is marked ✅ verified, or 🔎 not yet
 ## Assets and search
 - ✅ `POST /api/search/metadata` (perm `asset.read`) with `albumIds: [id]`, `withExif`, `withPeople`,
   `type: "IMAGE"`, `size`. Response: `{albums, assets: {count, items, nextCursor, facets, total*, nextPage*}}`.
-  - `page`, `nextPage` and `total` are **deprecated since v3.2**. Paginate with `cursor` ← `nextCursor`.
+  - ✅ `page`/`nextPage`/`total` are marked deprecated since v3.2, but on 3.4.2 `search/metadata` **still
+    returns `nextCursor: null` and a populated `nextPage`** (runtime, 2026-12-14). Paginate with
+    `cursor ← nextCursor` when present, else `page ← nextPage`; stop when both are null.
+  - ✅ Without `albumIds`, a frame user's search returns only its *own* assets (0 for a frame user).
+    Always search per album.
 - ✅ `AssetResponseDto` has top-level `width`, `height` (use these, not EXIF dimensions), `thumbhash`,
   `localDateTime` (photographer's local time, timezone-agnostic: use it for on-this-day and birthdays),
   `fileCreatedAt`, `createdAt` (upload time), `owner`, `ownerId`, `people`, `exifInfo`, `isFavorite`
   (only true for the asset's owner), `visibility`.
 - ✅ `people` is returned for album members when requested (`peopleFromFaces`). It is empty for shared
   *links*. `PersonResponseDto` includes `birthDate` (nullable) and `name`.
-  - 🔎 Whether `people` is populated for a *non-owner* frame user in practice, and whether it needs
-    `person.read`. Test: `immich-live.people.test` once the second test user exists.
+  - 🔎 Whether `people` is populated for a *non-owner* frame user in practice. The test library has no
+    detected faces yet (owner `GET /people` → 0), so it can't be checked; birthday collections must
+    degrade gracefully when `people` is empty.
+- ✅ `search/metadata` items do **not** include `owner` (only `ownerId`). Resolve uploader names from
+  `album.albumUsers[].user` (includes the owner, `role: "owner"`) or `GET /users/{id}` (`user.read`,
+  works for the frame user). `GET /assets/{id}` does include `owner`.
+- ✅ `GET /api/users` works for a normal user and lists all users on the instance (names only needed).
 - ✅ `GET /api/assets/{id}/thumbnail?size=preview|thumbnail|fullsize` (perm `asset.view`). `fullsize`
   may redirect to the original (needs `asset.download`). We use `preview`.
 
@@ -45,8 +54,12 @@ server source at tag `v3.4.2`. Each fact is marked ✅ verified, or 🔎 not yet
   comment?}`. `albumId` is required.
 - ✅ `GET /api/activities?albumId&assetId&type&level&userId` (perm `activity.read`).
 - ✅ `DELETE /api/activities/{id}` (perm `activity.delete`).
-- 🔎 Create is refused when the album has activity disabled or the user is not a member. Test:
-  `immich-live.activity.test` with the second test user as a shared member.
+- ✅ A shared member with role **viewer** can create and delete their own likes and comments
+  (runtime, Hermes Test as viewer).
+- ✅ `GET /api/activities?albumId=` without `assetId` lists all activity in the album (the live feed polls this).
+- ✅ `GET /api/activities/statistics` needs `activity.statistics`. We don't request it; counts are derived
+  from the list.
+- 🔎 Create is refused when activity is disabled on the album (not yet exercised).
 - Only delete likes where `activity.user.id === frameUser.id`; never someone else's like.
 
 ## Upload (test fixtures only)
@@ -56,13 +69,15 @@ server source at tag `v3.4.2`. Each fact is marked ✅ verified, or 🔎 not yet
 ## API key permissions
 - ✅ Permission names exist in the spec: `user.read, album.read, asset.read, asset.view, activity.read,
   activity.create, activity.delete, person.read`.
-- 🔎 That this set is sufficient end-to-end. Test: the live e2e run uses a key minted with exactly this
-  set (`POST /api/api-keys`).
+- ✅ This set is sufficient (runtime, 2026-12-14). A key minted via `POST /api/api-keys` with exactly
+  this set could: `users/me`, list albums, search the album with exif and people, `GET /assets/{id}`,
+  fetch the preview thumbnail, create, list and delete a like, and `GET /users/{id}`.
 
 ## Test instance
 - Hermes test user `Hermes` (hermes@example.org) owns album «Hermes – Familieramme test» (57 fixture
   photos; 6 more uploaded but held back to test «Ny i dag»). Fixture photos: `design/sketches/assets/photos`
   (downscaled copies). 8 are AI-generated family scenes; the rest are Lorem Picsum photos. EXIF dates span
   2014–2026, and 9 are taken on 14 December.
-- A second user (the frame user, a shared member, not the owner) is pending. It is needed to verify
-  shared-album semantics.
+- Frame test user `Hermes Test` (hermes-test@example.org, id `00000000-……`) is a **viewer** on the
+  test album. Keys: env `IMMICH_FRAME_TEST_API_KEY` (full permissions; for fixture admin), plus a
+  scoped e2e key with exactly the minimum permission set (kept outside the repo).

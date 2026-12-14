@@ -1,0 +1,9 @@
+{
+  "name": "@frame/theme-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json --noEmit" },
+  "dependencies": { "@frame/shared": "*" }
+}

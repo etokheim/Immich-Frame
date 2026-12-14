@@ -1,0 +1,150 @@
+/**
+ * Theme API v1. Contract between the kiosk engine and themes. Documented in docs/themes.md.
+ * Changing this file is an API change: bump THEME_API_VERSION when you break compatibility and update
+ * docs/themes.md and every built-in theme in the same PR.
+ */
+import type { Chapter, CollectionKind, FramePhoto, FrameActivity, MotionLevel, Occasion, Tempo } from "@frame/shared";
+
+export const THEME_API_VERSION = 1 as const;
+
+export interface Affinity {
+  /** Collection kinds this theme is good at; score 0..1 (1 = made for it). */
+  collection?: CollectionKind;
+  occasion?: Occasion;
+  /** Matches chapters whose photos are mostly older than this year. */
+  takenBefore?: number;
+  score: number;
+}
+
+export interface ThemeManifest {
+  id: string;
+  /** Display name in Nynorsk. */
+  name: string;
+  description: string;
+  version: string;
+  apiVersion: typeof THEME_API_VERSION;
+  backend: "dom" | "gl";
+  /** Main themes appear in the theme picker; "chapter" themes are only used via content matching / overrides. */
+  role: "main" | "chapter";
+  affinities: Affinity[];
+  /** Background luminance; the engine uses it for toasts/fallbacks and HA day/evening pairing. */
+  tone: "light" | "dark";
+  verified: boolean;
+}
+
+export interface Viewport {
+  width: number;
+  height: number;
+  dpr: number;
+}
+
+export interface ThemeSettings {
+  tempo: Tempo;
+  motion: MotionLevel;
+  captions: boolean;
+}
+
+/** A scene = one composition on screen. The theme decides how a chapter is split into scenes. */
+export interface ScenePlan {
+  /** Theme-defined composition id, e.g. "salong", "diptyk", "hovud", "ein-dag-som-i-dag". */
+  kind: string;
+  photos: FramePhoto[];
+  /** Relative dwell weight (1 = normal). The engine multiplies with tempo. */
+  dwell: number;
+  /** Arbitrary theme data computed at plan time (layout seed, caption choice, ...). */
+  data?: unknown;
+}
+
+/** Returned by enter(); lets the engine hit-test and coordinate focus mode / live events. */
+export interface SceneHandle {
+  plan: ScenePlan;
+  /** Elements that display a photo, for tap -> focus mode and live "liked" effects. */
+  photoElements(): Array<{ photo: FramePhoto; el: HTMLElement }>;
+  /** Called when the scene is replaced by a scene of another theme or removed. Must clean up. */
+  destroy(): void;
+}
+
+export interface TransitionContext {
+  /** Previous scene from the SAME theme instance, or null (first scene / coming from another theme). */
+  from: SceneHandle | null;
+  /** True when the chapter changed between from and this scene. */
+  chapterStart: boolean;
+  chapter: Chapter;
+  /** Resolves/aborts when the engine needs to cut the transition short (e.g. user tapped). */
+  signal: AbortSignal;
+}
+
+export interface AnimateOptions extends KeyframeAnimationOptions {
+  /** Under motion="redusert" the engine shortens/softens; under "ingen" it finishes instantly. */
+  essential?: boolean;
+}
+
+export interface EngineServices {
+  /** Resolves with a decoded image (shared LRU cache). */
+  image(photo: FramePhoto): Promise<HTMLImageElement>;
+  /** WAAPI wrapper that respects the motion setting. Resolves when finished. */
+  animate(el: Element, keyframes: Keyframe[], options: AnimateOptions): Promise<void>;
+  /** FLIP helper: moves `el` from `from` rect to its current layout rect. */
+  flip(el: HTMLElement, from: DOMRect, options: AnimateOptions): Promise<void>;
+  /** Optional WebGL effect overlay (DOM backend). Null when WebGL is unavailable or motion != "full". */
+  effects: EffectOverlay | null;
+  /** Seeded RNG (deterministic in the harness). */
+  random(): number;
+  /** Time source (the harness controls it). */
+  now(): Date;
+  t(key: import("@frame/shared/i18n").MessageKey, params?: Record<string, string | number>): string;
+  formatTakenDate(iso: string, opts?: { withYear?: boolean }): string;
+  yearsAgoLabel(years: number): string;
+}
+
+export interface EffectOverlay {
+  /** Runs a full-screen effect pass; the theme supplies a fragment shader with the engine's uniforms. */
+  run(effect: EffectSpec, signal?: AbortSignal): Promise<void>;
+}
+
+export interface EffectSpec {
+  /** GLSL ES 1.0 fragment shader. Uniforms: u_t (0..1), u_res, u_seed, u_color0..u_color2 (vec3). */
+  fragment: string;
+  durationMs: number;
+  colors?: [number, number, number][];
+  /** Called at u_t == midpoint so the theme can swap DOM under the effect. */
+  onMidpoint?: () => void;
+  midpoint?: number;
+}
+
+export interface ThemeContext {
+  /** Container the theme owns exclusively. Sized to the stage; position: absolute; inset: 0. */
+  root: HTMLElement;
+  viewport: Viewport;
+  settings: ThemeSettings;
+  engine: EngineServices;
+}
+
+export interface ThemeInstance {
+  /** Split a chapter into scenes. Pure; may use ctx.engine.random(). */
+  planScenes(chapter: Chapter): ScenePlan[];
+  /** Preload hook: return the photos needed so the engine can decode them before enter(). Default: plan.photos. */
+  preload?(plan: ScenePlan): FramePhoto[];
+  /** Render the scene and animate it in, animating `from` out. Resolve when the transition is done. */
+  enter(plan: ScenePlan, ctx: TransitionContext): Promise<SceneHandle>;
+  /** Animate the current scene out completely (before switching to another theme). */
+  exit?(scene: SceneHandle, signal: AbortSignal): Promise<void>;
+  /** Viewport changed; re-layout the current scene without a transition. */
+  resize(viewport: Viewport, scene: SceneHandle | null): void;
+  /** A like/comment by someone else arrived; theme may decorate the photo if it is on screen. */
+  onActivity?(activity: FrameActivity, scene: SceneHandle | null): void;
+  /** CSS custom properties applied to engine chrome (focus panel, toasts). See docs/themes.md. */
+  chromeVars(): Record<string, string>;
+  dispose(): void;
+}
+
+export interface ThemeModule {
+  manifest: ThemeManifest;
+  /** CSS injected once when the theme is first used (scoped by the theme under [data-theme="<id>"]). */
+  css?: string;
+  create(ctx: ThemeContext): ThemeInstance;
+}
+
+export function defineTheme(mod: ThemeModule): ThemeModule {
+  return mod;
+}
