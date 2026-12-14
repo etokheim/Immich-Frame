@@ -225,7 +225,7 @@ body {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(34%, 190px);
+  width: min(24%, 140px);
   aspect-ratio: 1;
   transform: translate(-50%, -50%) scale(0);
   color: #fff;
