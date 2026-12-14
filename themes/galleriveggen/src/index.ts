@@ -207,9 +207,8 @@ function create(ctx: ThemeContext): ThemeInstance {
       return hint;
     }
     if (!from) return tctx.chapterStart && engine.effects ? "blekk" : "heng";
-    // the wash is a chapter marker: only when the new chapter is named (title card or its own title scene)
-    const titled = cardOk || nx.kind === "nye-bilete" || nx.kind === "ein-dag-som-i-dag";
-    if (tctx.chapterStart && titled) return engine.effects ? "blekk" : "lyssveip";
+    // the wash is a chapter marker: only when the new chapter has a title card to print on the paper
+    if (tctx.chapterStart && cardOk) return engine.effects ? "blekk" : "lyssveip";
     const shared = [...nx.prints.keys()].filter((id) => from.prints.has(id)).length;
     if (shared > 0) return "omheng";
     // alternate the two wall-level transitions, with a bias towards re-hanging

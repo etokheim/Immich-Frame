@@ -81,9 +81,13 @@
   position: absolute;
   inset: 0;
   padding: var(--f);
+  /* rail edges: a lit top edge and a darker bottom edge give the moulding depth even on small prints;
+     a tight contact shadow plus a short soft one */
   box-shadow:
-    0 1px 1.5px rgba(40, 28, 16, 0.2),
-    0 10px 22px -12px rgba(40, 28, 16, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 1px 1px rgba(30, 20, 10, 0.28),
+    0 9px 20px -12px rgba(40, 28, 16, 0.36),
     0 3px 6px -3px rgba(40, 28, 16, 0.16);
 }
 [data-theme="galleriveggen"] .f-black .gv-frame {
@@ -166,6 +170,15 @@
 /* one museum-style wall label per scene (replaces per-print dates on the mats) */
 [data-theme="galleriveggen"] .gv-wlabel {
   text-align: right;
+}
+/* a short pencil rule marks it as the wall label of the whole hang */
+[data-theme="galleriveggen"] .gv-wlabel::before {
+  content: "";
+  display: block;
+  width: calc(var(--label) * 2.2);
+  height: 1px;
+  margin: 0 auto calc(var(--label) * 0.45);
+  background: rgba(41, 36, 30, 0.35);
 }
 [data-theme="galleriveggen"] .gv-lt {
   font: italic 500 calc(var(--label) * 1.35) / 1.15 var(--serif);

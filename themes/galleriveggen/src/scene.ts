@@ -193,7 +193,7 @@ function wallLabel(photos: FramePhoto[], m: Metrics, e: EngineServices): { html:
   const fsT = m.label * 1.35;
   const fsS = Math.max(17, m.label);
   const w = Math.min(Math.max(title.length * fsT * 0.48, (sub?.length ?? 0) * fsS * 0.56) + 8, 440 * m.u + 40, m.box.w);
-  const h = Math.ceil(fsT * 1.15 + (sub ? fsS * 1.35 + m.label * 0.3 : 0));
+  const h = Math.ceil(m.label * 0.45 + 1 + fsT * 1.15 + (sub ? fsS * 1.35 + m.label * 0.3 : 0));
   return { html: `<div class="gv-lt">${esc(title)}</div>${sub ? `<div class="gv-ls">${esc(sub)}</div>` : ""}`, w, h };
 }
 

@@ -100,7 +100,12 @@ for (const vp of viewports) {
     lyssveip: [{ label: "1050ms", ms: 1050 }],
     blekk: [
       { label: "cover", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 1 && f.progress >= 0.6; })()" },
-      { label: "card", fn: "(() => { const c = document.querySelector('.gv-card'); return c && !c.hidden && Number(getComputedStyle(c).opacity) > 0.97; })()" },
+      // no card when the next chapter is a generic mix or opens with its own title scene: the mark is
+      // skipped (not an error) once the reveal pass has started without a card
+      {
+        label: "card",
+        fn: "(() => { const c = document.querySelector('.gv-card'); if (c && !c.hidden && Number(getComputedStyle(c).opacity) > 0.97) return 'shot'; const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 >= 2 ? 'skip' : false; })()",
+      },
       { label: "reveal", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 2 && f.progress >= 0.75; })()" },
     ],
     krossfade: [{ label: "330ms", ms: 330 }],
@@ -113,7 +118,8 @@ for (const vp of viewports) {
     for (const mark of MIDS[tr]) {
       if (mark.fn) {
         try {
-          await page.waitForFunction(mark.fn, null, { timeout: 60000, polling: 16 });
+          const h = await page.waitForFunction(mark.fn, null, { timeout: 60000, polling: 16 });
+          if ((await h.jsonValue()) === "skip") continue;
         } catch {
           rec.errors.push(`harness: mid mark ${tr}/${mark.label} not reached`);
           continue;

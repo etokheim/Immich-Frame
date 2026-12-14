@@ -65,7 +65,14 @@ themes/<id>/
   - While a toast shows, the stage root carries `data-toast`; a theme can fade its own masthead under it
     (`.k-root[data-toast] [data-theme="<id>"] …`).
   - Reaction counts for a caption: `engine.activity(photo)` (cached; `null` when activity is off).
-    Photo colour for ambient light: `engine.colorOf(photo)` (average sRGB, cached).
+    Photo colour for ambient light: `engine.colorOf(photo)` (average sRGB, cached). Visual interest for
+    choosing which photo gets the biggest slot: `engine.interestOf(photo)` (0..1, contrast + colourfulness +
+    detail from the same tiny downsample, cached; combine it with relevance such as people/new).
+  - First impression: `engine.placeholder(photo)` returns a data URL decoded from `photo.thumbhash` (or
+    `null`). For the very first scene the engine waits only ~350 ms for previews when every photo has a
+    thumbhash, so `engine.image()` may still be pending in `enter()`: hang the placeholder and fade the
+    preview in when it resolves.
+  - `ChapterInfo.title` is `null` for generic `mix` chapters: show no title card or header for those.
 - **Fonts:** self-host them under `themes/<id>/fonts/`. No runtime CDN requests (decision 0003).
 - **Determinism:** take randomness from `engine.random()` and time from `engine.now()`, so the harness
   produces stable screenshots.

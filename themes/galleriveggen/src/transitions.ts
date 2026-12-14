@@ -53,21 +53,19 @@ export async function trHang(env: TrEnv, nx: GvScene): Promise<void> {
 }
 
 /**
- * Krossfade (motion "ingen", and fallback): the new hang fades in over the old one while the old one fades
- * out a beat later, so the wall is never seen bare (a bare wall reads as a failed load). The overlap is
- * short, so prints at different places barely ghost.
+ * Krossfade (motion "ingen", and fallback): a quick dip — the old hang fades out fast and the new one
+ * starts fading in before it has gone, so neither a double exposure of prints at different places nor a
+ * bare wall lasts more than a beat (~0.1 s each).
  */
 export async function trCrossfade(env: TrEnv, old: GvScene | null, nx: GvScene): Promise<void> {
   if (!old) {
     await A(env, nx.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 560, easing: "ease-out", fill: "backwards", essential: true });
     return;
   }
-  nx.el.style.zIndex = "1";
   await Promise.all([
-    A(env, nx.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 620, easing: "ease-in-out", fill: "backwards", essential: true }),
-    A(env, old.el, [{ opacity: 1 }, { opacity: 0 }], { duration: 480, delay: 260, easing: "ease-in", fill: "forwards", essential: true }),
+    A(env, old.el, [{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: "ease-out", fill: "forwards", essential: true }),
+    A(env, nx.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 520, delay: 260, easing: "ease-out", fill: "backwards", essential: true }),
   ]);
-  nx.el.style.zIndex = "";
 }
 
 /**
@@ -256,21 +254,31 @@ export async function trInk(env: TrEnv, old: GvScene | null, nx: GvScene, swap: 
   }
   const seed = env.engine.random() * 40;
   if (fx && !env.signal.aborted) {
-    if (old) await Promise.all([fx.run({ fragment: INK_COVER, durationMs: 800, colors: env.inkColors, seed }, env.signal), lifted]);
-    swap();
-    // the chapter's title is "printed" on the wet paper, then the paper withdraws
-    if (env.card && old) {
+    // the chapter's title is "printed" on the paper as it soaks in, so the covered wall is never blank
+    let cardIn: Promise<void> | null = null;
+    const showCard = () => {
+      if (cardIn || !env.card || !old) return;
       env.root.classList.add("gv-carding");
       env.card.hidden = false;
-      await A(env, env.card, [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 550, easing: EASE_OUT, fill: "backwards" });
-      await A(env, env.card, [{ opacity: 1 }, { opacity: 1 }], { duration: 450 });
+      cardIn = A(env, env.card, [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 550, easing: EASE_OUT, fill: "backwards" });
+    };
+    if (old) await Promise.all([fx.run({ fragment: INK_COVER, durationMs: 800, colors: env.inkColors, seed, onFrame: (t) => t >= 0.35 && showCard() }, env.signal), lifted]);
+    swap();
+    showCard();
+    if (cardIn) {
+      await cardIn;
+      await A(env, env.card!, [{ opacity: 1 }, { opacity: 1 }], { duration: 650 });
     }
-    // texts are revealed together with the wall; prints wait until the paper has withdrawn
+    // prints wait until the paper has withdrawn; texts come with the wall (after the title card has gone)
     for (const { el } of nx.prints.values()) el.style.opacity = "0";
+    for (const t of nx.texts) t.style.opacity = "0";
     nx.el.style.visibility = "";
-    const T: Promise<void>[] = nx.texts.map((t, k) =>
-      A(env, t, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 800, delay: 350 + k * 110, easing: EASE_OUT, fill: "backwards" }),
-    );
+    const T: Promise<void>[] = [];
+    const showTexts = () =>
+      nx.texts.forEach((t, k) => {
+        t.style.opacity = "";
+        T.push(A(env, t, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 800, delay: 150 + k * 110, easing: EASE_OUT, fill: "backwards" }));
+      });
     // the title card stays on the wall until the first print is hung over it
     let cardOut: (() => void) | null = null;
     if (env.card && !env.card.hidden) {
@@ -284,8 +292,9 @@ export async function trInk(env: TrEnv, old: GvScene | null, nx: GvScene, swap: 
             for (const a of c.getAnimations()) a.cancel();
           }),
         );
+        showTexts();
       };
-    }
+    } else showTexts();
     // each print is hung the moment the withdrawing paper has cleared all of it (following the effect's
     // real progress, so a slow GPU never shows a face under the wash)
     const pending = [...nx.prints.values()].map((r) => ({ r, t: revealAt(env, r), done: false }));

@@ -32,15 +32,12 @@ export interface Metrics {
 }
 
 /**
- * Mount (mat) per finish, as a fraction of the unit. Framed prints get a classic mount with a slightly
- * weighted bottom; the frameless float mount is a thin white border — closer to a real print than a card.
- * No dates live on the mat any more (one wall label per scene instead), so the bottom needs no extra room.
+ * Mount (mat) per finish, as a fraction of the unit: a classic cut mount with a slightly weighted bottom.
+ * No dates live on the mat (one wall label per scene instead), so the bottom needs no extra room.
+ * `none` (a frameless white float mount) is no longer in the rotation: it read as a digital card.
  */
 const KM: Record<FrameKind, number> = { none: 0.034, oak: 0.072, black: 0.072, walnut: 0.072 };
 const KBM: Record<FrameKind, number> = { none: 1, oak: 1.22, black: 1.22, walnut: 1.22 };
-/** @deprecated kept for callers that need a typical mount: the framed value. */
-export const K = KM.oak;
-export const KB = KBM.oak;
 const KF: Record<FrameKind, number> = { none: 0, oak: 0.022, black: 0.014, walnut: 0.02 };
 
 export function metrics(W: number, H: number, dpr = 1): Metrics {
