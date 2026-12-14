@@ -1,0 +1,22 @@
+// Debug helper: boot harness at one viewport and evaluate an expression sequence.
+import { createServer } from "vite";
+import { chromium } from "playwright";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+const here = fileURLToPath(new URL("..", import.meta.url));
+const server = await createServer({ configFile: join(here, "vite.config.ts") });
+await server.listen();
+const base = `http://localhost:${server.config.server.port}/`;
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const [w, h] = (process.env.VP ?? "860x560").split("x").map(Number);
+const page = await browser.newPage({ viewport: { width: w, height: h } });
+page.on("console", (m) => console.log("console:", m.type(), m.text()));
+page.on("pageerror", (e) => console.log("pageerror:", e.message));
+await page.goto(base);
+await page.waitForFunction(() => document.documentElement.dataset.ready === "1");
+await page.evaluate(() => window.H.boot({}));
+const script = process.argv[2];
+const mod = await import(script);
+await mod.default(page, { sleep: (ms) => new Promise((r) => setTimeout(r, ms)), out: process.env.OUT ?? "/tmp" });
+await browser.close();
+await server.close();

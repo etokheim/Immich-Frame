@@ -38,6 +38,9 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
   - the ink transition must not cover faces mid-way.
 - [O] `tools/harness`: renders scenes from fixture chapters at the decision 0006 viewports and takes
   screenshots.
+- Kiosk status (branch `p1-kiosk`): engine, Galleriveggen and harness implemented; harness green at all
+  five viewports (focus e2e vs mock 9/9); smoke-tested against the `p1` server + fake Immich (wall, like,
+  comment). Open: real-device check on the Surface Pro 2; content-matched theme switching (Phase 3).
 - [C] Playwright e2e against fake Immich: create a frame via the API, open the kiosk, see ≥ 2 photos on
   screen, like and comment round-trip, SSE activity toast.
 - Exit criteria:

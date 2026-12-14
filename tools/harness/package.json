@@ -1,0 +1,20 @@
+{
+  "name": "@frame/harness",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "harness": "node src/run.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@frame/kiosk": "*",
+    "@frame/shared": "*",
+    "@frame/theme-api": "*",
+    "@frame/theme-galleriveggen": "*"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2",
+    "vite": "^8.0.0"
+  }
+}

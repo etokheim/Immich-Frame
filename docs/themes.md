@@ -34,18 +34,38 @@ themes/<id>/
 ## Rules
 - **Performance (decision 0006):**
   - Animate only `transform` and `opacity`. Pre-render shadows.
-  - Use the effect overlay (`engine.effects`) for shader effects; it is `null` when unavailable, so fall
-    back.
+  - Use the effect overlay (`engine.effects`) for shader effects; it is `null` when unavailable (no WebGL,
+    or `motion` is not `full`), so fall back. Read it when you need it: it is a getter. Your fragment shader
+    is a body only (`void main(){…}`); the engine prepends the precision, `varying vec2 v_uv` and the uniforms
+    `u_t` (0..1, linear — ease it in the shader), `u_res`, `u_seed` (`EffectSpec.seed`, take it from
+    `engine.random()`), `u_color0..2`. Output premultiplied alpha. `onFrame(t)` reports the real progress
+    each frame (follow it with DOM rather than wall-clock delays; slow GPUs run effects late).
+  - The effect canvas sits at `z-index: 5` in the stage. Theme elements with `z-index` ≥ 6 (and no
+    stacking context on the way up) render above it, e.g. a chapter title printed on a wash.
   - Keep no more than about 12 photos on screen.
 - **Motion levels:** animate through `engine.animate` and `engine.flip` so that `redusert` and `ingen`
   are honoured automatically. With `motion: "ingen"` a theme should use plain crossfades.
-- **Text:** use `engine.t()` and the formatting helpers. Nynorsk only. Respect `settings.captions`.
+- **Text:** use `engine.t()` and the formatting helpers. Nynorsk only. Respect `settings.captions`
+  (`ctx.settings` is a live object the engine updates in place). Captions must be legible across a room:
+  nothing under 16 CSS px (uppercase labels ≥ 15 px), dates and counts preferably at ~21 px × scale.
+- **Timing:** `TransitionContext.dwellMs` is the planned hold after `enter()` resolves; use it to time
+  ambient motion (a pan). `TransitionContext.hint` is a requested transition from the harness or dev tools
+  (one of `manifest.transitions`, or `"cut"` for none); honour it when you can.
+- **Manifest extras:** list `scenes` (kinds `planScenes` can produce) and `transitions` (hint names) so the
+  harness and dev tools can enumerate them.
 - **Interaction is engine-owned:**
   - Expose photo elements via `SceneHandle.photoElements()`. Tapping one opens focus mode.
   - Don't add your own click handlers for like or comment.
   - Style the focus panel and toasts through `chromeVars()`:
     `--chrome-bg`, `--chrome-fg`, `--chrome-muted`, `--chrome-accent`, `--chrome-radius`,
-    `--chrome-font`, `--chrome-font-display`, `--chrome-shadow`.
+    `--chrome-font`, `--chrome-font-display`, `--chrome-shadow`, and optionally `--chrome-like` (heart
+    colour), `--chrome-scrim` (focus backdrop, any CSS background), `--chrome-line`, `--chrome-field`
+    (inputs/buttons), `--chrome-chip`, `--chrome-toast-top` / `--chrome-toast-left` (toast position).
+    The engine re-reads `chromeVars()` after every resize.
+  - While a toast shows, the stage root carries `data-toast`; a theme can fade its own masthead under it
+    (`.k-root[data-toast] [data-theme="<id>"] …`).
+  - Reaction counts for a caption: `engine.activity(photo)` (cached; `null` when activity is off).
+    Photo colour for ambient light: `engine.colorOf(photo)` (average sRGB, cached).
 - **Fonts:** self-host them under `themes/<id>/fonts/`. No runtime CDN requests (decision 0003).
 - **Determinism:** take randomness from `engine.random()` and time from `engine.now()`, so the harness
   produces stable screenshots.
@@ -53,15 +73,24 @@ themes/<id>/
   bloom.
 
 ## Testing a theme
-`npm run harness -- --theme <id>` renders every scene kind for each collection fixture at the decision 0006
-viewports. For each render it saves:
-- an entry screenshot;
-- a mid-transition screenshot;
-- a focus-mode screenshot;
-- console errors and overflow checks.
+`npm run harness -- --theme <id> [--viewports 860x560,600x800] [--skip-fps]` serves `tools/harness/page`
+(Vite), mounts the real engine with an in-memory mock of the Kiosk API (`tools/harness/page/mockApi.ts`)
+and the fixture chapters in `tools/harness/page/fixtures.ts`: a `new` chapter from Marit, an
+`on_this_day` chapter, a `mix` chapter and `album_story` chapters of 1–8 photos with mixed orientations.
+Time is fixed to 2026-12-14 12:00 and the RNG is seeded. In headless Chromium with SwiftShader GL it
+captures, for each decision 0006 viewport:
+- every scene of every fixture chapter (entered with `hint: "cut"`);
+- mid-transition frames for each named transition (the WebGL wash is sampled on its own progress);
+- focus mode, the like animation, a live reply in the thread, and toasts;
+- motion `ingen` + captions off, and a runtime resize;
+- a focus-mode e2e against the mock (like/unlike only our own like, typed comment, quick reply, live
+  comment, Lukk/Esc/tap-outside, pause/resume);
+- console errors, overflow/overlap/text-size checks and transition fps (indicative only).
 
-Output goes to `tools/harness/out/<id>/`. Review the screenshots, preferably with a vision model, before
-calling a theme done. A real-device check on the Surface Pro 2 is required for verification.
+Output: `tools/harness/out/<id>/<viewport>/NN-*.png` and `summary.json`. `python3
+tools/harness/src/sheets.py <id> <viewport>` builds contact sheets for review; keep a small curated set in
+`tools/harness/out/<id>/review/` (committed). Review the screenshots, preferably with a vision model,
+before calling a theme done. A real-device check on the Surface Pro 2 is required for verification.
 
 ## Built-in themes
 | id | Role | Backend | Status |

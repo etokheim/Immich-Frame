@@ -1,0 +1,363 @@
+/**
+ * Galleriveggen geometry: pure functions from photos + viewport to print placements.
+ * A print = photo + mat (+ optional frame). Mat and frame are proportional to the print's scale S
+ * (S = pixel size of the photo's long-normalised unit), so a uniform scale() maps one hang onto another.
+ */
+import type { FramePhoto } from "@frame/shared";
+
+export type FrameKind = "none" | "oak" | "black";
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface Metrics {
+  W: number;
+  H: number;
+  /** Scale unit relative to a 1280×720 design. */
+  u: number;
+  pad: number;
+  head: number;
+  /** W/H < 0.95: rows instead of columns. */
+  portrait: boolean;
+  /** W/H < 1.2: text columns go on top instead of beside. */
+  narrow: boolean;
+  box: Rect;
+  /** Smallest caption size (px): legible at ~2 m on the 11" target screen. */
+  label: number;
+  dpr: number;
+}
+
+/** Side/top mat as a fraction of the unit; bottom mat is K × KB (room for the pencilled date). */
+export const K = 0.085;
+export const KB = 1.8;
+const KF: Record<FrameKind, number> = { none: 0, oak: 0.022, black: 0.014 };
+
+export function metrics(W: number, H: number, dpr = 1): Metrics {
+  const u = Math.max(0.44, Math.min(1.25, Math.min(W / 1280, H / 720)));
+  const pad = Math.round(Math.max(16, 40 * u));
+  const head = Math.round(Math.max(60, 88 * u));
+  const top = head + Math.round(pad * 0.2);
+  // ≥ 16 CSS px everywhere (≈ 3 mm cap height at DPR 1.5 on the Surface), growing to ~24 px on large frames
+  const label = Math.round(Math.max(16, 21 * u));
+  return {
+    W,
+    H,
+    u,
+    pad,
+    head,
+    portrait: W / H < 0.95,
+    narrow: W / H < 1.2,
+    box: { x: pad, y: top, w: W - 2 * pad, h: H - top - Math.round(pad * 1.15) },
+    label,
+    dpr,
+  };
+}
+
+let frameStyle: FrameKind | null = null;
+/** One finish per hang (set per chapter by the theme); null = per-photo variety. */
+export function setFrameStyle(kind: FrameKind | null): void {
+  frameStyle = kind;
+}
+
+export function frameOf(photo: FramePhoto): FrameKind {
+  if (frameStyle) return frameStyle;
+  let h = 0;
+  for (let i = 0; i < photo.id.length; i++) h = (h * 33 + photo.id.charCodeAt(i)) >>> 0;
+  const kinds: FrameKind[] = ["none", "oak", "black", "none", "black"];
+  return kinds[h % kinds.length]!;
+}
+
+export const aspectOf = (p: FramePhoto) => Math.max(0.2, Math.min(5, (p.width || 1) / (p.height || 1)));
+
+export interface Unit {
+  uw: number;
+  uh: number;
+  f: number;
+}
+
+export function unit(p: FramePhoto): Unit {
+  const a = aspectOf(p);
+  const iw = a >= 1 ? a : 1;
+  const ih = a >= 1 ? 1 : 1 / a;
+  const f = KF[frameOf(p)];
+  return { uw: iw + 2 * K + 2 * f, uh: ih + K + K * KB + 2 * f, f };
+}
+
+export const printAspect = (p: FramePhoto) => {
+  const u = unit(p);
+  return u.uw / u.uh;
+};
+
+export function fitS(p: FramePhoto, bw: number, bh: number): number {
+  const u = unit(p);
+  return Math.max(1, Math.min(bw / u.uw, bh / u.uh));
+}
+
+export function dims(p: FramePhoto, S: number) {
+  const u = unit(p);
+  return { w: u.uw * S, h: u.uh * S, m: K * S, mb: K * KB * S, f: u.f * S };
+}
+
+/** One placed print (centre, scale, rotation in degrees). */
+export interface Placed {
+  photo: FramePhoto;
+  cx: number;
+  cy: number;
+  S: number;
+  rot: number;
+  z?: number;
+}
+
+function permutations<T>(a: T[]): T[][] {
+  if (a.length <= 1) return [a.slice()];
+  const out: T[][] = [];
+  a.forEach((x, i) => permutations(a.filter((_, j) => j !== i)).forEach((r) => out.push([x, ...r])));
+  return out;
+}
+
+/**
+ * Salon hang: columns on a shared centre line (rows when the frame is portrait). Tries every photo as
+ * the centre piece and every arrangement of the rest, scoring size, symmetry and balance.
+ */
+export function layoutSalon(photos: FramePhoto[], box: Rect, portrait: boolean | "auto"): Placed[] {
+  if (portrait === "auto") {
+    // near-square frames: take whichever orientation hangs the prints larger
+    const a = layoutSalonDir(photos, box, false);
+    const b = layoutSalonDir(photos, box, true);
+    const area = (xs: Placed[]) => xs.reduce((s, it) => s + dims(it.photo, it.S).w * dims(it.photo, it.S).h, 0);
+    return area(b) > area(a) * 1.08 ? b : a;
+  }
+  return layoutSalonDir(photos, box, portrait);
+}
+
+function layoutSalonDir(photos: FramePhoto[], box: Rect, portrait: boolean): Placed[] {
+  const asp = (p: FramePhoto) => (portrait ? 1 / printAspect(p) : printAspect(p));
+  const bw = portrait ? box.h : box.w;
+  const bh = portrait ? box.w : box.h;
+  const g = 0.065;
+  let best: { cols: FramePhoto[][]; hs: number[]; ws: number[]; total: number; scale: number; score: number } | null = null;
+  const centres = photos.length <= 5 ? photos : photos.slice(0, 1);
+  for (const center of centres) {
+    const rest = photos.filter((p) => p !== center);
+    for (const q of permutations(rest)) {
+      let cols: FramePhoto[][];
+      if (q.length === 4) cols = [[q[0]!, q[1]!], [center], [q[2]!, q[3]!]];
+      else if (q.length === 3) cols = [[q[0]!], [center], [q[1]!, q[2]!]];
+      else if (q.length === 2) cols = [[q[0]!], [center], [q[1]!]];
+      else if (q.length === 1) cols = [[center], [q[0]!]];
+      else cols = [[center]];
+      const hs = cols.map((c) => (c.includes(center) ? 1 : c.length > 1 ? 0.92 : photos.length === 2 ? 1 : 0.7));
+      const ws = cols.map((c, k) => (hs[k]! - g * (c.length - 1)) / c.reduce((s, p) => s + 1 / asp(p), 0));
+      const total = ws.reduce((a, b) => a + b, 0) + g * 1.4 * (cols.length - 1);
+      const scale = Math.min(bh, bw / total);
+      const sym = Math.abs(ws[0]! - ws[ws.length - 1]!) / Math.max(...ws);
+      const thin = Math.min(...ws) / Math.max(...ws);
+      // used area of the box, favouring symmetric hangs and avoiding sliver columns
+      const area = (total * scale * scale) / (bw * bh);
+      // print areas (unit-relative): avoid a tiny print stranded next to big ones
+      const areas = cols.flatMap((c, k) => c.map((p) => ws[k]! * (ws[k]! / asp(p))));
+      const small = Math.sqrt(Math.min(...areas) / Math.max(...areas));
+      const score = area * (1 - sym * 0.3) * (0.7 + 0.3 * thin) * (0.62 + 0.38 * small);
+      if (!best || score > best.score) best = { cols, hs, ws, total, scale, score };
+    }
+  }
+  if (!best) return [];
+  const { cols, hs, ws, total, scale } = best;
+  let x = (bw - total * scale) / 2;
+  const out: Placed[] = [];
+  cols.forEach((c, k) => {
+    const cw = ws[k]! * scale;
+    const ch = hs[k]! * scale;
+    let y = bh / 2 - ch / 2;
+    for (const p of c) {
+      const h = cw / asp(p);
+      let it = { x, y, w: cw, h };
+      if (portrait) it = { x: y, y: x, w: h, h: cw };
+      out.push({ photo: p, cx: box.x + it.x + it.w / 2, cy: box.y + it.y + it.h / 2, S: it.w / unit(p).uw, rot: 0 });
+      y += h + g * scale;
+    }
+    x += cw + g * 1.4 * scale;
+  });
+  return out;
+}
+
+/** "Nye bilete": text column + a loose, just-delivered pile of up to 5 prints. */
+export function layoutIntro(photos: FramePhoto[], m: Metrics): { items: Placed[]; text: Rect } {
+  const box = m.box;
+  let tb: Rect;
+  let pb: Rect;
+  if (!m.narrow) {
+    const tw = Math.min(box.w * 0.4, 470 * m.u + 40);
+    tb = { x: box.x, y: box.y, w: tw, h: box.h };
+    pb = { x: box.x + tw + m.pad * 0.6, y: box.y, w: box.w - tw - m.pad * 0.6, h: box.h };
+  } else {
+    const th = Math.min(box.h * 0.42, 300 * m.u + 90);
+    tb = { x: box.x, y: box.y, w: box.w, h: th };
+    pb = { x: box.x, y: box.y + th + m.pad * 0.4, w: box.w, h: box.h - th - m.pad * 0.4 };
+  }
+  const n = photos.length;
+  const spots: Array<[number, number, number, number]> =
+    n === 1
+      ? [[0, 0, -1.5, 0.92]]
+      : n === 2
+        ? [
+            [-0.2, -0.02, -3.5, 0.66],
+            [0.21, 0.03, 3, 0.66],
+          ]
+        : n === 3
+          ? [
+              [0.02, 0.02, -1.2, 0.62],
+              [-0.3, -0.16, -5, 0.48],
+              [0.31, 0.18, 4.5, 0.48],
+            ]
+          : [
+              [0.0, 0.0, -1, 0.5],
+              [-0.34, -0.26, -3.5, 0.4],
+              [0.34, -0.27, 3, 0.38],
+              [-0.33, 0.28, 2, 0.38],
+              [0.34, 0.28, -2.5, 0.4],
+            ];
+  const items = photos.slice(0, 5).map((p, i) => {
+    const s = spots[i % spots.length]!;
+    const S = fitS(p, pb.w * s[3], pb.h * s[3] * 1.06);
+    const d = dims(p, S);
+    let cx = pb.x + pb.w / 2 + s[0] * pb.w;
+    let cy = pb.y + pb.h / 2 + s[1] * pb.h;
+    cx = Math.min(Math.max(cx, pb.x + d.w / 2 + 6), pb.x + pb.w - d.w / 2 - 6);
+    cy = Math.min(Math.max(cy, pb.y + d.h / 2 + 6), pb.y + pb.h - d.h / 2 - 6);
+    return { photo: p, cx, cy, S, rot: s[2], z: i === 0 ? 10 : i };
+  });
+  return { items, text: tb };
+}
+
+/** Hero: one print with a caption column (or below it when narrow / captions off). */
+export function layoutHero(p: FramePhoto, m: Metrics, caption: boolean): { item: Placed; cap: Rect | null } {
+  const box = m.box;
+  if (!caption) {
+    const S = fitS(p, box.w, box.h);
+    return { item: { photo: p, cx: box.x + box.w / 2, cy: box.y + box.h / 2, S, rot: 0 }, cap: null };
+  }
+  if (!m.narrow) {
+    const capW = Math.min(Math.max(box.w * 0.3, 240), 380 * m.u + 50);
+    const gap = m.pad * 1.2;
+    const S = fitS(p, box.w - capW - gap, box.h);
+    const d = dims(p, S);
+    const x0 = box.x + (box.w - (d.w + gap + capW)) / 2;
+    return { item: { photo: p, cx: x0 + d.w / 2, cy: box.y + box.h / 2, S, rot: 0 }, cap: { x: x0 + d.w + gap, y: box.y, w: capW, h: box.h } };
+  }
+  const capH = Math.max(170, Math.min(box.h * 0.3, 260));
+  const gap = m.pad * 0.6;
+  const S = fitS(p, box.w, box.h - capH - gap);
+  const d = dims(p, S);
+  const y0 = box.y + (box.h - (d.h + gap + capH)) / 2;
+  const cw = Math.max(d.w, Math.min(box.w, 440));
+  return {
+    item: { photo: p, cx: box.x + box.w / 2, cy: y0 + d.h / 2, S, rot: 0 },
+    cap: { x: box.x + (box.w - cw) / 2, y: y0 + d.h + gap, w: cw, h: capH },
+  };
+}
+
+/** Diptych: two prints at equal height (side by side), or stacked when that is clearly bigger. */
+export function layoutDiptych(ps: FramePhoto[], m: Metrics, caption: boolean): { items: Placed[]; caps: Array<Rect & { photo: FramePhoto }> } {
+  const box = m.box;
+  const [a, b] = ps as [FramePhoto, FramePhoto];
+  const capH = caption ? Math.round(m.label * 3.3 + 10) : 0;
+  const gap = Math.max(m.pad * 1.3, 24);
+  const sumA = printAspect(a) + printAspect(b);
+  const Hside = Math.min(box.h - capH, (box.w - gap) / sumA);
+  // stacked variant: equal width
+  const sumInv = 1 / printAspect(a) + 1 / printAspect(b);
+  const Wstack = Math.min(box.w, (box.h - 2 * capH - gap) / sumInv);
+  const areaSide = Hside * Hside * sumA;
+  const areaStack = Wstack * Wstack * sumInv;
+  const items: Placed[] = [];
+  const caps: Array<Rect & { photo: FramePhoto }> = [];
+  if (areaStack > areaSide * 1.02) {
+    let y = box.y + (box.h - (Wstack * sumInv + gap + 2 * capH)) / 2;
+    for (const p of [a, b]) {
+      const h = Wstack / printAspect(p);
+      items.push({ photo: p, cx: box.x + box.w / 2, cy: y + h / 2, S: Wstack / unit(p).uw, rot: 0 });
+      caps.push({ x: box.x + (box.w - Wstack) / 2, y: y + h + 8, w: Wstack, h: capH, photo: p });
+      y += h + capH + gap;
+    }
+    return { items, caps };
+  }
+  let x = box.x + (box.w - (Hside * sumA + gap)) / 2;
+  const y = box.y + (box.h - capH - Hside) / 2;
+  for (const p of [a, b]) {
+    const w = Hside * printAspect(p);
+    items.push({ photo: p, cx: x + w / 2, cy: y + Hside / 2, S: Hside / unit(p).uh, rot: 0 });
+    caps.push({ x, y: y + Hside + Math.round(10 * m.u + 6), w, h: capH, photo: p });
+    x += w + gap;
+  }
+  return { items, caps };
+}
+
+export interface OtdGroup {
+  years: number;
+  photos: FramePhoto[];
+}
+
+export interface OtdLayout {
+  items: Placed[];
+  labels: Array<{ x: number; y: number; w: number; years: number; year: number }>;
+  title: Rect;
+  /** Distance the wall layer pans (0 = everything fits). */
+  pan: number;
+  /** Labels/prints live in a layer that pans; the title stays put when narrow. */
+  titleInPan: boolean;
+}
+
+/** "Ein dag som i dag": an exhibition wall grouped by years ago, panned slowly when it is wider than the frame. */
+export function layoutOtd(groups: OtdGroup[], m: Metrics, allowPan: boolean): OtdLayout {
+  const box = m.box;
+  const lh = Math.round(m.label * 2.65 + 22 * m.u + 16);
+  let title: Rect;
+  let rowY: number;
+  let rowH: number;
+  let x0: number;
+  if (!m.narrow) {
+    const tw = Math.min(box.w * 0.36, 400 * m.u + 50);
+    title = { x: box.x, y: box.y, w: tw, h: box.h };
+    rowY = box.y;
+    rowH = box.h;
+    x0 = box.x + tw + m.pad * 1.2;
+  } else {
+    const th = Math.min(box.h * 0.32, 220 * m.u + 70);
+    title = { x: box.x, y: box.y, w: box.w, h: th };
+    rowY = box.y + th + m.pad * 0.3;
+    rowH = box.h - th - m.pad * 0.3;
+    x0 = box.x;
+  }
+  const avail = box.x + box.w - x0;
+  const gi = 0.07;
+  const gg = Math.max(70 * m.u, m.W * 0.07);
+  const sumA = groups.reduce((s, g) => s + g.photos.reduce((t, p) => t + printAspect(p), 0) + gi * (g.photos.length - 1), 0);
+  let ph = Math.min((rowH - lh) * 0.92, rowH * 0.8);
+  // try to fit everything; never shrink below ~62 % of the full height
+  const fitPh = (avail - gg * (groups.length - 1)) / sumA;
+  const minPh = ph * (allowPan ? 0.62 : 0.3);
+  ph = Math.max(Math.min(ph, fitPh), Math.min(ph, minPh));
+  const py = rowY + lh + (rowH - lh - ph) / 2;
+  const items: Placed[] = [];
+  const labels: OtdLayout["labels"] = [];
+  let x = x0;
+  for (const g of groups) {
+    const gx = x;
+    for (const p of g.photos) {
+      const w = ph * printAspect(p);
+      items.push({ photo: p, cx: x + w / 2, cy: py + ph / 2, S: ph / unit(p).uh, rot: 0 });
+      x += w + gi * ph;
+    }
+    x -= gi * ph;
+    const year = Number((g.photos[0]?.takenAt ?? "0").slice(0, 4));
+    labels.push({ x: gx, y: py - lh, w: x - gx, years: g.years, year });
+    x += gg;
+  }
+  const end = x - gg + m.pad;
+  return { items, labels, title, pan: Math.max(0, Math.round(end - m.W)), titleInPan: !m.narrow };
+}

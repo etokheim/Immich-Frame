@@ -1,0 +1,564 @@
+/* Engine chrome: stage layers, focus panel, toasts, states. Skinned by the theme via --chrome-* vars. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #e9e1d4;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+#kiosk {
+  position: fixed;
+  inset: 0;
+}
+.k-cursor-hidden,
+.k-cursor-hidden * {
+  cursor: none !important;
+}
+[hidden] {
+  display: none !important;
+}
+
+.k-root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  user-select: none;
+  -webkit-user-select: none;
+  background: #e9e1d4;
+}
+.k-themes,
+.k-theme {
+  position: absolute;
+  inset: 0;
+}
+.k-fx {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  pointer-events: none;
+  z-index: 5;
+}
+.k-chrome {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  --chrome-bg: #fdfbf7;
+  --chrome-fg: #29241e;
+  --chrome-muted: #73685b;
+  --chrome-accent: #a4502b;
+  --chrome-like: #c23f38;
+  --chrome-radius: 6px;
+  --chrome-font: "Segoe UI", system-ui, sans-serif;
+  --chrome-font-display: Georgia, serif;
+  --chrome-shadow: 0 1px 2px rgba(40, 28, 16, 0.15), 0 18px 40px -16px rgba(40, 28, 16, 0.45);
+  --chrome-scrim: #ece5d9;
+  --chrome-line: rgba(41, 36, 30, 0.14);
+  --chrome-field: #fff;
+  --chrome-chip: #f4eee5;
+  --chrome-toast-top: 14px;
+  --chrome-toast-left: 16px;
+  font-family: var(--chrome-font);
+  color: var(--chrome-fg);
+}
+.k-chrome > * {
+  pointer-events: auto;
+}
+.k-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 2s linear;
+}
+
+/* ---------- avatar ---------- */
+.k-av {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.5em;
+  height: 2.5em;
+  border-radius: 50%;
+  font: 600 1em/1 var(--chrome-font);
+  color: #fff;
+  background: var(--c, #7d7a4a);
+}
+.k-av-dot {
+  background: var(--chrome-accent);
+}
+
+/* ---------- toast ---------- */
+.k-toast {
+  position: absolute;
+  top: var(--chrome-toast-top);
+  left: var(--chrome-toast-left);
+  max-width: min(620px, 62%, calc(100% - 2 * var(--chrome-toast-left)));
+  display: flex;
+  align-items: center;
+  gap: 0.85em;
+  padding: 0.6em 0.75em 0.6em 0.6em;
+  font-size: clamp(16px, 1.6vw, 24px);
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  border-radius: var(--chrome-radius);
+  box-shadow: var(--chrome-shadow);
+  pointer-events: none;
+}
+.k-toast .k-av {
+  font-size: 1em;
+}
+.k-tt {
+  font: 400 1em / 1.3 var(--chrome-font);
+  min-width: 0;
+}
+.k-tt b {
+  font-weight: 600;
+}
+.k-tt .k-q {
+  font-weight: 400;
+}
+.k-ts {
+  font: 600 max(13.5px, 0.62em) / 1.4 var(--chrome-font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--chrome-accent);
+  margin-top: 3px;
+}
+.k-th {
+  width: 3.2em;
+  height: 3.2em;
+  flex: none;
+  object-fit: cover;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+/* ---------- states ---------- */
+.k-state {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(120% 90% at 50% 8%, #f5f0e7, #e9e1d4 50%, #d9cfbf);
+}
+.k-state-card {
+  max-width: 30em;
+  text-align: center;
+  font: 500 clamp(20px, 2.6vw, 30px) / 1.35 var(--chrome-font-display);
+  color: var(--chrome-fg);
+}
+.k-state-mark {
+  width: 56px;
+  height: 2px;
+  margin: 0 auto 22px;
+  background: var(--chrome-accent);
+  opacity: 0.6;
+}
+.k-state[data-state="loading"] .k-state-mark {
+  animation: k-breathe 2.4s ease-in-out infinite alternate;
+}
+@keyframes k-breathe {
+  from {
+    transform: scaleX(0.3);
+    opacity: 0.3;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 0.8;
+  }
+}
+.k-offline {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  max-width: calc(100% - 32px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--chrome-bg);
+  box-shadow: var(--chrome-shadow);
+  font: 500 14px/1.3 var(--chrome-font);
+  color: var(--chrome-muted);
+  pointer-events: none;
+}
+
+/* ---------- focus mode ---------- */
+.k-focus {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+.k-focus-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--chrome-scrim);
+}
+.k-focus-print {
+  position: absolute;
+  margin: 0;
+  background: var(--chrome-bg);
+  box-shadow: 0 1px 2px rgba(40, 28, 16, 0.2), 0 30px 70px -24px rgba(40, 28, 16, 0.55);
+  transform-origin: 50% 50%;
+}
+.k-focus-print img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.k-bigheart {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(24%, 140px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(0);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 24px rgba(140, 20, 20, 0.5));
+}
+.k-bigheart svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.k-panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(14px, 2vw, 24px);
+  background: var(--chrome-bg);
+  color: var(--chrome-fg);
+  border-radius: var(--chrome-radius);
+  box-shadow: var(--chrome-shadow);
+  overflow: hidden;
+  user-select: text;
+}
+.k-panel > * {
+  flex: none;
+}
+.k-panel button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.k-panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -4px -4px 0 0;
+}
+.k-kicker {
+  min-width: 0;
+  font: 600 13px/1.3 var(--chrome-font);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--chrome-muted);
+}
+.k-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 18px !important;
+  border-radius: 999px;
+  border: 1px solid var(--chrome-line) !important;
+  background: var(--chrome-field) !important;
+  font: 500 16px/1 var(--chrome-font) !important;
+}
+.k-close svg {
+  width: 18px;
+  height: 18px;
+}
+.k-title {
+  font: 500 clamp(26px, 2.6vw, 36px) / 1.05 var(--chrome-font-display);
+  overflow-wrap: anywhere;
+}
+.k-meta {
+  font: 400 15px/1.4 var(--chrome-font);
+  color: var(--chrome-muted);
+  margin-top: -6px;
+}
+.k-new {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 3px 8px 2px;
+  border-radius: 3px;
+  background: var(--chrome-accent);
+  color: #fff;
+  font: 600 11.5px/1.4 var(--chrome-font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.k-likes {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.k-like {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 22px 0 16px !important;
+  border-radius: 999px;
+  background: var(--chrome-field) !important;
+  border: 1px solid var(--chrome-line) !important;
+  font: 600 17px/1 var(--chrome-font) !important;
+}
+.k-like svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  overflow: visible;
+}
+.k-like.on {
+  background: color-mix(in srgb, var(--chrome-like) 10%, var(--chrome-field)) !important;
+  border-color: color-mix(in srgb, var(--chrome-like) 40%, transparent) !important;
+  color: var(--chrome-like);
+}
+.k-like.on svg {
+  fill: var(--chrome-like);
+  stroke: var(--chrome-like);
+}
+.k-spark {
+  position: absolute;
+  left: 29px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.k-ring {
+  position: absolute;
+  left: 29px;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  border-radius: 50%;
+  border: 2px solid var(--chrome-like);
+  pointer-events: none;
+}
+.k-liketext {
+  font: 400 15.5px/1.35 var(--chrome-font);
+  color: var(--chrome-muted);
+  min-width: 0;
+}
+.k-thread {
+  position: relative;
+  flex: 1 1 auto !important;
+  min-height: 72px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--chrome-line);
+  padding-top: 12px;
+  scrollbar-width: thin;
+}
+.k-thread.scrolled {
+  -webkit-mask-image: linear-gradient(transparent 0, rgba(0, 0, 0, 0.35) 8px, #000 20px);
+  mask-image: linear-gradient(transparent 0, rgba(0, 0, 0, 0.35) 8px, #000 20px);
+}
+.k-comments {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.k-comments li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.k-comments .k-av {
+  font-size: 14px;
+}
+.k-cn {
+  font: 600 15px/1.3 var(--chrome-font);
+}
+.k-cn span {
+  font-weight: 400;
+  color: var(--chrome-muted);
+  margin-left: 0.5em;
+}
+.k-ct {
+  font: 400 17px/1.4 var(--chrome-font);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.k-empty {
+  font: italic 500 19px/1.3 var(--chrome-font-display);
+  color: var(--chrome-muted);
+}
+.k-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.k-chip {
+  flex: 0 0 auto;
+  min-height: 48px;
+  min-width: 52px;
+  padding: 0 16px !important;
+  border-radius: 999px;
+  background: var(--chrome-chip) !important;
+  border: 1px solid var(--chrome-line) !important;
+  font: 500 16px/1 var(--chrome-font) !important;
+  white-space: nowrap;
+}
+.k-chip:active,
+.k-close:active,
+.k-like:active {
+  transform: scale(0.97);
+}
+.k-compose {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+}
+.k-compose input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  border-radius: 999px;
+  border: 1px solid var(--chrome-line);
+  background: var(--chrome-field);
+  padding: 0 20px;
+  font: 400 17px/1 var(--chrome-font);
+  color: var(--chrome-fg);
+  outline: none;
+  user-select: text;
+}
+.k-compose input:focus {
+  border-color: var(--chrome-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--chrome-accent) 18%, transparent);
+}
+.k-send {
+  flex: none;
+  height: 52px;
+  min-width: 48px;
+  padding: 0 24px !important;
+  border-radius: 999px;
+  background: var(--chrome-fg) !important;
+  color: var(--chrome-bg) !important;
+  font: 600 16px/1 var(--chrome-font) !important;
+}
+.k-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.k-off {
+  margin: 8px 0 0;
+  font: italic 500 19px/1.35 var(--chrome-font-display);
+  color: var(--chrome-muted);
+}
+/* compact: short panels (860×560 sheets, 560×560) keep every control visible; the thread shrinks */
+.k-panel.compact {
+  gap: 9px;
+}
+.k-panel.compact .k-title {
+  font-size: 24px;
+}
+.k-panel.compact .k-meta {
+  font-size: 14px;
+  margin-top: -4px;
+}
+.k-panel.compact .k-like {
+  min-height: 48px;
+}
+.k-panel.compact .k-chip {
+  padding: 0 13px !important;
+  font-size: 15px !important;
+}
+.k-panel.compact .k-compose input,
+.k-panel.compact .k-send {
+  height: 48px;
+}
+.k-panel.compact .k-thread {
+  min-height: 60px;
+}
+.k-panel.tight .k-meta {
+  display: none;
+}
+.k-panel.tight .k-title {
+  font-size: 21px;
+}
+.k-panel.tight .k-chips {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.k-panel.tight .k-chip {
+  padding: 0 10px !important;
+  font-size: 14.5px !important;
+}
+
+/* dev controls (only with ?dev) */
+.k-dev {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(41, 36, 30, 0.75);
+  color: #f6f1e8;
+  font: 500 12px/1 system-ui, sans-serif;
+}
+.k-dev button {
+  min-width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.k-dev .k-dev-tr {
+  font-size: 12px;
+  padding: 0 10px;
+}
+.k-dev-lbl {
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+[data-motion="ingen"] .k-dim {
+  transition: none;
+}
