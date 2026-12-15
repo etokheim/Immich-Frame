@@ -70,8 +70,9 @@ for (const vp of viewports) {
     return file;
   };
   const boot = async (opts = {}) => {
-    await page.goto(base);
-    await page.waitForFunction(() => document.documentElement.dataset.ready === "1");
+    // generous: under software GL a page still draining queued effect frames can take long to unload
+    await page.goto(base, { timeout: 120000 });
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "1", null, { timeout: 120000 });
     return page.evaluate((o) => window.H.boot(o), { theme, ...opts });
   };
 
