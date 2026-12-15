@@ -284,6 +284,7 @@ export class FocusHost {
     panel.dataset.side = land ? "right" : "bottom";
     panel.classList.toggle("compact", pn.h < 470);
     panel.classList.toggle("tight", pn.h < 400);
+    panel.classList.toggle("narrow", pn.w < 420);
     if (this.s.activity) this.alignThread();
   }
 

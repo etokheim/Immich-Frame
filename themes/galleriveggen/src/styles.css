@@ -790,3 +790,11 @@
 .k-chrome[data-chrome-theme="galleriveggen"] .k-panel.tight .k-title {
   font-size: 25px;
 }
+/* narrow side panels: the quick replies wrap into two rows of pills that share each row's width */
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.narrow:not(.tight) .k-chips {
+  display: flex;
+  flex-wrap: wrap;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.narrow:not(.tight) .k-chip {
+  flex: 1 1 auto;
+}
