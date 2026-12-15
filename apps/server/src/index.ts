@@ -4,6 +4,8 @@ import { createReadStream, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { Hono } from 'hono';
+import { z } from 'zod';
+import type { ProgrammePreview } from '@frame/shared';
 import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -289,6 +291,17 @@ export function createServer(options: {config?: Config; now?: () => number; work
   app.delete('/api/frames/:frameId/birthdays/:id', c => {
     if (!db.run('DELETE FROM birthdays WHERE frame_id=? AND id=?',c.get('frame').id,c.req.param('id')).changes) throw new ApiError(404,'unknown_birthday');
     return c.body(null,204);
+  });
+  app.get('/api/frames/:frameId/programme-preview', c => {
+    const count = c.req.query('count') ?? '10', at = c.req.query('at');
+    if (!/^\d{1,3}$/.test(count) || Number(count) < 1 || Number(count) > 100) throw new ApiError(400,'invalid_count');
+    let when = now();
+    if (at !== undefined) {
+      if (!z.iso.datetime({offset:true}).safeParse(at).success || !Number.isFinite(Date.parse(at))) throw new ApiError(400,'invalid_at');
+      when = Date.parse(at);
+    }
+    const page = service.previewProgramme(c.get('frame'), Number(count), when);
+    return c.json(page.chapters.map(({info,photos}) => ({kind:info.kind,title:info.title,photoCount:photos.length})) satisfies ProgrammePreview);
   });
   app.get('/api/frames/:frameId/status', c => c.json(frameStatus(c.get('frame').id)));
   app.get('/api/frames/:frameId/sync', c => c.json(appFrame(c.get('frame')).lastSync));

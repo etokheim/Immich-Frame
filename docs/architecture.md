@@ -29,19 +29,13 @@
      everything as old.
   5. Mark disappeared assets `gone_at`.
   6. Resolve uploader names from `albumUsers`.
-- **Collections** (`collections/*.ts`, pure functions over the asset table plus "now"): `new`,
-  `on_this_day`, `birthday`, `album_story`, `occasion`, `trip`, `vintage`, `mix`. Each yields candidate
-  chapters with a priority and a size range. See decision 0004.
-- **Scheduler:** builds a rolling **programme**, a queue of chapters, per frame.
-  - New photos (24 h window) lead a fresh programme, without padding from other collections. In a
-    paginated programme they recur no sooner than 45 estimated minutes and six intervening chapters.
-    The estimate is nine seconds per photo at normal tempo, independent of themes or client playback.
-  - On-this-day uses the frame's timezone for today's date and the photographer's local date for photos.
-  - Mix chapters have no title or subtitle.
-  - On-this-day and birthday chapters appear a few times per day.
-  - Album stories, trips and occasions are mixed with `mix` chapters.
-  - Recently shown assets are down-weighted (`shown` table, reported by the kiosk).
-  - Deterministic with a seed for tests.
+- **Collections** (`collections.ts`, pure functions over synced assets, eligible album memberships,
+  registered birthdays, and the frame clock): `new`, `on_this_day`, `birthday`, `album_story`,
+  `occasion`, `trip`, `vintage`, `mix`. See [decision 0004](decisions/0004-collections.md).
+- **Scheduler:** builds a rolling **programme**, a queue of chapters, per frame. Prioritizes due new,
+  birthday, occasion and on-this-day chapters, then rotates album stories, trips, vintage and mix.
+  It excludes recent `shown` and queued assets when possible and carries cooldowns and rotation across
+  known cursors. Selection is deterministic for the frame's seed and the current inputs.
 - **Image proxy:** `GET /api/f/{token}/photo/{assetId}` streams Immich `preview` (≤1440 px). It refuses
   assets outside the frame's set and keeps an on-disk LRU cache. Headers: `Cache-Control: private,
   max-age=86400`, `ETag` = thumbhash.
@@ -110,6 +104,7 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 | `POST /frames/{frameId}/birthdays` | `BirthdayInput` (`name`, calendar `date` as `YYYY-MM-DD`) | 201 `Birthday` |
 | `PATCH /frames/{frameId}/birthdays/{id}` | `UpdateBirthdayRequest` (at least one field) | Updated `Birthday` |
 | `DELETE /frames/{frameId}/birthdays/{id}` | Frame access | 204 |
+| `GET /frames/{frameId}/programme-preview` | Frame access; optional `at` (ISO timestamp with zone, defaults to now) and `count` (1–100, default 10) | `ProgrammePreview`: array of `{kind, title, photoCount}` |
 | `POST /frames/{frameId}/rotate-display-token` | Frame access | `AdminFrame` with new `displayUrl` and `displayToken`; closes existing kiosk SSE |
 | `POST /frames/{frameId}/rotate-control-token` | Frame access | `AdminFrame` with new `controlToken` and `controlYaml` |
 | `GET /frames/{frameId}/status` | Frame access | `LiveFrameStatus` (`receivedAt`, viewport, theme, chapter, visible asset IDs, fps, user agent, evening) or `null` |
@@ -118,7 +113,9 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 | `POST /control/{frameId}` | `ControlCommand`, `Authorization: Bearer <controlToken>` | 204; no session cookie needed |
 
 - `AdminFrame.syncedAt` is the last **successful** sync; `lastSync.at` is the last recorded attempt,
-  including failures. Birthdays are stored but not used for programme selection until Phase 3.
+  including failures. Programme preview schedules a fresh stream at `at` using the current library,
+  settings and birthdays, plus shown reports from the prior seven days as of `at`. It does not
+  reconstruct past library state, contact Immich, update shown history, or consume a kiosk cursor.
 - The key is never returned. Use `REQUIRED_IMMICH_PERMISSIONS` for the checklist and
   `{immichUrl}/user-settings?isOpen=api-keys` for the deep link. Omitting `url` uses the frame's existing
   URL or the `IMMICH_URL` default. Only admins can set a different network destination. Treat display
@@ -167,7 +164,8 @@ React. Screens: onboarding, login, frames, frame detail, users, instance. Frame 
 - Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
 - Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
 - E2E (Playwright): `npm run e2e` covers boot at 1480×1040 and 560×560, like/comment round-trips,
-  an SSE activity toast and a newly synced chapter against fake Immich. Opt-in `npm run e2e:live`
+  an SSE activity toast, a newly synced chapter, and birthday/holiday previews against fake Immich.
+  Opt-in `npm run e2e:live`
   repeats browser boot and activity round-trips against the isolated real fixture album and verifies
   cleanup directly against Immich. See [`tools/e2e`](../tools/e2e/README.md).
 - Harness: `tools/harness` renders every theme × scene × collection × viewport, then screenshots and checks

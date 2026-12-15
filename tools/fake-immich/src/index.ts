@@ -13,6 +13,7 @@ const fixtures: {src: string; taken: string; width: number; height: number; peop
 const fixed = '2026-12-14T08:00:00.000Z';
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const MARIT = uuid(1), FRAME_USER = uuid(2), ALBUM = uuid(3), SECOND_ALBUM = uuid(4);
+export const CHRISTMAS_ALBUM = uuid(8), MAY_ALBUM = uuid(9), TRIP_ALBUM = uuid(10), BIRTHDAY_ALBUM = uuid(11);
 export const assetId = (index: number) => uuid(100 + index);
 export const PRIVATE_ALBUM = uuid(7);
 export const LIMITED_KEY = 'fake-limited-key';
@@ -22,7 +23,17 @@ const user = (id: string, name: string): S['UserResponseDto'] => ({ id, name, em
 const marit = user(MARIT, 'Marit'), frame = user(FRAME_USER, 'Bileteramme');
 const users = new Map([[MARIT, marit], [FRAME_USER, frame]]);
 const jpg = promisify(readFile);
-type Album = { id: string; name: string; assets: Set<string>; enabled: boolean; shared: boolean };
+const indices = (start: number, end: number) => Array.from({length:end-start},(_,i) => start+i);
+const december = indices(8,14), may = indices(14,20), trip = indices(20,28), vintage = indices(28,34);
+const seedMetadata = (i: number, fallback: string) => ({
+  taken: december.includes(i) ? (i === 13 ? '2020-01-02T12:00:00' : `2019-12-${20+i-8}T12:00:00`) :
+    may.includes(i) ? `${2004+i}-05-${i === 19 ? 16 : 17}T12:00:00` :
+    trip.includes(i) ? `2022-07-${10+i-20}T12:00:00` : vintage.includes(i) ? `${1960+i-28}-07-01T12:00:00` : fallback,
+  city: trip.includes(i) ? 'Bergen' : 'Oslo',
+  longitude: trip.includes(i) ? 5.32 : 10.75,
+  latitude: trip.includes(i) ? 60.39 : 59.91,
+});
+type Album = { id: string; name: string; assets: Set<string>; enabled: boolean; shared: boolean; description?: string; updatedAt?: string };
 type Activity = S['ActivityResponseDto'] & { albumId: string };
 type Identity = { id: string; permissions: readonly string[] };
 
@@ -31,23 +42,35 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
   const keys = new Map<string, Identity>([[FRAME_KEY, {id: FRAME_USER, permissions: PERMISSIONS}], [OWNER_KEY, {id: MARIT, permissions: PERMISSIONS}], [LIMITED_KEY, {id: FRAME_USER, permissions: PERMISSIONS.filter(p => !['asset.read','activity.delete','person.read'].includes(p))}]]);
   const albums = new Map<string, Album>();
   const activity = new Map<string, Activity>();
-  const photos = new Map<string, S['AssetResponseDto']>(fixtures.map((f, i) => [assetId(i), {
-    id: assetId(i), type: 'IMAGE', thumbhash: null, localDateTime: f.taken + '.000Z', duration: null,
-    hasMetadata: true, width: f.width, height: f.height, createdAt: fixed, ownerId: MARIT,
-    originalPath: `upload/${basename(f.src)}`, originalFileName: basename(f.src), originalMimeType: 'image/jpeg',
-    fileCreatedAt: f.taken + '.000Z', fileModifiedAt: fixed, updatedAt: fixed, isFavorite: false, isArchived: false,
-    isTrashed: false, isOffline: false, visibility: 'timeline', checksum: Buffer.from(assetId(i)).toString('base64'), isEdited: false,
-    exifInfo: { dateTimeOriginal: f.taken + '.000Z', exifImageWidth: f.width, exifImageHeight: f.height, make: null, model: null, fileSizeInByte: null, orientation: null, modifyDate: null, timeZone: null, lensModel: null, fNumber: null, focalLength: null, iso: null, exposureTime: null, latitude: null, longitude: null, city: null, state: null, country: null, description: null, projectionType: null, rating: null },
-    people: f.people ? [{ id: uuid(5), name: 'Sigrid', birthDate: '2015-12-16', thumbnailPath: '', isHidden: false, otherPeople: [], sharedBy: [], sharedWith: [] }] : [],
-  }]));
+  const photos = new Map<string, S['AssetResponseDto']>(fixtures.map((f, i) => {
+    const {taken, city, latitude, longitude} = seedMetadata(i,f.taken);
+    return [assetId(i), {
+      id: assetId(i), type: 'IMAGE', thumbhash: null, localDateTime: taken + '.000Z', duration: null,
+      hasMetadata: true, width: f.width, height: f.height, createdAt: fixed, ownerId: MARIT,
+      originalPath: `upload/${basename(f.src)}`, originalFileName: basename(f.src), originalMimeType: 'image/jpeg',
+      fileCreatedAt: taken + '.000Z', fileModifiedAt: fixed, updatedAt: fixed, isFavorite: false, isArchived: false,
+      isTrashed: false, isOffline: false, visibility: 'timeline', checksum: Buffer.from(assetId(i)).toString('base64'), isEdited: false,
+      exifInfo: { dateTimeOriginal: taken + '.000Z', exifImageWidth: f.width, exifImageHeight: f.height, make: null, model: null, fileSizeInByte: null, orientation: null, modifyDate: null, timeZone: null, lensModel: null, fNumber: null, focalLength: null, iso: null, exposureTime: null, latitude, longitude, city, state: null, country: 'Noreg', description: null, projectionType: null, rating: null },
+      people: f.people ? [{ id: uuid(5), name: 'Sigrid', birthDate: '2015-12-16', thumbnailPath: '', isHidden: false, otherPeople: [], sharedBy: [], sharedWith: [] }] : [],
+    }];
+  }));
   const reset = () => {
     albums.clear(); activity.clear();
     albums.set(ALBUM, { id: ALBUM, name: 'Familiebilete', assets: new Set([...photos.keys()].slice(0, 40)), enabled: true, shared: true });
     albums.set(SECOND_ALBUM, { id: SECOND_ALBUM, name: 'På tur', assets: new Set([...photos.keys()].slice(39, 57)), enabled: false, shared: true });
     albums.set(PRIVATE_ALBUM, { id: PRIVATE_ALBUM, name: 'Privat', assets: new Set([assetId(62)]), enabled: true, shared: false });
+    for (const item of [
+      {id:CHRISTMAS_ALBUM,name:'Jul 2019',description:'Julefeiring heime\nFleire minne',updatedAt:'2026-12-15T08:00:00Z',members:december},
+      {id:MAY_ALBUM,name:'17. mai',description:'Tog og flagg',members:may},
+      {id:TRIP_ALBUM,name:'Sommar i Bergen',description:'Frå Bryggen til Fløyen',members:trip},
+      {id:BIRTHDAY_ALBUM,name:'Feiring i hagen',description:'Sigrid saman med familien',members:[4,34,35,36]},
+    ]) {
+      const {members,...album} = item;
+      albums.set(album.id,{...album,assets:new Set(members.map(assetId)),enabled:true,shared:true});
+    }
   };
   reset();
-  const dto = (album: Album): S['AlbumResponseDto'] => ({ id: album.id, albumName: album.name, description: '', createdAt: fixed, updatedAt: fixed,
+  const dto = (album: Album): S['AlbumResponseDto'] => ({ id: album.id, albumName: album.name, description: album.description ?? '', createdAt: fixed, updatedAt: album.updatedAt ?? fixed,
     albumThumbnailAssetId: album.assets.values().next().value ?? null, shared: album.shared, albumUsers: [{user: marit, role: 'owner'}, ...(album.shared ? [{user: frame, role: 'viewer' as const}] : [])],
     hasSharedLink: false, assetCount: album.assets.size, isActivityEnabled: album.enabled });
   const member = (a: Album, id: string) => id === MARIT || (id === FRAME_USER && a.shared);

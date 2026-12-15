@@ -9,8 +9,8 @@ type S = components['schemas'];
 export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null }
 export interface Frame { id: string; owner_id: string; name: string; display_token: string; control_token: string; immich_url: string | null; api_key_enc: string | null;
   immich_user_id: string | null; immich_user_name: string | null; settings: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number }
-export interface Album { frame_id: string; id: string; name: string; activity_enabled: number; excluded: number; theme: string | null; visible: number }
-export interface Asset { id: string; frame_id: string; first_seen_at: number; gone_at: number | null; data: string; uploader_name: string | null }
+export interface Album { frame_id: string; id: string; name: string; description: string; updated_at: number; activity_enabled: number; excluded: number; theme: string | null; visible: number }
+export interface Asset { id: string; frame_id: string; first_seen_at: number; initial_import: number; gone_at: number | null; data: string; uploader_name: string | null }
 export type SyncAsset = {asset: S['AssetResponseDto']; uploaderName: string | null};
 export const settingsOf = (f: Frame): FrameSettings => JSON.parse(f.settings);
 
@@ -42,6 +42,9 @@ const migrations = [
        date TEXT NOT NULL, PRIMARY KEY(frame_id,id));
    ALTER TABLE frames ADD COLUMN sync_finished_at INTEGER;
    ALTER TABLE frames ADD COLUMN sync_result TEXT;`,
+  `ALTER TABLE frame_albums ADD COLUMN description TEXT NOT NULL DEFAULT '';
+   ALTER TABLE frame_albums ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE assets ADD COLUMN initial_import INTEGER NOT NULL DEFAULT 0;`,
 ];
 export class Store {
   readonly db: DatabaseSync;
@@ -64,6 +67,11 @@ export class Store {
   }
   frame(id: string) { return this.get<Frame>('SELECT * FROM frames WHERE id=?', id); }
   albums(id: string, includeHidden = false) { return this.all<Album>(`SELECT * FROM frame_albums WHERE frame_id=? ${includeHidden ? '' : 'AND visible=1'} ORDER BY id`, id); }
+  memberships(frameId: string) {
+    return this.all<{asset_id: string; album_id: string}>(`SELECT m.asset_id,m.album_id FROM album_assets m
+      JOIN frame_albums a ON a.frame_id=m.frame_id AND a.id=m.album_id
+      WHERE m.frame_id=? AND a.visible=1 AND a.excluded=0 ORDER BY m.album_id,m.asset_id`,frameId);
+  }
   photo(frameId: string, assetId: string) {
     return this.assets(frameId, assetId)[0];
   }

@@ -1,5 +1,6 @@
 import type { FrameSettings } from './frame.js';
 import type { FrameStatusReport } from './events.js';
+import type { ChapterInfo } from './programme.js';
 
 export type UserRole = 'admin' | 'user';
 export type AuthMode = 'local' | 'oidc' | 'both';
@@ -28,6 +29,8 @@ export interface UpdateAlbumRequest { excluded?: boolean; themeId?: string | nul
 export interface BirthdayInput { name: string; date: string }
 export type UpdateBirthdayRequest = Partial<BirthdayInput>;
 export interface Birthday extends BirthdayInput { id: string }
+/** GET /api/frames/{frameId}/programme-preview?at={ISO timestamp with zone}&count={1..100} */
+export type ProgrammePreview = (Pick<ChapterInfo, 'kind' | 'title'> & { photoCount: number })[];
 export interface LiveFrameStatus extends FrameStatusReport { receivedAt: string }
 export interface SyncCounts { assets: number; added: number }
 export type SyncResult = { at: string } & ({ result: SyncCounts; error: null } | { result: null; error: string });

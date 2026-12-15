@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { FramePhoto } from '@frame/shared';
 import { PreviewCache } from '../src/cache.js';
-import { collections, isNew, localClock, seededFirstSeen } from '../src/collections.js';
+import { collections, isNew, localClock } from '../src/collections.js';
 import { decrypt, encrypt, passwordHash, verifyPassword } from '../src/crypto.js';
 import { paginate } from '../src/immich.js';
 import { RECENT_SHOWN, schedule } from '../src/scheduler.js';
@@ -52,10 +52,12 @@ describe('credential protection', () => {
 });
 
 describe('collections and first seen', () => {
-  it('seeds an initial import outside the 24 h window and ages a subsequent import at the boundary', () => {
-    const first = seededFirstSeen(NOW,true), newFirst = seededFirstSeen(NOW,false);
-    expect(isNew(first,NOW)).toBe(false); expect(isNew(newFirst,NOW)).toBe(true);
-    expect(isNew(newFirst,NOW+86_399_999)).toBe(true); expect(isNew(newFirst,NOW+86_400_000)).toBe(false);
+  it('keeps initial imports old and ages subsequent imports at the 24 h boundary', () => {
+    expect(isNew(NOW,NOW,true)).toBe(false);
+    expect(isNew(NOW,NOW-1)).toBe(false);
+    expect(isNew(NOW,NOW)).toBe(true);
+    expect(isNew(NOW,NOW+86_399_999)).toBe(true);
+    expect(isNew(NOW,NOW+86_400_000)).toBe(false);
   });
   it('groups new photos by uploader and uses the frame-zone calendar with the photographer local date', () => {
     const a = {id:'marit',name:'Marit'}, b = {id:'odd',name:'Odd'};

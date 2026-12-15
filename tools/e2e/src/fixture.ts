@@ -105,7 +105,8 @@ export async function provision(live: boolean) {
     const frame = await call<Frame>('/api/frames',201,'POST',{name:'Playwright test frame'});
     const admin = `/api/frames/${frame.id}`, kiosk = `/api/f/${frame.displayToken}`;
     if (frame.displayUrl !== `${server.origin}/f/${frame.displayToken}`) throw new Error('App origin differs from its bound port');
-    await call(admin,200,'PATCH',{settings:{...frame.settings, evening:{...frame.settings.evening, enabled:false}}});
+    // The integration assertions exercise playback and controls, not animation timing on software GL.
+    await call(admin,200,'PATCH',{settings:{...frame.settings, motion:live ? frame.settings.motion : 'ingen', evening:{...frame.settings.evening, enabled:false}}});
     const configured = await call<{frameUser:{id:string}}>(`${admin}/immich`,200,'PUT',{apiKey:key});
     if (configured.frameUser.id !== actor.id) throw new Error('Frame and direct API identities differ');
     const scope = await call<{id:string}[]>(`${admin}/albums`,200);

@@ -3,9 +3,9 @@ import type { AddressInfo } from 'node:net';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { FrameActivity, FrameEvent, KioskConfig, PhotoActivity, ProgrammePage } from '@frame/shared';
+import type { FrameActivity, FrameEvent, KioskConfig, PhotoActivity, ProgrammePage, ProgrammePreview } from '@frame/shared';
 import { DEFAULT_FRAME_SETTINGS } from '@frame/shared';
-import { ALBUM, MARIT, assetId, createFakeImmich, FRAME_KEY, FRAME_USER, LIMITED_KEY, OWNER_KEY, PRIVATE_ALBUM, SECOND_ALBUM } from '@frame/fake-immich';
+import { ALBUM, MARIT, assetId, BIRTHDAY_ALBUM, CHRISTMAS_ALBUM, createFakeImmich, FRAME_KEY, FRAME_USER, LIMITED_KEY, MAY_ALBUM, OWNER_KEY, PRIVATE_ALBUM, SECOND_ALBUM, TRIP_ALBUM } from '@frame/fake-immich';
 import { createServer } from '../src/index.js';
 import { readConfig } from '../src/config.js';
 import { ImmichClient } from '../src/immich.js';
@@ -161,6 +161,42 @@ it('marks holdback photos new, persists kiosk reports, and streams activity and 
   } finally { await sse.close(); }
 });
 
+it('previews the synced collections, uses secondary album metadata, and keeps the kiosk cursor unchanged', async () => {
+  await onboard(); const f = await frame(); await call(`${f.admin}/sync`,200,'POST');
+  const preview = `${f.admin}/programme-preview`;
+  const at = async (date: string, count = 10) => (await call(`${preview}?${new URLSearchParams({at:date,count:String(count)})}`,200)).json() as Promise<ProgrammePreview>;
+  const getPage = async (query = '') => (await call(`${f.kiosk}/programme${query}`,200)).json() as Promise<ProgrammePage>;
+  await call(preview,401,'GET',undefined,{Cookie:''});
+  await call(`${preview}?at=not-a-date`,400);
+  await call(`${preview}?at=2027-02-29T12:00:00Z`,400);
+  await call(`${preview}?count=101`,400);
+  const first = await getPage();
+  const cursor = `?after=${first.chapters.at(-1)!.id}`;
+  const continuation = await getPage(cursor);
+  expect(await at(new Date(FIXED).toISOString(),5)).toEqual(first.chapters.map(c => ({kind:c.info.kind,title:c.info.title,photoCount:c.photos.length})));
+  expect((await at('2026-12-24T12:00:00+01:00'))[0]).toMatchObject({kind:'occasion',title:'God jul'});
+  expect((await at('2027-05-17T12:00:00+02:00'))[0]).toMatchObject({kind:'occasion',title:'Gratulerer med dagen'});
+  const quietDay = '2027-05-30T12:00:00+02:00';
+  const quiet = await at(quietDay,30);
+  expect(quiet[0]).toMatchObject({kind:'album_story',title:'Jul 2019',photoCount:expect.any(Number)});
+  expect(quiet).toEqual(expect.arrayContaining([
+    expect.objectContaining({kind:'trip',title:'Sommar i Bergen'}),expect.objectContaining({kind:'vintage',title:'Gamle bilete'}),
+  ]));
+  const birthday = await (await call(`${f.admin}/birthdays`,201,'POST',{name:'Sigrid',date:'2015-06-02'})).json();
+  expect(await (await call(`${f.admin}/birthdays`,200)).json()).toEqual([birthday]);
+  expect((await at(quietDay))[0]).toEqual({kind:'birthday',title:'Sigrid fyller 12',photoCount:4});
+  expect(await getPage(cursor)).toEqual(continuation);
+  await call(`${f.admin}/albums/${BIRTHDAY_ALBUM}`,200,'PATCH',{excluded:true});
+  expect((await at(quietDay)).some(c => c.kind === 'birthday')).toBe(false);
+  await call(`${f.kiosk}/photo/${assetId(4)}`,200); // Still in the primary album.
+  for (const id of [SECOND_ALBUM,CHRISTMAS_ALBUM,MAY_ALBUM,TRIP_ALBUM]) {
+    await call(`${f.admin}/albums/${id}`,200,'PATCH',{excluded:true});
+  }
+  const singleAlbum = await at(quietDay,30);
+  expect(singleAlbum.some(c => c.kind === 'album_story')).toBe(false);
+  expect(singleAlbum.some(c => c.kind === 'mix')).toBe(true);
+});
+
 it('aggregates missing scopes before saving a key, keeps the working key, and persists sync errors', async () => {
   await onboard(); const f = await frame();
   const put = async (apiKey: string, status: number) => (await call(`${f.admin}/immich`,status,'PUT',{apiKey})).text();
@@ -211,7 +247,7 @@ it('models v3.4.2 paging and owner-only people in the fake, with membership enfo
   expect(owned[0]?.people?.[0]?.birthDate).toBe('2015-12-16');
   expect((await viewer.asset(assetId(0))).people).toEqual([]);
   expect((await owner.asset(assetId(0))).people?.length).toBeGreaterThan(0);
-  expect((await viewer.albums()).map(a => a.id)).toEqual([ALBUM,SECOND_ALBUM]);
+  expect((await viewer.albums()).map(a => a.id)).toEqual([ALBUM,SECOND_ALBUM,CHRISTMAS_ALBUM,MAY_ALBUM,TRIP_ALBUM,BIRTHDAY_ALBUM]);
   expect((await owner.albums()).map(a => a.id)).toContain(PRIVATE_ALBUM);
   await expect(viewer.activities(PRIVATE_ALBUM)).rejects.toMatchObject({status:400});
   await expect(viewer.createActivity({albumId:PRIVATE_ALBUM,type:'like'})).rejects.toMatchObject({status:400});
@@ -276,6 +312,8 @@ it('protects the last admin and scopes frame and birthday changes by owner', asy
   await call(birthdays,400,'POST',{name:'Kim',date:'2023-02-29'},ownerHeaders);
   const birthday = await (await call(birthdays,201,'POST',{name:'Kim',date:'2024-02-29'},ownerHeaders)).json();
   await call(`/api/frames/${otherId}/birthdays`,404,'GET',undefined,ownerHeaders);
+  await call(`/api/frames/${otherId}/programme-preview`,404,'GET',undefined,ownerHeaders);
+  expect(await (await call(`${framePath}/programme-preview`,200,'GET',undefined,ownerHeaders)).json()).toEqual([]);
   await call(`/api/frames/${otherId}/birthdays/${birthday.id}`,404,'PATCH',{name:'Else'});
   expect(await (await call(`${birthdays}/${birthday.id}`,200,'PATCH',{name:'Kaj'})).json()).toEqual({...birthday,name:'Kaj'});
   expect(await (await call(birthdays,200)).json()).toEqual([{...birthday,name:'Kaj'}]);

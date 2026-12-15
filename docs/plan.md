@@ -62,9 +62,9 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
   fps reported via status).
 
 ## Phase 3: Collections and content-matched themes ☐
-- [C] Collections `birthday` (people + `birthDate`; degrades when `people` is empty), `album_story`,
-  `occasion` (date + album-name keywords), `trip` (time/place clustering), `vintage`. Scheduler weights and
-  repeat avoidance. Unit tests with synthetic libraries.
+- [C] Collections `birthday` (per-frame registrations; Immich people are optional), `album_story`,
+  `occasion` (date + album-name keywords), `trip` (time/place clustering), `vintage`; deterministic
+  scheduling and repeat avoidance, admin programme preview, and tests with synthetic libraries.
 - [O] Director: theme matching by affinities at chapter boundaries, rate-limited, with chapter transitions;
   album theme overrides.
 
