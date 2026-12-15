@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY . .
 RUN npm ci && npm run build && npm prune --omit=dev \
-    && test -f apps/server/dist/server.mjs && test -f apps/kiosk/dist/index.html \
+    && test -f apps/server/dist/server.mjs && test -f apps/kiosk/dist/index.html && test -f apps/admin/dist/index.html \
     && mkdir -p apps/admin/dist
 
 FROM node:24-bookworm-slim AS runtime
