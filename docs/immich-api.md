@@ -28,6 +28,9 @@ server source at tag `v3.4.2`. Each fact is marked ✅ verified, or 🔎 not yet
   `localDateTime` (photographer's local time, timezone-agnostic: use it for on-this-day and birthdays),
   `fileCreatedAt`, `createdAt` (upload time), `owner`, `ownerId`, `people`, `exifInfo`, `isFavorite`
   (only true for the asset's owner), `visibility`.
+- 📄 `exifInfo.description` (nullable string, the description a user types in Immich) per the v3.4.2
+  spec (`ExifResponseDto`); passed to the kiosk as `FramePhoto.description` and used as the photo's title.
+  Not yet verified against the live test server.
 - ✅ `people` is returned for album members when requested (`peopleFromFaces`). It is empty for shared
   *links*. `PersonResponseDto` includes `birthDate` (nullable) and `name`.
   - ✅ **People are owner-only in practice.** This was tested on 2026-12-14. Faces were assigned to named people

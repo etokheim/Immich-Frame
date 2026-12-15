@@ -43,6 +43,9 @@ const ALBUMS = [
 ];
 const FAMILIEN = { id: "a-familien", name: "Familien" };
 
+/** Immich descriptions (the mockup's titles) for the family photos; the rest have none. */
+const DESCRIPTIONS: Record<number, string> = { 0: "Bollebaking på kjøkenet", 1: "Endeleg snø!", 2: "Fjelltur over fjorden", 3: "Lesestund før leggetid", 4: "Bursdag i hagen", 7: "Pynta i bunad" };
+
 export const photos: FramePhoto[] = raw.map((r, i) => {
   const file = r.src.split("/").pop()!;
   const album = r.people ? FAMILIEN : ALBUMS[i % ALBUMS.length]!;
@@ -62,6 +65,7 @@ export const photos: FramePhoto[] = raw.map((r, i) => {
     place: r.people ? null : { city: CITIES[i % CITIES.length] ?? null, country: "Noreg" },
     isNew: i <= 4,
     focus: null,
+    description: DESCRIPTIONS[i] ?? null,
   };
 });
 

@@ -37,6 +37,9 @@ type Album = { id: string; name: string; assets: Set<string>; enabled: boolean; 
 type Activity = S['ActivityResponseDto'] & { albumId: string };
 type Identity = { id: string; permissions: readonly string[] };
 
+/** Photo descriptions (Immich exifInfo.description) for the first fixture photos. */
+const DESCRIPTIONS: Record<number, string> = { 0: 'Bollebaking på kjøkenet', 1: 'Endeleg snø!', 2: 'Fjelltur over fjorden', 3: 'Lesestund før leggetid', 4: 'Bursdag i hagen', 7: 'Pynta i bunad' };
+
 export function createFakeImmich(options: {admin?: boolean} = {}) {
   const app = new Hono();
   const keys = new Map<string, Identity>([[FRAME_KEY, {id: FRAME_USER, permissions: PERMISSIONS}], [OWNER_KEY, {id: MARIT, permissions: PERMISSIONS}], [LIMITED_KEY, {id: FRAME_USER, permissions: PERMISSIONS.filter(p => !['asset.read','activity.delete','person.read'].includes(p))}]]);
@@ -50,7 +53,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
       originalPath: `upload/${basename(f.src)}`, originalFileName: basename(f.src), originalMimeType: 'image/jpeg',
       fileCreatedAt: taken + '.000Z', fileModifiedAt: fixed, updatedAt: fixed, isFavorite: false, isArchived: false,
       isTrashed: false, isOffline: false, visibility: 'timeline', checksum: Buffer.from(assetId(i)).toString('base64'), isEdited: false,
-      exifInfo: { dateTimeOriginal: taken + '.000Z', exifImageWidth: f.width, exifImageHeight: f.height, make: null, model: null, fileSizeInByte: null, orientation: null, modifyDate: null, timeZone: null, lensModel: null, fNumber: null, focalLength: null, iso: null, exposureTime: null, latitude, longitude, city, state: null, country: 'Noreg', description: null, projectionType: null, rating: null },
+      exifInfo: { dateTimeOriginal: taken + '.000Z', exifImageWidth: f.width, exifImageHeight: f.height, make: null, model: null, fileSizeInByte: null, orientation: null, modifyDate: null, timeZone: null, lensModel: null, fNumber: null, focalLength: null, iso: null, exposureTime: null, latitude, longitude, city, state: null, country: 'Noreg', description: DESCRIPTIONS[i] ?? null, projectionType: null, rating: null },
       people: f.people ? [{ id: uuid(5), name: 'Sigrid', birthDate: '2015-12-16', thumbnailPath: '', isHidden: false, otherPeople: [], sharedBy: [], sharedWith: [] }] : [],
     }];
   }));
