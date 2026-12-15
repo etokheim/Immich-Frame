@@ -43,14 +43,18 @@ The wall is never left bare: a bare wall with only the clock reads as a failed l
 - **lyssveip** (light sweep): a soft band of gallery light crosses the wall; old prints fade as it reaches
   them, new ones arrive in its wake, never on top of something still leaving.
 - **blekk** (ink/paper wash, WebGL): only at the start of a chapter that gets a title card (named, and not
-  opening with its own title scene). The paper starts soaking in from the edges while the old prints are
-  still lifting off, and the chapter title is printed on it as it arrives (z-index above the effect
-  canvas), so the covered wall is never blank. The title stays until the first new print is hung over it;
-  each print is hung the moment the withdrawing paper has cleared it (`EffectSpec.onFrame`), and the new
-  scene's texts follow the title card. Mix chapters and `nye-bilete`/`ein-dag-som-i-dag` openings change
-  with lyssveip/omheng. Without WebGL or with motion `redusert`, chapter starts use lyssveip / a plain hang.
-- **krossfade** (motion `ingen`): a quick dip — the old hang fades out fast and the new one starts before
-  it has gone; neither ghosting nor bare wall lasts more than ~0.15 s.
+  opening with its own title scene). Three beats: (1) the paper soaks in from the edges while the old prints
+  lift off — a darker, granulating pigment front with a tide line leaves clean fibred paper behind it;
+  (2) the paper is held (`hold`) and the chapter title is printed on the clean field (z-index above the
+  effect canvas); (3) the title leaves, then the paper withdraws from the centre and each print is hung
+  the moment it is clear (`EffectSpec.onFrame`), with the scene's texts. The wash renders at 0.6 of the
+  engine's resolution. **Adaptive guard:** the theme probes the wash once while the first wall is idle;
+  if the probe or any run measures < 24 fps (`engine.effects.slow`), chapter starts use lyssveip for the
+  rest of the session. Mix chapters and `nye-bilete`/`ein-dag-som-i-dag` openings change with
+  lyssveip/omheng. Without WebGL or with motion `redusert`, chapter starts use lyssveip / a plain hang.
+- **krossfade** (motion `ingen`): the new hang fades in over the old one, which stays at full strength
+  until the new one is mostly there; the old words go first and the new ones arrive last, so no label
+  ever sits over a leaving print and the wall is never two half-faded hangs.
 - `cut` (harness/dev hint): no animation.
 
 **First scene.** When every photo of the first scene has a `thumbhash`, the engine waits at most ~350 ms

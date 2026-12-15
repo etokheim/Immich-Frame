@@ -106,7 +106,7 @@ export class FocusHost {
     this.q("thread").addEventListener("scroll", () => {
       const th = this.q("thread");
       th.classList.toggle("scrolled", th.scrollTop > 4);
-      for (const li of th.querySelectorAll<HTMLElement>("li")) if (li.style.visibility && li.offsetTop + li.offsetHeight > th.scrollTop + 8) li.style.visibility = "";
+      for (const li of th.querySelectorAll<HTMLElement>("li")) if (li.style.visibility && li.offsetTop >= th.scrollTop - 1) li.style.visibility = "";
     });
     el.addEventListener("pointerdown", () => this.touch(), { passive: true });
     el.addEventListener("keydown", () => this.touch());
@@ -254,7 +254,7 @@ export class FocusHost {
     let pr: { x: number; y: number; w: number; h: number };
     let pn: { x: number; y: number; w: number; h: number };
     if (land) {
-      const pw = Math.round(Math.min(520, Math.max(340, W * 0.37)));
+      const pw = Math.round(Math.min(560, Math.max(340, W * 0.38)));
       pn = { x: W - pad - pw, y: pad, w: pw, h: H - 2 * pad };
       pr = { x: pad, y: pad, w: W - 3 * pad - pw, h: H - 2 * pad };
     } else {

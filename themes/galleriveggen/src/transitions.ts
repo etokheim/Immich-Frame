@@ -65,7 +65,10 @@ export async function trCrossfade(env: TrEnv, old: GvScene | null, nx: GvScene):
   nx.el.style.zIndex = "1";
   // the old hang's words leave at once: text over text is the one double exposure that reads as a fault
   for (const t of [...old.texts, ...(old.cue ? [old.cue] : [])]) void A(env, t, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards", essential: true });
+  // the new hang's words arrive once the old prints have gone (no label over a leaving print)
+  const T = nx.texts.map((t) => A(env, t, [{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 440, easing: "ease-out", fill: "backwards", essential: true }));
   await Promise.all([
+    ...T,
     A(env, nx.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards", essential: true }),
     A(env, old.el, [{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: 640, easing: "ease-in", fill: "forwards", essential: true }),
   ]);

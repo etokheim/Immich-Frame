@@ -445,7 +445,8 @@ export function layoutOtd(groups: OtdGroup[], m: Metrics, allowPan: boolean): Ot
   const gi = 0.07;
   const gg = Math.max(70 * m.u, m.W * 0.07);
   const sumA = groups.reduce((s, g) => s + g.photos.reduce((t, p) => t + printAspect(p), 0) + gi * (g.photos.length - 1), 0);
-  const full = Math.min((rowH - lh) * 0.92, rowH * 0.8);
+  // leave bare wall under the row for the "more" note in case the wall pans
+  const full = Math.min((rowH - lh) * 0.92, rowH * 0.8, rowH - lh - (allowPan ? m.label * 2.8 : 0));
   // fit everything when that keeps the prints at ≥ half height; a wall that is only a little too wide
   // would otherwise look accidentally clipped
   const fitPh = (avail - gg * (groups.length - 1)) / sumA;
@@ -472,23 +473,29 @@ export function layoutOtd(groups: OtdGroup[], m: Metrics, allowPan: boolean): Ot
   if (P.end > m.W + 1) {
     // the wall continues off-frame: make the peek deliberate — the frame edge cuts the straddling print
     // between ~30 % and ~60 % of its width (never a sliver, never an almost-whole print)
-    const cutOk = (q: ReturnType<typeof place>) => {
+    // (a gap at the edge counts as a bad cut too: the wall would look like it simply ended)
+    const cutErr = (q: ReturnType<typeof place>) => {
       const s = q.xs.find((it) => it.x < m.W && it.x + it.w > m.W);
-      if (!s) return 0.5;
+      if (!s) return 1;
       const f = (m.W - s.x) / s.w;
-      return f >= 0.3 && f <= 0.6 ? 1 : 0;
+      return f >= 0.3 && f <= 0.6 ? 0 : Math.abs(f - 0.45);
     };
-    for (let k = 1; k >= 0.8 && !cutOk(P); k -= 0.02) {
-      ph = full * k;
-      P = place(ph);
+    let best = { ph, P, e: cutErr(P) };
+    for (let k = 1; k >= 0.72 && best.e > 0; k -= 0.01) {
+      const q = place(full * k);
+      if (q.end <= m.W + 1) break;
+      const e = cutErr(q);
+      if (e < best.e) best = { ph: full * k, P: q, e };
     }
+    ph = best.ph;
+    P = best.P;
   }
   // tall frames: the title sits just above the row and the two hang as one group on the optical centre
   let py = rowY + lh + (rowH - lh - ph) / 2;
   if (m.narrow) {
     const slack = Math.max(0, rowH - lh - ph);
-    title = { ...title, y: title.y + slack * 0.45 };
-    py = rowY + lh + slack * 0.45;
+    title = { ...title, y: title.y + slack * 0.3 };
+    py = rowY + lh + slack * 0.3;
   }
   const items: Placed[] = P.xs.map(({ p, x, w }) => ({ photo: p, cx: x + w / 2, cy: py + ph / 2, S: ph / unit(p).uh, rot: 0 }));
   const labels: OtdLayout["labels"] = P.ls.map((l) => ({ ...l, y: py - lh }));

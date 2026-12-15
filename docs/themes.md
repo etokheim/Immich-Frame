@@ -40,6 +40,11 @@ themes/<id>/
     `u_t` (0..1, linear — ease it in the shader), `u_res`, `u_seed` (`EffectSpec.seed`, take it from
     `engine.random()`), `u_color0..2`. Output premultiplied alpha. `onFrame(t)` reports the real progress
     each frame (follow it with DOM rather than wall-clock delays; slow GPUs run effects late).
+    `resolution` (≤ 1) lowers the backing store for soft effects; `hold: true` keeps the final frame on
+    screen until the next run or `release()` (call it in your transition's `finally`).
+  - **Slow devices:** the overlay measures every run; below ~24 fps (or when `probe(fragment, resolution)`,
+    a few blocking frames timed while the wall is idle, is too slow) it sets `effects.slow` for the rest of
+    the session. Check it when choosing a transition and use a DOM-only one instead.
   - The effect canvas sits at `z-index: 5` in the stage. Theme elements with `z-index` ≥ 6 (and no
     stacking context on the way up) render above it, e.g. a chapter title printed on a wash.
   - Keep no more than about 12 photos on screen.

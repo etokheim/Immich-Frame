@@ -421,7 +421,7 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
       cue.innerHTML = `<div class="gv-cue-fade"></div><div class="gv-cue-label">${esc(e.t("onThisDay.more"))}<svg viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6h21M16 1l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></div>`;
       // the note sits on bare wall just below the print row, never on a photo
       const first = L.items[0];
-      const rowY = first ? first.cy + dims(first.photo, first.S).h / 2 + m.label * 1.6 : m.H - m.pad * 2;
+      const rowY = first ? Math.min(first.cy + dims(first.photo, first.S).h / 2 + m.label * 1.6, m.H - m.pad * 0.5 - m.label * 1.2) : m.H - m.pad * 2;
       cue.style.setProperty("--cue-y", `${rowY.toFixed(0)}px`);
       sc.el.appendChild(cue);
       sc.cue = cue;

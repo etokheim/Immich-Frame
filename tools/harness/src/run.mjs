@@ -99,7 +99,7 @@ for (const vp of viewports) {
     omheng: [{ label: "950ms", ms: 950 }],
     lyssveip: [{ label: "1050ms", ms: 1050 }],
     blekk: [
-      { label: "cover", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 1 && f.progress >= 0.6; })()" },
+      { label: "cover", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 1 && f.progress >= 0.45; })()" },
       // no card when the next chapter is a generic mix or opens with its own title scene: the mark is
       // skipped (not an error) once the reveal pass has started without a card
       {
@@ -250,6 +250,8 @@ for (const vp of viewports) {
   const bad = Object.entries(rec.checks).filter(([, v]) => v !== "ok").length;
   const fxTxt = rec.fx ? ` (blekk run ${rec.fx.lastFps} fps, guard ${rec.fx.slow ? "on → lyssveip" : "off"})` : "";
   console.log(`${vp.name}: ${rec.shots.length} shots, ${bad} with check findings, ${rec.errors.length} console errors, fps ${fpsTxt}${fxTxt}, e2e ${rec.e2e.steps?.filter((s) => s.ok).length}/${rec.e2e.steps?.length}`);
+  // keep partial results if a long run is interrupted
+  await writeFile(join(outRoot, "summary.json"), JSON.stringify(summary, null, 2));
 }
 
 summary.finishedAt = new Date().toISOString();
