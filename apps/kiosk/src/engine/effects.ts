@@ -41,18 +41,20 @@ export interface EffectHost extends EffectOverlay {
  * effect runs, `display:none` otherwise. Backing store ≤ 1.6 MP at ≤ 0.75 of the device pixel ratio
  * (the wash is soft, half resolution is invisible).
  */
-export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
+export function createEffectHost(canvas: HTMLCanvasElement, context?: () => WebGLRenderingContext | null): EffectHost | null {
   let gl: WebGLRenderingContext | null = null;
   try {
-    gl = canvas.getContext("webgl", {
-      alpha: true,
-      premultipliedAlpha: true,
-      antialias: false,
-      depth: false,
-      stencil: false,
-      preserveDrawingBuffer: false,
-      powerPreference: "low-power",
-    });
+    gl = context
+      ? context()
+      : canvas.getContext("webgl", {
+          alpha: true,
+          premultipliedAlpha: true,
+          antialias: false,
+          depth: false,
+          stencil: false,
+          preserveDrawingBuffer: false,
+          powerPreference: "low-power",
+        });
   } catch {
     gl = null;
   }
@@ -76,12 +78,18 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
   let progress = 0;
   let runs = 0;
 
+  let buf: WebGLBuffer | null = null;
   function setupBuffer() {
-    const b = g.createBuffer();
-    g.bindBuffer(g.ARRAY_BUFFER, b);
+    buf = g.createBuffer();
+    g.bindBuffer(g.ARRAY_BUFFER, buf);
     g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW);
   }
   setupBuffer();
+  /** The context is shared with the GL backend: rebind our state before drawing. */
+  function bindState() {
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
+    g.bindBuffer(g.ARRAY_BUFFER, buf);
+  }
 
   function compile(fragment: string): Program | null {
     if (programs.has(fragment)) return programs.get(fragment)!;
@@ -134,6 +142,7 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
 
   function setup(p: Program, resolution: number | undefined, seed: number, colors: EffectSpec["colors"]) {
     size(resolution);
+    bindState();
     g.useProgram(p.prog);
     g.enableVertexAttribArray(0);
     g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
@@ -151,6 +160,7 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
 
   function hide() {
     canvas.style.display = "none";
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
     g.clearColor(0, 0, 0, 0);
     g.clear(g.COLOR_BUFFER_BIT);
   }
@@ -174,6 +184,7 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
     canvas.width = w;
     canvas.height = h;
     g.viewport(0, 0, w, h);
+    bindState();
     g.useProgram(p.prog);
     g.enableVertexAttribArray(0);
     g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);

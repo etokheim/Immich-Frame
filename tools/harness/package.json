@@ -11,7 +11,8 @@
     "@frame/kiosk": "*",
     "@frame/shared": "*",
     "@frame/theme-api": "*",
-    "@frame/theme-galleriveggen": "*"
+    "@frame/theme-galleriveggen": "*",
+    "@frame/theme-kino": "*"
   },
   "devDependencies": {
     "playwright": "1.65.2",

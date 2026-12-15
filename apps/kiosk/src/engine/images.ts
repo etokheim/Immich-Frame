@@ -83,6 +83,11 @@ export class ImageCache {
     return img;
   }
 
+  /** Decoded master (never insert it into the DOM): the GL backend uploads textures from it. */
+  decoded(photo: FramePhoto): Promise<HTMLImageElement> {
+    return this.entry(photo).master;
+  }
+
   /** Decode without creating a clone (preloading). */
   async preload(photo: FramePhoto): Promise<boolean> {
     try {

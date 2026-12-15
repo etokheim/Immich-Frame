@@ -109,6 +109,14 @@ export interface EngineServices {
    * It is a getter: read it when you need it, because the motion setting can change at runtime.
    */
   readonly effects: EffectOverlay | null;
+  /**
+   * GL render backend (decision 0007): one engine-owned WebGL canvas *under* the theme layer that draws
+   * photo tiles as textured quads and composites whole frames in transition shaders. Null when WebGL is
+   * unavailable or the context is lost and not yet restored: a `backend: "gl"` theme must then render
+   * with plain DOM. It is a getter; read it when you need it. Available to every theme, but only a theme
+   * whose manifest says `backend: "gl"` gets the canvas placed under its layer.
+   */
+  readonly gl: GLStage | null;
   /** Average colour of a photo as sRGB 0..1 (tiny downsample, cached). Null if unavailable. */
   colorOf(photo: FramePhoto): Promise<[number, number, number] | null>;
   /**
@@ -177,6 +185,129 @@ export interface EffectSpec {
    * the next run starts or release() is called. Aborted runs are always cleared.
    */
   hold?: boolean;
+}
+
+// ------------------------------------------------------------------ GL backend (additive in v1)
+
+/** Rectangle in CSS px (stage coordinates) or, for `uv`, in image coordinates 0..1 (top-left origin). */
+export interface GLRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** One photo quad. Textures come from the engine (uploaded from the decoded-image LRU, ≤ 1440 px). */
+export interface GLTile {
+  photo: FramePhoto;
+  rect: GLRect;
+  /** Source rectangle of the image (0..1). Default: `GLStage.cover(photo, rect)`. */
+  uv?: GLRect;
+  /** A second photo cross-dissolved into the same quad (tile morph). */
+  mix?: { photo: FramePhoto; uv?: GLRect; amount: number };
+  /** 0..1 (default 1). */
+  opacity?: number;
+  /** Corner radius in CSS px. */
+  radius?: number;
+  /** Soft drop shadow strength 0..1 (SDF, drawn under the tile). */
+  shadow?: number;
+  /** Brightness multiplier (default 1), e.g. to sink a photo under a title. */
+  brightness?: number;
+  /** Soft darkening towards the tile's own edges 0..1 (a lens falloff; 0.3 is gentle). */
+  inner?: number;
+}
+
+/** A complete composed frame. */
+export interface GLFrame {
+  /** Background colour, sRGB 0..1. */
+  clear: [number, number, number];
+  /** Pre-blurred ambient backdrop (see `GLStage.ambient`), stretched over the stage under the tiles. */
+  ambient?: GLAmbient | null;
+  /** 0..1 (default 1). */
+  ambientOpacity?: number;
+  tiles: GLTile[];
+  /** Film grain 0..1 (animated by the engine, ~0.04 is subtle). */
+  grain?: number;
+  /** Edge vignette 0..1 applied to everything. */
+  vignette?: number;
+  /** Filmic grade 0..1 (gentle S-curve and warm lift) applied to tiles and background. */
+  grade?: number;
+}
+
+/** A small texture made once per scene from a 2D canvas (e.g. a blurred downsample of the scene's photos). */
+export interface GLAmbient {
+  dispose(): void;
+}
+
+export interface GLTransitionSpec {
+  /**
+   * GLSL ES 1.0 fragment body defining `vec3 transition(vec2 uv)` (uv 0..1, top-left origin). The engine
+   * prepends precision, the uniforms `u_t` (0..1 linear; ease it yourself), `u_res` (backing px), `u_seed`,
+   * `u_p0`/`u_p1` (vec4 theme parameters), `sampler2D u_noise` (256² tileable fBm, r/g/b = three octave
+   * mixes) and the helpers `vec3 fromColor(vec2 uv)`, `vec3 toColor(vec2 uv)`, `float hash12(vec2 p)`.
+   * The result is written opaque.
+   */
+  fragment: string;
+  durationMs: number;
+  /** Outgoing frame at `elapsedMs` since the transition started (ambient motion may continue). */
+  from(elapsedMs: number): GLFrame;
+  /** Incoming frame at `elapsedMs`. */
+  to(elapsedMs: number): GLFrame;
+  seed?: number;
+  p0?: [number, number, number, number];
+  p1?: [number, number, number, number];
+  /** Called after each drawn frame with the real progress, so DOM (captions) can follow slow GPUs. */
+  onFrame?(t: number): void;
+}
+
+export interface GLPlayOptions {
+  /** Target frame rate for ambient motion (default 30; slow drifts do not need 60). */
+  fps?: number;
+  signal?: AbortSignal;
+}
+
+export interface GLStage {
+  /** True when the context is WebGL2 (themes can still write GLSL ES 1.0 only). */
+  readonly webgl2: boolean;
+  /** Draw a static frame once (no rAF afterwards). Replaces any running `play()`. */
+  draw(frame: GLFrame): void;
+  /**
+   * Keep drawing `scene(elapsedMs)` (e.g. Ken Burns) until `stop()`, the next draw/play/transition, or the
+   * signal aborts. `elapsedMs` excludes time while the director is paused, the page is hidden or the
+   * harness froze time; no rAF runs then. Under motion "ingen" the scene is drawn once at elapsed 0.
+   */
+  play(scene: (elapsedMs: number) => GLFrame, opts?: GLPlayOptions): void;
+  stop(): void;
+  /**
+   * Full-frame transition: both frames are rendered into offscreen targets each frame and composited by
+   * the theme's shader. Under motion "ingen" (or when the shader fails) the engine crossfades for 400 ms
+   * instead. Resolves when done or aborted (the incoming frame is then on screen).
+   */
+  transition(spec: GLTransitionSpec, signal?: AbortSignal): Promise<void>;
+  /** Animate frames directly through the tile pass (no offscreen targets), e.g. a tile morph; t is 0..1 linear. */
+  animate(frame: (t: number) => GLFrame, durationMs: number, signal?: AbortSignal): Promise<void>;
+  /** Upload textures for these photos now (the engine also does this when it preloads a scene). */
+  prepare(photos: FramePhoto[]): Promise<void>;
+  /** Make an ambient texture from a small canvas/image (keep it ≤ 256 px). */
+  ambient(source: TexImageSource): GLAmbient;
+  /**
+   * Cover-crop UVs for `photo` in a `w`×`h` box, zoomed by `zoom` (≥ 1) around `focus` (0..1; default
+   * `photo.focus`, else centre-weighted slightly above the middle for photos with people). Never leaves the image.
+   */
+  cover(photo: FramePhoto, w: number, h: number, zoom?: number, focus?: { x: number; y: number } | null): GLRect;
+  /**
+   * Sticky for the session: a transition measured fewer than ~24 frames per second. Pick a cheap transition
+   * (`crossfade` or `animate`) from then on.
+   */
+  readonly slow: boolean;
+  /** Frames per second of the last completed transition/animate (null before the first). */
+  readonly lastFps: number | null;
+  /**
+   * Time one composite pass of `fragment` on 1/16 of the pixels (blocks briefly; call it while the scene is
+   * idle, the first time the transition would be used) and extrapolate. Resolves with the estimated fps
+   * (shader cost only) and sets `slow` when it is below ~24 fps with headroom.
+   */
+  probe(fragment: string): Promise<number | null>;
 }
 
 export interface ThemeContext {

@@ -42,6 +42,8 @@ export interface DirectorOptions {
   onState?: (s: DirectorState) => void;
   onEntered?: (step: Step, scene: SceneHandle) => void;
   onTransition?: (running: boolean) => void;
+  /** Paused state changed (any reason): the GL backend stops its rAF while paused. */
+  onPause?: (paused: boolean) => void;
   pageSize?: number;
   /** Chapters kept for offline replay. */
   historySize?: number;
@@ -134,6 +136,7 @@ export class Director {
   }
 
   private applyPause(p: boolean) {
+    this.opts.onPause?.(p);
     const root = this.opts.host.animationRoot;
     if (root) {
       for (const a of root.getAnimations({ subtree: true })) {

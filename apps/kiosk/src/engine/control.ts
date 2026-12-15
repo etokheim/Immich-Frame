@@ -1,0 +1,108 @@
+import type { ChapterInfo, ControlCommand, FrameOverrides, FrameSettings, FrameStatusReport } from "@frame/shared";
+import { DEFAULT_FRAME_OVERRIDES } from "@frame/shared";
+
+/** Local "HH:MM" in an IANA zone. */
+export function localHM(date: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+  } catch {
+    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  }
+}
+
+export function inWindow(hm: string, start: string, end: string): boolean {
+  if (start === end) return false;
+  return start < end ? hm >= start && hm < end : hm >= start || hm < end;
+}
+
+/**
+ * Home Assistant control state (decision 0010). Seeded from the persisted `KioskConfig.overrides` at boot
+ * and updated by control commands; pure so it can be unit-tested without a DOM.
+ */
+export class ControlState {
+  /** null = automatic (schedule); true/false forced by HA. */
+  eveningOverride: boolean | null;
+  /** null = automatic theme selection. */
+  forcedTheme: string | null;
+  /** null = day/evening brightness. */
+  dim: number | null;
+  paused: boolean;
+
+  constructor(
+    overrides: Partial<FrameOverrides> | undefined,
+    private settings: () => FrameSettings,
+    private now: () => Date,
+  ) {
+    const o = { ...DEFAULT_FRAME_OVERRIDES, ...(overrides ?? {}) };
+    this.eveningOverride = typeof o.evening === "boolean" ? o.evening : null;
+    this.forcedTheme = typeof o.theme === "string" && o.theme ? o.theme : null;
+    this.dim = typeof o.dim === "number" && Number.isFinite(o.dim) ? clamp01(o.dim) : null;
+    this.paused = o.paused === true;
+  }
+
+  /** Evening right now: HA override, else the frame's schedule. */
+  isEvening(): boolean {
+    if (this.eveningOverride !== null) return this.eveningOverride;
+    const s = this.settings();
+    const ev = s.evening;
+    return ev.enabled && inWindow(localHM(this.now(), s.timeZone), ev.start, ev.end);
+  }
+
+  /** Brightness 0..1 to apply (1 = no dimming). */
+  brightness(evening: boolean): number {
+    return this.dim ?? (evening ? this.settings().evening.dim : 1);
+  }
+
+  /**
+   * Apply a command. Returns what changed so the kiosk can act on it; `pause`/`resume` keep `paused` in
+   * step with the server's persisted override.
+   */
+  apply(c: ControlCommand): { evening?: true; theme?: true; dim?: true; paused?: true } {
+    switch (c.cmd) {
+      case "pause":
+        this.paused = true;
+        return { paused: true };
+      case "resume":
+        this.paused = false;
+        return { paused: true };
+      case "evening":
+        this.eveningOverride = c.value;
+        return { evening: true, dim: true };
+      case "theme":
+        this.forcedTheme = c.value || null;
+        return { theme: true };
+      case "dim":
+        this.dim = typeof c.value === "number" && Number.isFinite(c.value) ? clamp01(c.value) : null;
+        return { dim: true };
+      default:
+        return {};
+    }
+  }
+}
+
+export interface StatusInput {
+  viewport: FrameStatusReport["viewport"];
+  themeId: string;
+  chapter: { id: string; info: Pick<ChapterInfo, "kind" | "title"> } | null;
+  visibleAssetIds: string[];
+  fps: number | null;
+  userAgent: string;
+  evening: boolean;
+}
+
+export function statusReport(s: StatusInput): FrameStatusReport {
+  return {
+    viewport: s.viewport,
+    themeId: s.themeId,
+    chapterId: s.chapter?.id ?? null,
+    ...(s.chapter ? { chapter: { kind: s.chapter.info.kind, title: s.chapter.info.title } } : {}),
+    visibleAssetIds: s.visibleAssetIds,
+    fps: s.fps,
+    userAgent: s.userAgent,
+    evening: s.evening,
+  };
+}
+
+function clamp01(n: number) {
+  return Math.max(0, Math.min(1, n));
+}

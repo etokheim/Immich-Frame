@@ -50,6 +50,19 @@ body {
   pointer-events: none;
   z-index: 5;
 }
+/* GL backend: the shared canvas draws the photos under the theme's DOM (captions, titles, hit boxes) */
+.k-root[data-tone="dark"] {
+  background: #08070a;
+}
+.k-root[data-backend="gl"] .k-fx {
+  z-index: 0;
+}
+.k-root[data-backend="gl"] .k-themes {
+  z-index: 1;
+}
+.k-root[data-backend="gl"][data-gl-lost] .k-fx {
+  display: none !important;
+}
 .k-chrome {
   position: absolute;
   inset: 0;
