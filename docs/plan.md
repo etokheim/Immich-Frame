@@ -25,7 +25,7 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
   v3.4.2 spec, including its quirks (e.g. `nextCursor: null` with `nextPage`). Seeded from
   `design/sketches/assets`.
 - [C] Tests: Vitest unit and integration (server ↔ fake Immich); a live smoke script against
-  `immich.example.org` with the scoped key.
+  the live test Immich (`LIVE_IMMICH_URL`) with the scoped key.
 - [O] `apps/kiosk`:
   - engine: director, DOM stage, image LRU, motion/FLIP helpers honouring motion levels, WebGL effect
     overlay;

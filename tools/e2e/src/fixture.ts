@@ -10,8 +10,10 @@ import { ALBUM, FRAME_KEY, FRAME_USER } from '@frame/fake-immich';
 import { DEFAULT_FRAME_SETTINGS } from '@frame/shared';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-const liveOrigin = 'https://immich.example.org';
-const liveAlbum = '00000000-0000-4000-8000-000000000000';
+// Live-test targets come from the environment (or a gitignored root .env); see .env.example.
+try { process.loadEnvFile(join(root,'.env')); } catch { /* optional */ }
+const liveOrigin = process.env.LIVE_IMMICH_URL ?? '';
+const liveAlbum = process.env.LIVE_IMMICH_ALBUM_ID ?? '';
 export const activityPollMs = 1_000;
 const secret = () => randomBytes(32).toString('base64url');
 
@@ -67,11 +69,12 @@ type Activity = components['schemas']['ActivityResponseDto'];
 type Frame = {id:string; displayToken:string; controlToken:string; displayUrl:string; settings:typeof DEFAULT_FRAME_SETTINGS};
 
 export async function provision(live: boolean) {
-  // Pin the live target in code; the external fixture manifest must agree.
-  const fixtures = join(homedir(),'src','immich-frame-fixtures');
+  // The live target comes from LIVE_IMMICH_URL / LIVE_IMMICH_ALBUM_ID; the external fixture manifest must agree.
+  const fixtures = process.env.LIVE_FIXTURES_DIR ?? join(homedir(),'src','immich-frame-fixtures');
   const albumId = live ? liveAlbum : ALBUM;
   let key = FRAME_KEY;
   if (live) {
+    if (!liveOrigin || !liveAlbum) throw new Error('Set LIVE_IMMICH_URL and LIVE_IMMICH_ALBUM_ID (see .env.example)');
     const manifest = JSON.parse(await readFile(join(fixtures,'album.json'),'utf8')) as {albumId?: string};
     if (manifest.albumId !== liveAlbum) throw new Error('Unexpected live fixture album; refusing to run');
     key = (await readFile(join(fixtures,'.scoped-key'),'utf8')).trim();

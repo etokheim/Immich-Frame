@@ -90,11 +90,11 @@ server source at tag `v3.4.2`. Each fact is marked ✅ verified, or 🔎 not yet
   `utils/access.ts`, `controllers/person.controller.ts` and `services/activity.service.ts` source.
 
 ## Test instance
-- Hermes test user `Hermes` (hermes@example.org) owns album «Hermes – Familieramme test» (57 fixture
+- Hermes test user `Hermes` (a test account) owns album «Hermes – Familieramme test» (57 fixture
   photos; 6 more uploaded but held back to test «Ny i dag»). Fixture photos: `design/sketches/assets/photos`
   (downscaled copies). 8 are AI-generated family scenes; the rest are Lorem Picsum photos. EXIF dates span
   2014–2026, and 9 are taken on 14 December.
-- Frame test user `Hermes Test` (hermes-test@example.org, id `00000000-……`) is a **viewer** on the
+- Frame test user `Hermes Test` (a second test account) is a **viewer** on the
   test album. Keys: env `IMMICH_FRAME_TEST_API_KEY` (full permissions; for fixture admin), plus a
   scoped e2e key with exactly the minimum permission set (kept outside the repo).
 - The read-only Phase 3 smoke on 2026-12-15 saw 60 photos in this album. Neither `localDateTime` nor

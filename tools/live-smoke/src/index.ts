@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
@@ -9,12 +10,15 @@ import { readConfig } from '../../../apps/server/src/config.js';
 import type { FrameActivity, PhotoActivity, ProgrammePage } from '@frame/shared';
 import { requests } from './http.js';
 
-const fixtures = '~/src/immich-frame-fixtures';
-const immich = 'https://immich.example.org';
+// Live targets come from the environment (or a gitignored root .env); see .env.example.
+try { process.loadEnvFile(fileURLToPath(new URL('../../../.env', import.meta.url))); } catch { /* optional */ }
+const fixtures = process.env.LIVE_FIXTURES_DIR ?? join(homedir(),'src/immich-frame-fixtures');
+const immich = process.env.LIVE_IMMICH_URL ?? '';
 const data = fileURLToPath(new URL('../../../data/', import.meta.url));
 const secret = () => randomBytes(32).toString('base64url');
 
 async function main() {
+  if (!immich) throw new Error('Set LIVE_IMMICH_URL (see .env.example)');
   const key = (await readFile(join(fixtures,'.scoped-key'),'utf8')).trim();
   const {albumId} = JSON.parse(await readFile(join(fixtures,'album.json'),'utf8')) as {albumId?: string};
   if (!key || !albumId || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(albumId)) throw new Error('Missing scoped key or invalid test album ID');
