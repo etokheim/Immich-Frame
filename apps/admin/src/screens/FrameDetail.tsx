@@ -166,6 +166,8 @@ function ImmichSection({ frame, onFrame }: { frame: AdminFrame; onFrame: (f: Adm
           <p>{t("immich.connectedLead")}</p>
         </Notice>
       )}
+      <details className={`guide-toggle${frame.configured ? "" : " is-plain"}`} open={!frame.configured || check?.kind === "missing" || check?.kind === "error" || undefined}>
+      <summary>{t("immich.replace")}</summary>
       <ol className="guide">
         <li>
           <strong>{t("immich.guide.1")}</strong>
@@ -203,6 +205,7 @@ function ImmichSection({ frame, onFrame }: { frame: AdminFrame; onFrame: (f: Adm
           </form>
         </li>
       </ol>
+      </details>
       {check?.kind === "ok" && <Notice tone="success">{t("immich.ok", { name: check.name })}</Notice>}
       {check?.kind === "missing" && (
         <Notice tone="error" title={t("immich.missingTitle", { count: check.missing.length })}>

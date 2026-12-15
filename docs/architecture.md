@@ -156,7 +156,11 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
   - pixel-shift protection: no static chrome stays put for hours.
 
 ## Admin (`apps/admin`)
-React. Screens: onboarding, login, frames, frame detail, users, instance. Frame detail covers:
+React 19 + Vite, no UI kit; a tiny history router (`src/router.tsx`), typed fetch helper (`src/api.ts`,
+absolute `/api/...`), Nynorsk catalog `src/i18n.ts`, and the Galleriveggen palette and self-hosted fonts
+(`src/fonts`). Dev: `npm run dev` also starts Vite on :5175, proxying `/api`, `/f` and `/kiosk` to :3000
+and rewriting `Origin` to the server's `APP_URL` (override with `FRAME_APP_URL`). Screens: onboarding,
+login, frames, frame detail, users, my account, instance. Frame detail covers:
 - the Immich key with a deep link and permission checklist;
 - albums (auto-included, exclude toggle, theme override);
 - theme and settings;
@@ -167,7 +171,11 @@ React. Screens: onboarding, login, frames, frame detail, users, instance. Frame 
 ## Testing
 - Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
 - Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
-- E2E (Playwright): `npm run e2e` covers boot at 1480×1040 and 560×560, like/comment round-trips,
+- E2E (Playwright): `npm run e2e` also runs the admin suite (`tools/e2e/src/admin.test.ts`): onboarding,
+  login, frame creation, a limited key's missing permissions, the valid key, albums, theme settings reaching
+  the kiosk config, the copied display URL playing photos, users, account and instance, with screenshots at
+  1280×800 and 390×844 in `tools/harness/out/admin/` and a phone overflow check. The kiosk suite covers
+  boot at 1480×1040 and 560×560, like/comment round-trips,
   an SSE activity toast and a newly synced chapter against fake Immich. Opt-in `npm run e2e:live`
   repeats browser boot and activity round-trips against the isolated real fixture album and verifies
   cleanup directly against Immich. See [`tools/e2e`](../tools/e2e/README.md).

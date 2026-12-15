@@ -113,8 +113,8 @@ export function DisplaySection({ frame, onFrame }: { frame: AdminFrame; onFrame:
   return (
     <Step n={5} id="skjerm" title={t("display.title")} lead={t("display.lead")}>
       <div className="copy-row">
-        <label className="sr-only" htmlFor="display-url">{t("display.url")}</label>
-        <input id="display-url" className="mono" readOnly value={frame.displayUrl} onFocus={e => e.currentTarget.select()} />
+        <span className="sr-only" id="display-url-label">{t("display.url")}</span>
+        <code id="display-url" className="url-box" aria-labelledby="display-url-label">{frame.displayUrl}</code>
         <CopyButton text={frame.displayUrl} />
         <a className="btn btn-quiet" href={path} target="_blank" rel="noopener noreferrer">{t("display.open")} ↗</a>
       </div>

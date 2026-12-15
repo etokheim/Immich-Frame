@@ -66,7 +66,7 @@ export function FramesList() {
   return (
     <>
       <PageHead kicker={t("frames.kicker")} title={t("frames.title")} lead={t("frames.lead")}
-        actions={<Button variant="primary" onClick={() => setCreating(true)}>+ {t("frames.new")}</Button>} />
+        actions={frames?.length ? <Button variant="primary" onClick={() => setCreating(true)}>+ {t("frames.new")}</Button> : undefined} />
       {error && <Notice tone="error">{error}</Notice>}
       {!frames && !error && <Loading />}
       {frames && frames.length === 0 && (

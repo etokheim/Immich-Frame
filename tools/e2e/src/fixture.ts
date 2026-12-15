@@ -15,7 +15,7 @@ const liveAlbum = '00000000-0000-4000-8000-000000000000';
 export const activityPollMs = 1_000;
 const secret = () => randomBytes(32).toString('base64url');
 
-async function launch(args: string[], env: NodeJS.ProcessEnv, ready: RegExp) {
+export async function launch(args: string[], env: NodeJS.ProcessEnv, ready: RegExp) {
   const child = spawn(process.execPath, args, {
     cwd: root, env: {PATH:process.env.PATH, HOME:homedir(), NODE_NO_WARNINGS:'1', ...env},
     stdio:['ignore','pipe','inherit'],
