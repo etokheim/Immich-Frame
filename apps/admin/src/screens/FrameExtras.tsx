@@ -140,7 +140,6 @@ export function HaSection({ frame, onFrame }: { frame: AdminFrame; onFrame: (f: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const masked = "•".repeat(24);
-  const yaml = reveal ? frame.controlYaml : frame.controlYaml.split(frame.controlToken).join(masked);
   const rotate = async () => {
     setBusy(true); setError(null);
     try { onFrame(await api<AdminFrame>(`/frames/${frame.id}/rotate-control-token`, { method: "POST" })); setConfirm(false); }
@@ -161,9 +160,9 @@ export function HaSection({ frame, onFrame }: { frame: AdminFrame; onFrame: (f: 
           <span>{t("ha.yaml")}</span>
           <CopyButton text={frame.controlYaml} />
         </div>
-        <pre><code>{yaml}</code></pre>
+        <pre tabIndex={0} aria-label={t("ha.yaml")}><code>{frame.controlYaml}</code></pre>
       </div>
-      <p className="hint">{t("ha.commands")} {t("ha.secret")}</p>
+      <p className="hint">{t("ha.secret")}</p>
       <div className="actions start">
         <Button onClick={() => setConfirm(true)}>{t("ha.rotate")}</Button>
       </div>

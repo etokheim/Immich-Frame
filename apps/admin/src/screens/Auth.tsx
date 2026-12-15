@@ -32,7 +32,7 @@ function OidcButton({ status }: { status: OnboardingStatus }) {
   return <a className="btn btn-secondary btn-wide" href={status.oidc.startUrl}>{status.oidc.buttonText}</a>;
 }
 
-export function Onboarding({ status, onDone }: { status: OnboardingStatus; onDone: () => Promise<void> }) {
+export function Onboarding({ status, onDone, urlError }: { status: OnboardingStatus; onDone: () => Promise<void>; urlError: string | null }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
@@ -58,6 +58,7 @@ export function Onboarding({ status, onDone }: { status: OnboardingStatus; onDon
   return (
     <AuthFrame kicker={t("onboarding.kicker")} title={t("onboarding.title")} lead={t("onboarding.lead")}
       aside={<Notice tone="info">{t("onboarding.notImmich")}</Notice>}>
+      {urlError && <Notice tone="error">{errorText(urlError)}</Notice>}
       {status.localOnboardingEnabled ? (
         <form className="stack" onSubmit={submit} noValidate>
           <TextInput label={t("field.username")} autoComplete="username" value={username} onChange={e => setUsername(e.target.value)}

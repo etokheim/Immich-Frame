@@ -1,5 +1,6 @@
 import type { FrameActivity } from "./activity.js";
 import type { FrameSettings } from "./frame.js";
+import type { ChapterInfo } from "./programme.js";
 
 export type ControlCommand =
   | { cmd: "pause" }
@@ -24,10 +25,31 @@ export interface FrameStatusReport {
   viewport: { width: number; height: number; dpr: number };
   themeId: string;
   chapterId: string | null;
+  /** Optional for kiosks that only report chapterId. */
+  chapter?: Pick<ChapterInfo, "kind" | "title">;
   visibleAssetIds: string[];
   fps: number | null;
   userAgent: string;
   evening: boolean;
+}
+
+/** GET /api/control/{frameId}/state (bearer control token). */
+export interface ControlState {
+  online: boolean;
+  last_seen: string | null;
+  theme: string | null;
+  evening: boolean;
+  paused: boolean;
+  dim: number;
+  chapter_kind: ChapterInfo["kind"] | null;
+  chapter_title: string | null;
+  visible_photos: number;
+  fps: number | null;
+  viewport: FrameStatusReport["viewport"] | null;
+  photos_total: number;
+  last_sync: string | null;
+  last_sync_error: string | null;
+  new_photos_24h: number;
 }
 
 /** POST /api/f/{token}/shown */

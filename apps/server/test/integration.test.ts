@@ -1,10 +1,10 @@
 import { serve } from '@hono/node-server';
 import type { AddressInfo } from 'node:net';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { FrameActivity, FrameEvent, KioskConfig, PhotoActivity, ProgrammePage, ProgrammePreview } from '@frame/shared';
-import { DEFAULT_FRAME_SETTINGS } from '@frame/shared';
+import type { ControlCommand, FrameActivity, FrameEvent, FrameOverrides, KioskConfig, PhotoActivity, ProgrammePage, ProgrammePreview } from '@frame/shared';
+import { DEFAULT_FRAME_OVERRIDES, DEFAULT_FRAME_SETTINGS } from '@frame/shared';
 import { ALBUM, MARIT, assetId, BIRTHDAY_ALBUM, CHRISTMAS_ALBUM, createFakeImmich, FRAME_KEY, FRAME_USER, LIMITED_KEY, MAY_ALBUM, OWNER_KEY, PRIVATE_ALBUM, SECOND_ALBUM, TRIP_ALBUM } from '@frame/fake-immich';
 import { createServer } from '../src/index.js';
 import { readConfig } from '../src/config.js';
@@ -15,6 +15,7 @@ const password = 'test-only passphrase';
 let runtime: ReturnType<typeof createServer>;
 let origin: string, immich: string, dir: string, cookie: string;
 let socketServers: ReturnType<typeof serve>[];
+let clock: number;
 async function listen(app: {fetch: Parameters<typeof serve>[0]['fetch']}) {
   const listener = serve({fetch:app.fetch,port:0,hostname:'127.0.0.1'});
   socketServers.push(listener);
@@ -22,10 +23,10 @@ async function listen(app: {fetch: Parameters<typeof serve>[0]['fetch']}) {
   return `http://127.0.0.1:${(listener.address() as AddressInfo).port}`;
 }
 beforeEach(async () => {
-  socketServers = []; cookie = '';
+  socketServers = []; cookie = ''; clock = FIXED;
   const parent = resolve('data'); await mkdir(parent,{recursive:true}); dir = await mkdtemp(join(parent,'integration-'));
   immich = await listen(createFakeImmich({admin:true}));
-  runtime = createServer({now:() => FIXED, config:{...readConfig({APP_SECRET:'a sample integration secret not a real credential',
+  runtime = createServer({now:() => clock, config:{...readConfig({APP_SECRET:'a sample integration secret not a real credential',
     APP_URL:'https://frame.example.invalid',DATA_DIR:dir,IMMICH_URL:immich,HA_ORIGIN:'https://ha.example.invalid',
     KIOSK_DIST:join(dir,'kiosk'),ADMIN_DIST:join(dir,'admin'),ACTIVITY_POLL_MS:'100', BUILD_ID:'tests'}),heartbeatMs:100}});
   origin = await listen(runtime.app);
@@ -166,6 +167,119 @@ it('marks holdback photos new, persists kiosk reports, and streams activity and 
   } finally { await sse.close(); }
 });
 
+it('validates every control command, broadcasts to both displays, and persists overrides across reload and restart', async () => {
+  await onboard();
+  const f = await frame(), other = await frame();
+  const endpoint = `/api/control/${f.id}`;
+  const auth = {Authorization:`Bearer ${f.controlToken}`,Cookie:''};
+  const post = (data: unknown, status: number) => call(endpoint,status,'POST',data,auth);
+  const readOverrides = async () => ((await (await call(`${f.kiosk}/config`,200)).json()) as KioskConfig).overrides;
+  const expected: FrameOverrides = {...DEFAULT_FRAME_OVERRIDES};
+  expect(await readOverrides()).toEqual(expected);
+  const connect = async (x: typeof f) => nextEvent(await call(`${x.kiosk}/events`,200));
+  const [first,second,unrelated] = await Promise.all([connect(f),connect(f),connect(other)]);
+  const cases: [ControlCommand, Partial<FrameOverrides>][] = [
+    [{cmd:'pause'},{paused:true}], [{cmd:'resume'},{paused:false}], [{cmd:'pause'},{paused:true}],
+    [{cmd:'evening',value:true},{evening:true}], [{cmd:'evening',value:null},{evening:null}], [{cmd:'evening',value:false},{evening:false}],
+    [{cmd:'theme',value:'galleriveggen'},{theme:'galleriveggen'}], [{cmd:'theme',value:null},{theme:null}], [{cmd:'theme',value:'galleriveggen'},{theme:'galleriveggen'}],
+    [{cmd:'dim',value:1},{dim:1}], [{cmd:'dim',value:0},{dim:0}],
+    [{cmd:'next'},{}], [{cmd:'show_new'},{}], [{cmd:'reload'},{}],
+  ];
+  try {
+    for (const invalid of [null, {cmd:'stop'}, {cmd:'next',value:null}, {cmd:'evening',value:'on'}, {cmd:'evening'},
+      {cmd:'theme',value:3}, {cmd:'theme',value:'not-a-theme'}, {cmd:'dim',value:-0.1}, {cmd:'dim',value:1.1}, {cmd:'dim',value:'0.3'}]) {
+      expect(await (await post(invalid,400)).json()).toEqual({error:'invalid_request'});
+    }
+    expect(await readOverrides()).toEqual(expected);
+    for (const [command, patch] of cases) {
+      expect(await (await post(command,204)).text()).toBe('');
+      const event = {type:'control',command};
+      expect(await Promise.all([first.next('control'),second.next('control')])).toEqual([event,event]);
+      Object.assign(expected,patch);
+      expect(await readOverrides()).toEqual(expected);
+    }
+    const otherCommand = {cmd:'next'};
+    await call(`/api/control/${other.id}`,204,'POST',otherCommand,{Authorization:`Bearer ${other.controlToken}`});
+    expect(await unrelated.next('control')).toEqual({type:'control',command:otherCommand});
+    expect(await (await call(`${other.kiosk}/config`,200)).json()).toMatchObject({overrides:DEFAULT_FRAME_OVERRIDES});
+  } finally { await Promise.all([first.close(),second.close(),unrelated.close()]); }
+
+  const config = runtime.service.config;
+  await runtime.service.close();
+  runtime = createServer({config,now:() => clock,workers:false});
+  origin = await listen(runtime.app);
+  expect(await readOverrides()).toEqual({paused:true,evening:false,theme:'galleriveggen',dim:0});
+});
+
+it('limits HA commands per frame and bounds unauthenticated requests per IP', async () => {
+  await onboard(); const f = await frame(), other = await frame();
+  const endpoint = `/api/control/${f.id}`, auth = {Authorization:`Bearer ${f.controlToken}`};
+  for (let i = 0; i < 30; i++) await call(endpoint,204,'POST',{cmd:'next'},auth);
+  const limited = await call(endpoint,429,'POST',{cmd:'pause'},auth);
+  expect(await limited.json()).toEqual({error:'rate_limited'});
+  expect(limited.headers.get('Retry-After')).toBe('60');
+  expect(await (await call(`${endpoint}/state`,200,'GET',undefined,auth)).json()).toMatchObject({paused:false});
+  await call(`/api/control/${other.id}`,204,'POST',{cmd:'next'},{Authorization:`Bearer ${other.controlToken}`});
+  clock += 60_000;
+  await call(endpoint,204,'POST',{cmd:'pause'},auth);
+
+  clock += 60_000;
+  for (let i = 0; i < 120; i++) await call(`${endpoint}/state`,401,'GET',undefined,{Authorization:'Bearer wrong'});
+  await call(`${endpoint}/state`,429,'GET',undefined,auth);
+  clock += 60_000;
+  await call(`${endpoint}/state`,200,'GET',undefined,auth);
+});
+
+it('exposes a compact bearer-only HA state with real telemetry, library counts and freshness', async () => {
+  await onboard(); const f = await frame(), other = await frame();
+  const endpoint = `/api/control/${f.id}`, auth = {Authorization:`Bearer ${f.controlToken}`,Cookie:''};
+  for (const credentials of [new Headers(), new Headers({Authorization:`Bearer ${f.displayToken}`}),
+    new Headers({Authorization:`Bearer ${other.controlToken}`}), new Headers({Authorization:'Basic abc'})]) {
+    await call(endpoint,401,'POST',{cmd:'next'},credentials);
+    expect(await (await call(`${endpoint}/state`,401,'GET',undefined,credentials)).json()).toEqual({error:'invalid_control_token'});
+  }
+  await call('/api/control/unknown/state',401,'GET',undefined,auth);
+  await call(endpoint,403,'POST',{cmd:'pause'},{...auth,Origin:'https://elsewhere.invalid'});
+  const state = async () => {
+    const response = await call(`${endpoint}/state`,200,'GET',undefined,auth);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    return response.json();
+  };
+  const empty = {online:false,last_seen:null,theme:null,evening:false,paused:false,dim:1,chapter_kind:null,chapter_title:null,
+    visible_photos:0,fps:null,viewport:null,photos_total:0,last_sync:null,last_sync_error:null,new_photos_24h:0};
+  expect(await state()).toEqual(empty);
+  await call(`${f.admin}/sync`,200,'POST');
+  expect(await state()).toEqual({...empty,photos_total:57,last_sync:new Date(FIXED).toISOString()});
+  const {assetId:added} = await (await call('/__fake/add-asset-to-album',201,'POST',{albumId:ALBUM},{},immich)).json() as {assetId:string};
+  await call(`${f.admin}/sync`,200,'POST');
+  const {chapters:[chapter]} = await (await call(`${f.kiosk}/programme`,200)).json() as ProgrammePage;
+  const viewport = {width:860,height:560,dpr:2};
+  const report = {viewport,themeId:'kino',chapterId:chapter!.id,visibleAssetIds:[added],fps:60,userAgent:'Test kiosk',evening:true};
+  await call(`${f.kiosk}/status`,204,'POST',report,{'X-Frame-Preview':'1'});
+  expect(await state()).toMatchObject({online:false,last_seen:null});
+  await call(`${f.kiosk}/status`,204,'POST',report);
+  await call(endpoint,204,'POST',{cmd:'pause'},auth);
+  await call(endpoint,204,'POST',{cmd:'dim',value:0.4},auth);
+  const live = {...empty,online:true,last_seen:new Date(FIXED).toISOString(),theme:'kino',evening:true,paused:true,dim:0.4,
+    chapter_kind:chapter!.info.kind,chapter_title:chapter!.info.title,visible_photos:1,fps:60,viewport,photos_total:58,
+    last_sync:new Date(FIXED).toISOString(),new_photos_24h:1};
+  expect(await state()).toEqual(live);
+  clock += 179_999;
+  expect(await state()).toEqual(live);
+  clock += 1;
+  expect(await state()).toEqual({...live,online:false});
+  clock = FIXED + 86_400_000;
+  expect(await state()).toMatchObject({new_photos_24h:0,photos_total:58});
+  await call('/__fake/reset',204,'POST',undefined,{},immich);
+  await call(`${f.admin}/sync`,200,'POST');
+  expect(await state()).toMatchObject({new_photos_24h:0,photos_total:57,last_sync:new Date(clock).toISOString()});
+  clock += 1;
+  // Cause the actual sync path to fail with a revoked/invalid upstream key.
+  runtime.service.store.run('UPDATE frames SET api_key_enc=? WHERE id=?','invalid ciphertext',f.id);
+  await call(`${f.admin}/sync`,500,'POST');
+  expect(await state()).toMatchObject({photos_total:57,last_sync:new Date(clock).toISOString(),last_sync_error:'Could not sync the frame'});
+});
+
 it('ignores preview telemetry without bypassing display-token checks', async () => {
   await onboard(); const f = await frame(); await call(`${f.admin}/sync`,200,'POST');
   const headers = {'X-Frame-Preview':'1'};
@@ -251,7 +365,17 @@ it('protects admin APIs, validates settings, enforces exclusions, rotates tokens
   await call(`${f.admin}/rotate-display-token`,200,'POST'); await call(`${f.kiosk}/config`,404);
   const rotated = await (await call(`${f.admin}/rotate-control-token`,200,'POST')).json() as {controlToken:string;controlYaml:string};
   expect(rotated.controlYaml).toContain(`url: "https://frame.example.invalid/api/control/${f.id}"`);
-  expect(rotated.controlYaml).toContain(`authorization: "Bearer ${rotated.controlToken}"`);
+  expect(rotated.controlYaml).toContain(`Authorization: !secret family_frame_${f.id.replaceAll('-','_')}_authorization`);
+  expect(rotated.controlYaml).toContain(`resource: "https://frame.example.invalid/api/control/${f.id}/state"`);
+  expect(rotated.controlYaml).not.toContain(rotated.controlToken);
+  expect(rotated.controlYaml).not.toContain(f.controlToken);
+  const guide = await readFile(new URL('../../../docs/home-assistant.md',import.meta.url),'utf8');
+  const example = rotated.controlYaml.replaceAll(f.id,'FRAME_ID')
+    .replaceAll(`family_frame_${f.id.replaceAll('-','_')}`,'family_frame_living_room')
+    .replaceAll('https://frame.example.invalid','https://frame.example.org');
+  expect(guide).toContain(`\`\`\`yaml\n${example}\`\`\``);
+  await call(`/api/control/${f.id}/state`,401,'GET',undefined,{Authorization:`Bearer ${f.controlToken}`});
+  await call(`/api/control/${f.id}/state`,200,'GET',undefined,{Authorization:`Bearer ${rotated.controlToken}`});
   await call(`/api/control/${f.id}`,401,'POST',{cmd:'next'},{Authorization:`Bearer ${f.controlToken}`});
   await call(`/api/control/${f.id}`,204,'POST',{cmd:'next'},{Authorization:`Bearer ${rotated.controlToken}`});
   await call('/api/users',201,'POST',{username:'viewer',password});

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { components } from '@frame/immich-types';
-import type { Birthday, FrameActivity, FrameEvent, FramePhoto, ProgrammePage } from '@frame/shared';
+import type { Birthday, FrameActivity, FrameEvent, FramePhoto, FrameStatusReport, ProgrammePage } from '@frame/shared';
 import type { CollectionAlbum } from './collections.js';
 import { PreviewCache } from './cache.js';
 import { isNew, localClock } from './collections.js';
@@ -29,7 +29,7 @@ export class FrameService {
   private readonly syncs = new Map<string, Promise<{assets: number; added: number}>>();
   private readonly polls = new Map<string, Promise<void>>();
   private readonly listeners = new Map<string, Set<{event: (ev: FrameEvent) => void; close: () => void}>>();
-  private readonly pageHistory = new Map<string, Map<string, {recent: string[]; state: ScheduleState; generation: number}>>();
+  private readonly pageHistory = new Map<string, Map<string, {recent: string[]; state: ScheduleState; generation: number; chapter: NonNullable<FrameStatusReport['chapter']>}>>();
   private readonly timers: ReturnType<typeof setInterval>[] = [];
   constructor(readonly config: Config, readonly now: () => number, private readonly allowedAlbums?: readonly string[], buildId?: string) {
     this.store = new Store(config.dataDir);
@@ -208,7 +208,8 @@ export class FrameService {
       birthdays, vintageBeforeYear:this.config.vintageBeforeYear, includedAlbumCount:albums.size,
       onChapter: history ? (chapter,state) => {
         prev = [...new Set([...chapter.photos.map(p => p.id), ...prev])].slice(0, RECENT_SHOWN);
-        history.set(chapter.id,{recent:prev,state,generation:f.generation});
+        const {kind,title} = chapter.info;
+        history.set(chapter.id,{recent:prev,state,generation:f.generation,chapter:{kind,title}});
       } : undefined});
     if (history) while (history.size > 120) history.delete(history.keys().next().value!);
     return page;
@@ -217,6 +218,9 @@ export class FrameService {
     let history = this.pageHistory.get(f.id);
     if (!history) { history = new Map(); this.pageHistory.set(f.id, history); }
     return this.buildProgramme(f,count,this.now(),history,after);
+  }
+  programmeChapter(frameId: string, id: string) {
+    return this.pageHistory.get(frameId)?.get(id)?.chapter;
   }
   previewProgramme(f: Frame, count: number, now: number): ProgrammePage {
     return this.buildProgramme(f,count,now);

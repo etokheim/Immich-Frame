@@ -27,7 +27,7 @@ export function App() {
 }
 
 function Root() {
-  const { path, navigate } = useRouter();
+  const { path, search, navigate } = useRouter();
   const [boot, setBoot] = useState<Boot>({ kind: "loading" });
   const [bootError, setBootError] = useState(false);
 
@@ -48,7 +48,7 @@ function Root() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => onUnauthorized(() => setBoot(b => (b.kind === "user" ? { kind: "anon", status: b.status } : b))), []);
 
-  // Route guards: onboarding on an empty install, login when signed out, away from both when signed in.
+  // Route guards keep the query so both auth screens can show an OIDC callback error.
   useEffect(() => {
     if (boot.kind === "anon") {
       const target = boot.status.required ? "/onboarding" : "/login";
@@ -62,7 +62,7 @@ function Root() {
   if (boot.kind === "loading") return <main className="center-page"><Loading /></main>;
   if (boot.kind === "anon") {
     return boot.status.required
-      ? <Onboarding status={boot.status} onDone={load} />
+      ? <Onboarding status={boot.status} onDone={load} urlError={search.get("error")} />
       : <Login status={boot.status} onDone={load} />;
   }
   const session: Session = {

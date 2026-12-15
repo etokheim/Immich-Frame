@@ -139,6 +139,9 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     await shot(small.page,'01-onboarding');
     await small.context.close();
     assert.deepEqual(small.errors,[]);
+    await page.goto(`${origin}/login?error=oidc_access_denied`);
+    await page.waitForURL(`${origin}/onboarding?error=oidc_access_denied`);
+    await page.getByText('SSO-kontoen din har ikkje tilgang').waitFor();
     await page.getByRole('button',{name:'Lag administrator'}).click();
     await page.getByText('Skriv eit brukarnamn.').waitFor();
     await page.getByLabel('Brukarnamn').fill('ola');
@@ -278,13 +281,20 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     assert.equal(await liveStatus.json(),null);
     assert.deepEqual(previewReports,[],'The preview must not send status or shown reports');
 
-    // Home Assistant snippet is masked until revealed.
+    // YAML always references a secret. Only the separate token field can reveal the value.
     const ha = page.locator('#home-assistant');
-    const masked = (await ha.locator('pre').textContent())!;
-    assert.match(masked,/Bearer •{24}/);
-    assert.doesNotMatch(masked,/Bearer [A-Za-z0-9_-]{20,}/);
+    const yaml = (await ha.locator('pre').textContent())!;
+    assert.match(yaml,/Authorization: !secret family_frame_[a-f0-9_]+_authorization/);
+    assert.ok(yaml.includes(`${origin}/api/control/${frameId}/state`));
+    assert.match(yaml,/^rest_command:\n/m);
+    assert.match(yaml,/^rest:\n/m);
+    const tokenField = ha.locator('#control-token');
+    assert.match(await tokenField.inputValue(),/^•{24}$/);
     await ha.getByRole('button',{name:'Vis',exact:true}).click();
-    assert.match((await ha.locator('pre').textContent())!,/authorization: "Bearer [A-Za-z0-9_-]{20,}"/);
+    const controlToken = await tokenField.inputValue();
+    assert.match(controlToken,/^[A-Za-z0-9_-]{20,}$/);
+    assert.equal(await ha.locator('pre').textContent(),yaml);
+    assert.ok(!yaml.includes(controlToken));
     await ha.getByRole('button',{name:'Skjul',exact:true}).click();
     await elShot(page,'#skjerm','09b-display-preview',60_000);
     // Full-page capture without the running kiosk iframe (SwiftShader makes it very slow).

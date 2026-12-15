@@ -365,7 +365,7 @@ input[type="time"], input[type="date"] { min-width: 0; }
 .code-block { border-radius: var(--radius); overflow: hidden; border: 1px solid #1a1714; }
 .code-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; background: #2b2622; color: #d9cfbf; font-size: 13px; }
 .code-head .btn { min-height: 34px; padding: 5px 14px; font-size: 13px; background: transparent; color: #f3ece0; border-color: rgba(255, 255, 255, 0.25); }
-.code-block pre { margin: 0; padding: 16px; background: #1d1a17; color: #efe6d7; overflow-x: auto; font: 13px/1.6 var(--mono); }
+.code-block pre { margin: 0; padding: 16px; background: #1d1a17; color: #efe6d7; max-height: 24rem; overflow: auto; font: 13px/1.6 var(--mono); }
 
 .facts { margin: 0; display: grid; gap: 0; }
 .facts > div { display: grid; grid-template-columns: minmax(160px, 0.4fr) 1fr; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BUILT_IN_THEMES } from '@frame/shared';
 import type { CreateActivityRequest, ControlCommand, FrameSettings, FrameStatusReport, ShownReport } from '@frame/shared';
 const name = z.string().trim().min(1).max(120);
 const id = z.string().min(1).max(120);
@@ -25,7 +26,9 @@ export const albumPatch = z.strictObject({excluded: z.boolean().optional(), them
 export const activityCreate = z.strictObject({assetId: id, type: z.enum(['comment','like']), comment: z.string().trim().min(1).max(2000).optional()})
   .refine(a => a.type !== 'comment' || !!a.comment) satisfies z.ZodType<CreateActivityRequest>;
 export const statusReport = z.strictObject({viewport: z.strictObject({width: z.number().min(0), height: z.number().min(0), dpr: z.number().positive()}),
-  themeId: id, chapterId: id.nullable(), visibleAssetIds: z.array(id).max(64), fps: z.number().min(0).nullable(), userAgent: z.string().max(1024), evening: z.boolean()}) satisfies z.ZodType<FrameStatusReport>;
+  themeId: id, chapterId: id.nullable(), visibleAssetIds: z.array(id).max(64), fps: z.number().min(0).nullable(), userAgent: z.string().max(1024), evening: z.boolean(),
+  chapter: z.strictObject({kind:z.enum(['new','on_this_day','birthday','album_story','occasion','trip','vintage','mix']), title:z.string().max(1024).nullable()}).optional(),
+}) satisfies z.ZodType<FrameStatusReport>;
 export const shownReport = z.strictObject({assetIds: z.array(id).max(64), at: z.iso.datetime({offset: true})}) satisfies z.ZodType<ShownReport>;
 export const command = z.discriminatedUnion('cmd', [
   z.strictObject({cmd: z.literal('pause')}),
@@ -34,6 +37,6 @@ export const command = z.discriminatedUnion('cmd', [
   z.strictObject({cmd: z.literal('show_new')}),
   z.strictObject({cmd: z.literal('reload')}),
   z.strictObject({cmd: z.literal('evening'), value: z.boolean().nullable()}),
-  z.strictObject({cmd: z.literal('theme'), value: id.nullable()}),
+  z.strictObject({cmd: z.literal('theme'), value: id.refine(v => BUILT_IN_THEMES.some(theme => theme.id === v)).nullable()}),
   z.strictObject({cmd: z.literal('dim'), value: z.number().min(0).max(1)}),
 ]) satisfies z.ZodType<ControlCommand>;

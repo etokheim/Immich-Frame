@@ -5,7 +5,8 @@ import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { ProgrammePreview } from '@frame/shared';
+import type { ControlState, ProgrammePreview } from '@frame/shared';
+import { NEW_MS } from './collections.js';
 import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -19,7 +20,8 @@ import { t } from '@frame/shared/i18n';
 import { readConfig } from './config.js';
 import type { Config } from './config.js';
 import { digest, encrypt, equal, passwordHash, token, verifyPassword } from './crypto.js';
-import { settingsOf } from './db.js';
+import { controlRateLimit, controlYaml, scheduledEvening } from './home-assistant.js';
+import { settingsOf, overridesOf } from './db.js';
 import type { Frame, User } from './db.js';
 import { ImmichClient, ImmichError } from './immich.js';
 import * as schema from './schema.js';
@@ -28,15 +30,6 @@ import { ApiError, FrameService, toActivity } from './service.js';
 const SESSION = 'frame_session', SESSION_MS = 30 * 86_400_000;
 const publicUser = ({id, username, role, oidc_subject}: User): AdminUser => ({id,username,role,authProvider:oidc_subject === null ? 'local' : 'oidc'});
 const frameUser = (f: Frame) => ({ id: f.immich_user_id ?? '', name: f.immich_user_name ?? '' });
-const controlYaml = (url: string, f: Frame) => `rest_command:
-  family_frame_${f.id.replaceAll('-','_')}_next:
-    url: ${JSON.stringify(`${url}/api/control/${f.id}`)}
-    method: post
-    headers:
-      authorization: ${JSON.stringify(`Bearer ${f.control_token}`)}
-    content_type: application/json
-    payload: '{"cmd":"next"}'
-`;
 const notLastAdmin = (db: FrameService['store'], user: User) => {
   if (user.role === 'admin' && !db.get('SELECT 1 FROM users WHERE role=? AND id<>?', 'admin',user.id)) throw new ApiError(409,'last_admin');
 };
@@ -72,7 +65,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
   };
   const appFrame = (f: Frame): AdminFrame => ({id:f.id, ownerId:f.owner_id, name:f.name, settings:settingsOf(f), immichUrl:f.immich_url ?? config.immichUrl ?? null,
     configured:!!f.api_key_enc, frameUser: f.immich_user_id ? frameUser(f) : null, displayToken:f.display_token, controlToken:f.control_token,
-    controlYaml:controlYaml(config.appUrl,f), displayUrl:`${config.appUrl}/f/${f.display_token}`,
+    controlYaml:controlYaml(config.appUrl,f.id), displayUrl:`${config.appUrl}/f/${f.display_token}`,
     syncedAt:f.synced_at === null ? null : new Date(f.synced_at).toISOString(), syncError:f.sync_error,
     lastSync:f.sync_finished_at === null ? null : {at:new Date(f.sync_finished_at).toISOString(),
       ...(f.sync_error !== null ? {error:f.sync_error,result:null} : {error:null,result:JSON.parse(f.sync_result!) as SyncCounts})},
@@ -322,13 +315,61 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const {id} = c.get('frame'); db.run('UPDATE frames SET control_token=? WHERE id=?',token(),id);
     return c.json(appFrame(db.frame(id)!));
   });
-  app.post('/api/control/:frameId', async c => {
-    const f = db.frame(c.req.param('frameId')), value = c.req.header('Authorization')?.match(/^Bearer ([^ ]+)$/i)?.[1];
+  const controlIpLimit = controlRateLimit(now, 120);
+  const commandLimit = controlRateLimit(now, 30);
+  function checkControlLimit(c: Context, retryAfter: number) {
+    if (!retryAfter) return;
+    c.header('Retry-After', String(retryAfter));
+    throw new ApiError(429,'rate_limited');
+  }
+  function controlFrame(c: Context, id: string) {
+    checkControlLimit(c,controlIpLimit(clientIp(c,config)));
+    const f = db.frame(id), value = c.req.header('Authorization')?.match(/^Bearer ([^\s]+)$/i)?.[1];
     if (!f || !value || !equal(value,f.control_token)) throw new ApiError(401,'invalid_control_token');
+    return f;
+  }
+  app.post('/api/control/:frameId', async c => {
+    const f = controlFrame(c,c.req.param('frameId'));
+    checkControlLimit(c,commandLimit(f.id));
     const command = await body(c,schema.command);
-    if (db.frame(f.id)?.control_token !== f.control_token) throw new ApiError(401,'invalid_control_token');
+    // The body read awaits I/O. Recheck rotation/deletion and use the latest overrides.
+    const current = db.frame(f.id);
+    if (!current || current.control_token !== f.control_token) throw new ApiError(401,'invalid_control_token');
+    const overrides = overridesOf(current);
+    switch (command.cmd) {
+      case 'pause': overrides.paused = true; break;
+      case 'resume': overrides.paused = false; break;
+      case 'evening': overrides.evening = command.value; break;
+      case 'theme': overrides.theme = command.value; break;
+      case 'dim': overrides.dim = command.value; break;
+    }
+    if (['pause','resume','evening','theme','dim'].includes(command.cmd)) {
+      db.run('UPDATE frames SET control_overrides=? WHERE id=?',JSON.stringify(overrides),f.id);
+    }
     service.publish(f.id,{type:'control',command});
     return c.body(null,204);
+  });
+  app.get('/api/control/:frameId/state', c => {
+    const f = controlFrame(c,c.req.param('frameId'));
+    const when = now(), status = frameStatus(f.id), overrides = overridesOf(f), settings = settingsOf(f);
+    const evening = status?.evening ?? overrides.evening ?? scheduledEvening(settings,when);
+    const state: ControlState = {
+      online: !!status && when - Date.parse(status.receivedAt) < 180_000,
+      last_seen: status?.receivedAt ?? null,
+      theme: status?.themeId ?? null,
+      evening,
+      paused: overrides.paused,
+      dim: overrides.dim ?? (evening ? settings.evening.dim : 1),
+      chapter_kind: status?.chapter?.kind ?? null,
+      chapter_title: status?.chapter?.title ?? null,
+      visible_photos: status?.visibleAssetIds.length ?? 0,
+      fps: status?.fps ?? null,
+      viewport: status?.viewport ?? null,
+      last_sync: f.sync_finished_at === null ? null : new Date(f.sync_finished_at).toISOString(),
+      last_sync_error: f.sync_error,
+      ...db.photoCounts(f.id,when - NEW_MS,when),
+    };
+    return c.json(state);
   });
   app.use('/api/f/:token/*', async (c,next) => {
     const f = db.get<Frame>('SELECT * FROM frames WHERE display_token=?',c.req.param('token') ?? '');
@@ -337,7 +378,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
   });
   app.get('/api/f/:token/config', c => {
     const f = c.get('frame');
-    const result: KioskConfig = {frameId:f.id,name:f.name,locale:'nn',settings:settingsOf(f),frameUser:frameUser(f),buildId:service.buildId,
+    const result: KioskConfig = {frameId:f.id,name:f.name,locale:'nn',settings:settingsOf(f),overrides:overridesOf(f),frameUser:frameUser(f),buildId:service.buildId,
       albumThemes:Object.fromEntries(db.albums(f.id).filter(a => !a.excluded && a.theme !== null).map(a => [a.id,a.theme!])),now:new Date(now()).toISOString()};
     return c.json(result);
   });
@@ -407,7 +448,8 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
     const f = c.get('frame'), report = await body(c,schema.statusReport);
     if (db.frame(f.id)?.display_token !== f.display_token) throw new ApiError(404,'unknown_frame');
-    db.run('INSERT INTO frame_status VALUES(?,?,?) ON CONFLICT(frame_id) DO UPDATE SET report=excluded.report,received_at=excluded.received_at',f.id,JSON.stringify(report),now());
+    const chapter = report.chapterId ? report.chapter ?? service.programmeChapter(f.id,report.chapterId) : undefined;
+    db.run('INSERT INTO frame_status VALUES(?,?,?) ON CONFLICT(frame_id) DO UPDATE SET report=excluded.report,received_at=excluded.received_at',f.id,JSON.stringify({...report,chapter}),now());
     return c.body(null,204);
   });
   app.get('/api/f/:token/events', c => {

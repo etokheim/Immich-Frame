@@ -81,7 +81,9 @@ Compose's interpolation environment; uncomment the OIDC variables in the example
    but an identity that retains login permission can provision a new account. Provider-side changes are
    checked on sign-in, not on every request. App logout does not sign out of the IdP.
 
+## Home Assistant
+
 `FRAME_ANCESTORS` is a browser policy, not authentication. The HA iframe uses the display-token URL;
-Home Assistant automation uses the separate bearer control token and `rest_command` YAML exposed by the
-frame detail API. Use a normal iframe with script and same-origin permissions, not a sandboxed opaque
-origin. Rotate the appropriate token if a URL or snippet is exposed.
+HA's commands and state polling use the separate bearer control token. The frame admin page generates
+YAML that references this token with `!secret`. See the [Home Assistant setup guide](home-assistant.md)
+for dashboard, REST and automation examples. Rotate the appropriate token if it is exposed.

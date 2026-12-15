@@ -42,8 +42,9 @@
 - **Activity:** proxies list/create/delete as the frame user, choosing an album that contains the asset
   and has activity enabled. A **live poller** (per frame, `ACTIVITY_POLL_MS`, default 60 s) diffs album
   activity and pushes new likes and comments by others to kiosks over SSE.
-- **Control and status:** `POST /api/control/{frameId}` (bearer control token per frame) → SSE to kiosks.
-  The kiosk reports status every minute.
+- **Control and status:** `POST /api/control/{frameId}` authenticates with a per-frame bearer token,
+  stores sticky overrides, and fans out over SSE to displays of that frame. The kiosk reports status
+  every minute; the same bearer token authorizes the compact HA state endpoint. See [Home Assistant](home-assistant.md).
 - **Auth:** decision 0003.
 
 ## Kiosk HTTP API (contract between server and kiosk; types in `packages/shared`)
@@ -65,7 +66,12 @@ The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/in
 and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
 The admin iframe uses `?preview=1`: it skips wake lock and telemetry and marks API fetches with
 `X-Frame-Preview: 1`. The server accepts marked `/shown` and `/status` requests for a valid token
-but does not record them.
+but does not record them. `KioskConfig.overrides` is independent of the owner's settings: `evening`
+(`null` follows the schedule), `theme` (`null` follows automatic selection), `dim` (`null` uses the
+applicable day/evening default), and `paused` (initially `false`). A kiosk that understands this field
+should apply it at boot; its absence on an older server means defaults. Live commands arrive as
+`{type:"control", command: ControlCommand}`. `FrameStatusReport` can include `chapter: {kind, title}`;
+for older clients the server can resolve `chapterId` from recent programme pages.
 
 Dev: `npm run dev` runs the server on :3000 and the kiosk on Vite :5174, which proxies `/api` to :3000.
 The fake Immich runs on :3901.
@@ -115,6 +121,7 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 | `GET /frames/{frameId}/sync` | Frame access | `SyncResult` (`at` and either `result` or `error`) or `null` before a recorded attempt |
 | `POST /frames/{frameId}/sync` | Frame access | `SyncCounts` (`assets`, `added`) once complete; concurrent requests join the same sync |
 | `POST /control/{frameId}` | `ControlCommand`, `Authorization: Bearer <controlToken>` | 204; no session cookie needed |
+| `GET /control/{frameId}/state` | `Authorization: Bearer <controlToken>` | [`ControlState`](home-assistant.md#http-contract); no session cookie needed |
 
 - Browser navigation errors on both OIDC routes redirect to `/login?error=<code>`; non-browser
   clients receive the matching JSON error and HTTP status.
@@ -125,8 +132,8 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 - The key is never returned. Use `REQUIRED_IMMICH_PERMISSIONS` for the checklist and
   `{immichUrl}/user-settings?isOpen=api-keys` for the deep link. Omitting `url` uses the frame's existing
   URL or the `IMMICH_URL` default. Only admins can set a different network destination. Treat display
-  and control tokens and their URLs/YAML as secrets. `controlYaml` is a ready-to-use next-photo
-  `rest_command` example; change the command payload as needed.
+  and control tokens and the display URL as secrets. `controlYaml` contains the full HA command and
+  sensor configuration; it references a `!secret` instead of including the control token.
 - Built-in theme choices come from `BUILT_IN_THEMES`; the server test compares the list against all
   built-in manifests. Add the new theme to the kiosk loader and this registry when shipping one.
 - The admin SPA shell comes from `apps/admin/dist/index.html` at `/` and client routes (e.g.

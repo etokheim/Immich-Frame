@@ -2,17 +2,18 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue } from 'node:sqlite';
-import type { FrameSettings } from '@frame/shared';
+import { DEFAULT_FRAME_OVERRIDES, type FrameOverrides, type FrameSettings } from '@frame/shared';
 import type { components } from '@frame/immich-types';
 
 type S = components['schemas'];
 export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null }
 export interface Frame { id: string; owner_id: string; name: string; display_token: string; control_token: string; immich_url: string | null; api_key_enc: string | null;
-  immich_user_id: string | null; immich_user_name: string | null; settings: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number }
+  immich_user_id: string | null; immich_user_name: string | null; settings: string; control_overrides: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number }
 export interface Album { frame_id: string; id: string; name: string; description: string; updated_at: number; activity_enabled: number; excluded: number; theme: string | null; visible: number }
 export interface Asset { id: string; frame_id: string; first_seen_at: number; initial_import: number; gone_at: number | null; data: string; uploader_name: string | null }
 export type SyncAsset = {asset: S['AssetResponseDto']; uploaderName: string | null};
 export const settingsOf = (f: Frame): FrameSettings => JSON.parse(f.settings);
+export const overridesOf = (f: Frame): FrameOverrides => ({...DEFAULT_FRAME_OVERRIDES,...JSON.parse(f.control_overrides)});
 
 const migrations = [
   `CREATE TABLE users(id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','user')));
@@ -45,6 +46,7 @@ const migrations = [
   `ALTER TABLE frame_albums ADD COLUMN description TEXT NOT NULL DEFAULT '';
    ALTER TABLE frame_albums ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE assets ADD COLUMN initial_import INTEGER NOT NULL DEFAULT 0;`,
+  `ALTER TABLE frames ADD COLUMN control_overrides TEXT NOT NULL DEFAULT '{}';`,
 ];
 export class Store {
   readonly db: DatabaseSync;
@@ -71,6 +73,14 @@ export class Store {
     return this.all<{asset_id: string; album_id: string}>(`SELECT m.asset_id,m.album_id FROM album_assets m
       JOIN frame_albums a ON a.frame_id=m.frame_id AND a.id=m.album_id
       WHERE m.frame_id=? AND a.visible=1 AND a.excluded=0 ORDER BY m.album_id,m.asset_id`,frameId);
+  }
+  photoCounts(frameId: string, since: number, now: number) {
+    return this.get<{photos_total: number; new_photos_24h: number}>(`SELECT count(*) AS photos_total,
+      count(*) FILTER (WHERE a.initial_import=0 AND a.first_seen_at>? AND a.first_seen_at<=?) AS new_photos_24h
+      FROM assets a WHERE a.frame_id=? AND a.gone_at IS NULL AND EXISTS (
+        SELECT 1 FROM album_assets m JOIN frame_albums fa ON fa.frame_id=m.frame_id AND fa.id=m.album_id
+        WHERE m.frame_id=a.frame_id AND m.asset_id=a.id AND fa.visible=1 AND fa.excluded=0
+      )`, since,now,frameId)!;
   }
   photo(frameId: string, assetId: string) {
     return this.assets(frameId, assetId)[0];
