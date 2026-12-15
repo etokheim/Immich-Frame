@@ -43,6 +43,42 @@ function lightTint(c: [number, number, number]): [number, number, number] {
 
 const rgbCss = (c: [number, number, number], a: number) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)},${a})`;
 
+/**
+ * Wall textures, made once per activation with a fixed seed (a few ms): a 220 px tile of fine paper grain
+ * and a soft, non-repeating mottle (three octaves of a tiny random field, upscaled with smoothing).
+ */
+function wallTextures(): { grain: string; mottle: string } | null {
+  try {
+    let s = 0x2f6b1d;
+    const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const canvas = (w: number, h: number) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+    const field = (w: number, h: number, rgb: [number, number, number], alpha: (v: number) => number) => {
+      const c = canvas(w, h);
+      const x = c.getContext("2d")!;
+      const img = x.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) img.data.set([rgb[0], rgb[1], rgb[2], Math.round(255 * alpha(rnd()))], i * 4);
+      x.putImageData(img, 0, 0);
+      return c;
+    };
+    const grain = field(220, 220, [82, 66, 48], (v) => Math.max(0, (v * 0.6 + rnd() * 0.4 - 0.33) * 0.36));
+    const big = canvas(384, 256);
+    const bx = big.getContext("2d")!;
+    bx.imageSmoothingEnabled = true;
+    bx.imageSmoothingQuality = "high";
+    for (const [n, a] of [
+      [5, 1],
+      [10, 0.55],
+      [20, 0.3],
+    ] as const) {
+      bx.globalAlpha = a;
+      bx.drawImage(field(Math.round(n * 1.5), n, [115, 97, 77], (v) => v * 0.2), 0, 0, 384, 256);
+    }
+    return { grain: grain.toDataURL("image/png"), mottle: big.toDataURL("image/png") };
+  } catch {
+    return null;
+  }
+}
+
 function create(ctx: ThemeContext): ThemeInstance {
   const { root, engine, settings } = ctx;
   let vp: Viewport = ctx.viewport;
@@ -61,6 +97,11 @@ function create(ctx: ThemeContext): ThemeInstance {
       <div class="gv-clock"><div class="gv-time"></div><div class="gv-day"></div></div>
     </header>`;
   const scenesEl = root.querySelector<HTMLElement>(".gv-scenes")!;
+  const tex = wallTextures();
+  if (tex) {
+    root.style.setProperty("--gv-grain", `url(${tex.grain})`);
+    root.style.setProperty("--gv-mottle", `url(${tex.mottle})`);
+  }
   const sweep = root.querySelector<HTMLElement>(".gv-sweep")!;
   const placard = root.querySelector<HTMLElement>(".gv-placard")!;
   const card = root.querySelector<HTMLElement>(".gv-card")!;
@@ -206,7 +247,8 @@ function create(ctx: ThemeContext): ThemeInstance {
       if (hint === "blekk" && !engine.effects) return from ? "lyssveip" : "heng";
       return hint;
     }
-    if (!from) return tctx.chapterStart && engine.effects ? "blekk" : "heng";
+    // first scene: hang the prints straight away (a paper reveal over an empty wall reads as loading)
+    if (!from) return "heng";
     // the wash is a chapter marker: only when the new chapter has a title card to print on the paper
     if (tctx.chapterStart && cardOk) return engine.effects ? "blekk" : "lyssveip";
     const shared = [...nx.prints.keys()].filter((id) => from.prints.has(id)).length;

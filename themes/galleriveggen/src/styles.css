@@ -25,9 +25,11 @@
 [data-theme="galleriveggen"] .gv-wall {
   position: absolute;
   inset: 0;
+  /* grain + mottle are tiny canvas textures made once in create() (SVG feTurbulence took seconds to
+     rasterise on the first paint in software, blocking the first scene) */
   background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .26 0 0 0 0 .19 0 0 0 .55 -.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1024' height='1024'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.00390625' numOctaves='3' stitchTiles='stitch' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .3 0 0 0 .5 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E"),
+    var(--gv-grain, none),
+    var(--gv-mottle, none) 0 0 / 100% 100% no-repeat,
     radial-gradient(120% 90% at 50% 8%, var(--wall-hi) 0%, var(--wall) 48%, var(--wall-lo) 100%);
 }
 /* light from the photos: two pre-rendered gradient layers, only their opacity animates */
