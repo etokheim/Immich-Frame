@@ -6,8 +6,9 @@ RUN npm ci && npm run build && npm prune --omit=dev \
     && mkdir -p apps/admin/dist
 
 FROM node:24-bookworm-slim AS runtime
+ARG BUILD_ID
 WORKDIR /app
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/data
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 DATA_DIR=/data BUILD_ID=${BUILD_ID}
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/apps/server/dist ./apps/server/dist
 COPY --from=build /app/apps/kiosk/dist ./apps/kiosk/dist
