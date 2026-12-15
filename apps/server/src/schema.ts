@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BUILT_IN_THEMES } from '@frame/shared';
-import type { CreateActivityRequest, ControlCommand, FrameSettings, FrameStatusReport, ShownReport } from '@frame/shared';
+import type { CreateActivityRequest, ControlCommand, FrameSettings, FrameStatusReport, KioskControlRequest, MarkSeenRequest, ShownReport } from '@frame/shared';
 const name = z.string().trim().min(1).max(120);
 const id = z.string().min(1).max(120);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -17,6 +17,7 @@ export const frameSettings = z.strictObject({themeId: id, tempo: z.enum(['roleg'
   timeZone: z.string().max(120).refine(zone => {
     try { new Intl.DateTimeFormat(undefined, {timeZone: zone}); return !/^[+-]/.test(zone); } catch { return false; }
   }),
+  pauseMinutes: z.number().int().min(0).max(240).optional(),
 }) satisfies z.ZodType<FrameSettings>;
 export const framePatch = z.strictObject({name: name.optional(), settings: frameSettings.optional()});
 export const immichSettings = z.strictObject({url: z.url({protocol: /^https?$/}).max(2048).refine(raw => {
@@ -40,3 +41,5 @@ export const command = z.discriminatedUnion('cmd', [
   z.strictObject({cmd: z.literal('theme'), value: id.refine(v => BUILT_IN_THEMES.some(theme => theme.id === v)).nullable()}),
   z.strictObject({cmd: z.literal('dim'), value: z.number().min(0).max(1)}),
 ]) satisfies z.ZodType<ControlCommand>;
+export const markSeen = z.strictObject({upTo: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)}) satisfies z.ZodType<MarkSeenRequest>;
+export const kioskControl = z.strictObject({cmd: z.enum(['pause','resume'])}) satisfies z.ZodType<KioskControlRequest>;

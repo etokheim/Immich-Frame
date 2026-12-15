@@ -8,7 +8,7 @@ import type { components } from '@frame/immich-types';
 type S = components['schemas'];
 export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null }
 export interface Frame { id: string; owner_id: string; name: string; display_token: string; control_token: string; immich_url: string | null; api_key_enc: string | null;
-  immich_user_id: string | null; immich_user_name: string | null; settings: string; control_overrides: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number }
+  immich_user_id: string | null; immich_user_name: string | null; settings: string; control_overrides: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number; notifications_seen: number }
 export interface Album { frame_id: string; id: string; name: string; description: string; updated_at: number; activity_enabled: number; excluded: number; theme: string | null; visible: number }
 export interface Asset { id: string; frame_id: string; first_seen_at: number; initial_import: number; gone_at: number | null; data: string; uploader_name: string | null }
 export type SyncAsset = {asset: S['AssetResponseDto']; uploaderName: string | null};
@@ -47,6 +47,12 @@ const migrations = [
    ALTER TABLE frame_albums ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE assets ADD COLUMN initial_import INTEGER NOT NULL DEFAULT 0;`,
   `ALTER TABLE frames ADD COLUMN control_overrides TEXT NOT NULL DEFAULT '{}';`,
+  `CREATE TABLE notifications(seq INTEGER PRIMARY KEY AUTOINCREMENT, frame_id TEXT NOT NULL, id TEXT NOT NULL, album_id TEXT NOT NULL,
+       asset_id TEXT NOT NULL, type TEXT NOT NULL CHECK(type IN ('like','comment')), comment TEXT, user_id TEXT NOT NULL, user_name TEXT NOT NULL,
+       created_at TEXT NOT NULL, initial INTEGER NOT NULL DEFAULT 0, UNIQUE(frame_id,id),
+       FOREIGN KEY(frame_id,album_id) REFERENCES frame_albums ON DELETE CASCADE);
+   CREATE INDEX notifications_recent ON notifications(frame_id,seq DESC);
+   ALTER TABLE frames ADD COLUMN notifications_seen INTEGER NOT NULL DEFAULT 0;`,
 ];
 export class Store {
   readonly db: DatabaseSync;
@@ -81,6 +87,15 @@ export class Store {
         SELECT 1 FROM album_assets m JOIN frame_albums fa ON fa.frame_id=m.frame_id AND fa.id=m.album_id
         WHERE m.frame_id=a.frame_id AND m.asset_id=a.id AND fa.visible=1 AND fa.excluded=0
       )`, since,now,frameId)!;
+  }
+  /** SQL condition: notification `n` points at an asset that is still in the frame's eligible set. */
+  static readonly eligibleNotification = `EXISTS (SELECT 1 FROM assets a JOIN album_assets m ON m.frame_id=a.frame_id AND m.asset_id=a.id
+      JOIN frame_albums fa ON fa.frame_id=m.frame_id AND fa.id=m.album_id
+      WHERE a.frame_id=n.frame_id AND a.id=n.asset_id AND a.gone_at IS NULL AND fa.visible=1 AND fa.excluded=0)`;
+  notificationCounts(frameId: string) {
+    return this.get<{unread: number; latest: number}>(`SELECT
+      (SELECT count(*) FROM notifications n, frames f WHERE n.frame_id=? AND f.id=n.frame_id AND n.initial=0 AND n.seq>f.notifications_seen AND ${Store.eligibleNotification}) AS unread,
+      (SELECT coalesce(max(seq),0) FROM notifications n WHERE n.frame_id=? AND ${Store.eligibleNotification}) AS latest`, frameId, frameId)!;
   }
   photo(frameId: string, assetId: string) {
     return this.assets(frameId, assetId)[0];
