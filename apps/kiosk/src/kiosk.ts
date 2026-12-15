@@ -373,7 +373,18 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     if (was !== evening) director.replanAtNextScene();
   };
   if (typeof window !== "undefined") window.addEventListener("message", onMessage);
+  // The admin answers "ready" with its (possibly unsaved) settings; wait briefly so the first chapter
+  // already uses them.
+  let previewSettled: Promise<void> = Promise.resolve();
   if (o.preview && typeof window !== "undefined" && window.parent !== window) {
+    previewSettled = new Promise<void>((resolve) => {
+      const done = () => { window.removeEventListener("message", first); clearTimeout(timer); resolve(); };
+      const first = (e: MessageEvent) => {
+        if (e.origin === location.origin && (e.data as { type?: string } | null)?.type === "immich-family-frame:preview") setTimeout(done, 0);
+      };
+      const timer = setTimeout(done, 1500);
+      window.addEventListener("message", first);
+    });
     window.parent.postMessage({ type: "immich-family-frame:preview-ready" }, location.origin);
   }
 
@@ -448,6 +459,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
 
   // a persisted HA pause still shows the first scene, then holds it
   if (ctl.paused) director.pause("control");
+  await previewSettled;
   director.start();
 
   return {

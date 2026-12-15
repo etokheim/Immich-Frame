@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 import { t } from "./i18n";
+import { useAppearance } from "./appearance";
+import type { Appearance } from "./logic";
 
 export function Button({ variant = "secondary", busy, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "quiet" | "danger"; busy?: boolean }) {
   return (
@@ -47,19 +49,19 @@ export function Switch({ checked, onChange, label, hint, disabled }: { checked: 
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label, hint }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; hint?: string }) {
+export function Segmented<T extends string>({ value, options, onChange, label, hint, wrap }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; hint?: string; wrap?: boolean }) {
   const id = useId();
   return (
     <div className="segmented-field">
       <span className="field-label" id={id}>{label}</span>
-      <div className="segmented" role="radiogroup" aria-labelledby={id}>
+      <div className={`segmented${wrap ? " is-wrap" : ""}`} role="radiogroup" aria-labelledby={id} aria-describedby={hint ? `${id}-h` : undefined}>
         {options.map(o => (
           <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className={value === o.value ? "on" : ""} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         ))}
       </div>
-      {hint && <p className="hint">{hint}</p>}
+      {hint && <p className="hint" id={`${id}-h`}>{hint}</p>}
     </div>
   );
 }
@@ -189,4 +191,24 @@ export function useFlash(ms = 1800): [boolean, () => void] {
     return () => clearTimeout(id);
   }, [on, ms]);
   return [on, () => setOn(true)];
+}
+
+const ICONS: Record<Appearance, ReactNode> = {
+  system: <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M7 17h6M10 13.5V17" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>,
+  light: <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10 1.8v2.2M10 16v2.2M1.8 10H4M16 10h2.2M4.2 4.2l1.6 1.6M14.2 14.2l1.6 1.6M4.2 15.8l1.6-1.6M14.2 5.8l1.6-1.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>,
+  dark: <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.8 12.6A6.6 6.6 0 0 1 7.4 4.2a6.6 6.6 0 1 0 8.4 8.4Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>,
+};
+
+/** System / Lyst / Mørkt for the admin itself (not the frame), stored per browser. */
+export function AppearanceSwitch() {
+  const [pref, setPref] = useAppearance();
+  const options: Appearance[] = ["system", "light", "dark"];
+  return (
+    <div className="appearance" role="radiogroup" aria-label={t("appearance.label")}>
+      {options.map(o => (
+        <button key={o} type="button" role="radio" aria-checked={pref === o} title={t(`appearance.${o}`)} aria-label={t(`appearance.${o}`)}
+          className={pref === o ? "on" : ""} onClick={() => setPref(o)}>{ICONS[o]}</button>
+      ))}
+    </div>
+  );
 }

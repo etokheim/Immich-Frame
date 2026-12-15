@@ -1,5 +1,5 @@
-import { REQUIRED_IMMICH_PERMISSIONS, type FrameSettings, type ImmichPermission, type LiveFrameStatus } from "@frame/shared";
-import type { AdminKey } from "./i18n";
+import { REQUIRED_IMMICH_PERMISSIONS, type AdminFrame, type FrameSettings, type ImmichKey, type ImmichPermission, type LiveFrameStatus } from "@frame/shared";
+import { t, type AdminKey } from "./i18n";
 
 /** Validation result: null when valid, else an i18n key. Mirrors the server's zod limits. */
 export type Problem = AdminKey | null;
@@ -101,4 +101,59 @@ export function timeZones(current: string): string[] {
   try { zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? []; } catch { zones = []; }
   if (!zones.length) zones = ["Europe/Oslo", "Europe/Stockholm", "Europe/Copenhagen", "Europe/London", "UTC"];
   return zones.includes(current) ? zones : [current, ...zones];
+}
+
+/** Host part of an Immich URL for compact labels ("immich.example.no"). */
+export function hostOf(url: string): string {
+  try { return new URL(url).host; } catch { return url; }
+}
+
+/** "Bileteramme · immich.example.no · brukt av 2 rammer" — never includes the secret (the server never sends it). */
+export function keyLabel(k: ImmichKey): string {
+  const used = k.frameCount === 0 ? t("keys.unused") : k.frameCount === 1 ? t("keys.usedByOne") : t("keys.usedBy", { count: k.frameCount });
+  return `${k.frameUser.name} · ${hostOf(k.immichUrl)} · ${used}`;
+}
+
+/** One-line album summary for a collapsed section: "Alle album unnateke 2", "3 valde album". */
+export function albumSummary(f: Pick<AdminFrame, "albumMode" | "albums">): string {
+  if (f.albumMode === "selected") return f.albums.included === 1 ? t("summary.albumsSelectedOne") : t("summary.albumsSelected", { count: f.albums.included });
+  const hidden = f.albums.total - f.albums.included;
+  return hidden > 0 ? t("summary.albumsAllExcept", { count: hidden }) : t("summary.albumsAll");
+}
+
+/**
+ * Which setup sections start collapsed on a visit. Only for a frame that is fully set up (connected,
+ * synced, and a screen has reported); during onboarding every section stays open. A section with a
+ * problem never starts collapsed.
+ */
+export type CollapsibleSection = "immich" | "album" | "home-assistant";
+export function initiallyCollapsed(f: AdminFrame): Record<CollapsibleSection, boolean> {
+  const settled = f.configured && !!f.syncedAt && !!f.status;
+  return {
+    immich: settled && !f.lastSync?.error,
+    album: settled && f.albums.included > 0 && (f.lastSync?.result?.assets ?? 0) > 0,
+    "home-assistant": settled,
+  };
+}
+
+export type Appearance = "system" | "light" | "dark";
+export const APPEARANCE_KEY = "bileteramma.appearance";
+export function parseAppearance(v: string | null | undefined): Appearance {
+  return v === "light" || v === "dark" ? v : "system";
+}
+/** The effective colour scheme for a stored preference and the system's preference. */
+export function resolveAppearance(pref: Appearance, systemDark: boolean): "light" | "dark" {
+  return pref === "system" ? (systemDark ? "dark" : "light") : pref;
+}
+
+export interface PreviewSize { id: "surface" | "wide" | "portrait"; width: number; height: number }
+export const PREVIEW_SIZES: readonly PreviewSize[] = [
+  { id: "surface", width: 1440, height: 960 },
+  { id: "wide", width: 1280, height: 720 },
+  { id: "portrait", width: 768, height: 1024 },
+];
+/** Scale a preview viewport into a box: fit the width, but never taller than maxHeight. */
+export function previewScale(size: Pick<PreviewSize, "width" | "height">, boxWidth: number, maxHeight: number): number {
+  if (boxWidth <= 0) return 0;
+  return Math.min(boxWidth / size.width, maxHeight / size.height, 1);
 }

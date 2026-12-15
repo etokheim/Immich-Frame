@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import type { AdminFrame, AdminTheme, FrameSettings, MotionLevel, Tempo } from "@frame/shared";
+import { EVENING_MODES, type AdminFrame, type AdminTheme, type EveningMode, type FrameSettings, type MotionLevel, type Tempo } from "@frame/shared";
 import { api, codeOf } from "../api";
 import { errorText, t } from "../i18n";
 import { settingsEqual, timeProblem, timeZones } from "../logic";
@@ -16,7 +16,7 @@ function ThemeSwatch({ theme }: { theme: AdminTheme }) {
   );
 }
 
-export function ThemeSection({ frame, themes, onFrame }: { frame: AdminFrame; themes: AdminTheme[]; onFrame: (f: AdminFrame) => void }) {
+export function ThemeSection({ frame, themes, onFrame, onDraft }: { frame: AdminFrame; themes: AdminTheme[]; onFrame: (f: AdminFrame) => void; onDraft?: (draft: FrameSettings | null) => void }) {
   const [draft, setDraft] = useState<FrameSettings>(frame.settings);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +32,10 @@ export function ThemeSection({ frame, themes, onFrame }: { frame: AdminFrame; th
   }, [frame.settings, base, draft]);
 
   const dirty = !settingsEqual(draft, frame.settings);
+  // The live preview shows unsaved changes.
+  useEffect(() => { onDraft?.(dirty ? draft : null); }, [dirty, draft, onDraft]);
+  const mode = draft.evening.mode;
+  const usesWindow = mode === "schedule" || mode === "system" || mode === "home_assistant";
   const zones = useMemo(() => timeZones(draft.timeZone), [draft.timeZone]);
   const mains = themes.filter(x => x.role === "main");
   const set = <K extends keyof FrameSettings>(k: K, v: FrameSettings[K]) => setDraft(d => ({ ...d, [k]: v }));
@@ -54,7 +58,7 @@ export function ThemeSection({ frame, themes, onFrame }: { frame: AdminFrame; th
   ];
 
   return (
-    <Step n={3} id="tema" title={t("theme.title")} lead={t("theme.lead")}>
+    <Step id="tema" title={t("theme.title")} lead={t("theme.lead")}>
       <fieldset className="theme-cards">
         <legend className="field-label">{t("theme.main")}</legend>
         <div className="theme-grid" role="radiogroup" aria-label={t("theme.main")}>
@@ -82,20 +86,25 @@ export function ThemeSection({ frame, themes, onFrame }: { frame: AdminFrame; th
       <div className="switches">
         <Switch label={t("theme.captions")} hint={t("theme.captionsHint")} checked={draft.captions} onChange={v => set("captions", v)} />
         <Switch label={t("theme.match")} hint={t("theme.matchHint")} checked={draft.matchContent} onChange={v => set("matchContent", v)} />
-        <Switch label={t("theme.evening")} hint={t("theme.eveningHint")} checked={draft.evening.enabled} onChange={v => setEvening("enabled", v)} />
+      </div>
+
+      <div className="evening-mode">
+        <Segmented<EveningMode> label={t("theme.evening")} value={mode} onChange={v => setEvening("mode", v)} wrap
+          options={EVENING_MODES.map(v => ({ value: v, label: t(`theme.eveningMode.${v}`) }))} hint={t(`theme.eveningHint.${mode}`)} />
+        {mode !== "never" && <p className="hint">{t("theme.eveningOverride")}</p>}
       </div>
 
       <Advanced summary={t("theme.advanced")}>
-      {draft.evening.enabled && (
-        <div className="evening">
-          <label className="select-field">
+      {mode !== "never" && (
+        <div className={`evening${usesWindow ? "" : " no-window"}`}>
+          {usesWindow && <label className="select-field">
             <span>{t("theme.eveningFrom")}</span>
             <input type="time" value={draft.evening.start} onChange={e => setEvening("start", e.target.value)} required />
-          </label>
-          <label className="select-field">
+          </label>}
+          {usesWindow && <label className="select-field">
             <span>{t("theme.eveningTo")}</span>
             <input type="time" value={draft.evening.end} onChange={e => setEvening("end", e.target.value)} required />
-          </label>
+          </label>}
           <label className="select-field">
             <span>{t("theme.eveningTheme")}</span>
             <select value={draft.evening.themeId} onChange={e => setEvening("themeId", e.target.value)}>

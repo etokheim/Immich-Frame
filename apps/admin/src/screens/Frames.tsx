@@ -4,9 +4,19 @@ import type { AdminFrame, AdminTheme, AdminUser } from "@frame/shared";
 import { api, codeOf } from "../api";
 import { useSession } from "../App";
 import { errorText, t } from "../i18n";
-import { isOnline, nameProblem } from "../logic";
+import { isOnline, keyLabel, nameProblem } from "../logic";
 import { Link, useRouter } from "../router";
 import { Button, Confirm, Loading, Notice, PageHead, TextInput } from "../ui";
+import { useImmichKeys } from "./FrameDetail";
+
+function eveningMeta(f: AdminFrame): string {
+  const ev = f.settings.evening;
+  switch (ev.mode) {
+    case "schedule": return t("frames.eveningOn", { start: ev.start, end: ev.end });
+    case "never": return t("frames.eveningOff");
+    default: return t(`frames.evening.${ev.mode}`);
+  }
+}
 
 export function themeName(themes: AdminTheme[], id: string) {
   return themes.find(x => x.id === id)?.name ?? id.charAt(0).toUpperCase() + id.slice(1);
@@ -94,7 +104,7 @@ export function FramesList() {
                       {!f.configured && <li className="badge badge-warn">{t("frames.notConfigured")}</li>}
                       {f.frameUser && <li>{f.frameUser.name}</li>}
                       <li>{themeName(themes, f.settings.themeId)}</li>
-                      <li>{f.settings.evening.enabled ? t("frames.eveningOn", { start: f.settings.evening.start, end: f.settings.evening.end }) : t("frames.eveningOff")}</li>
+                      <li>{eveningMeta(f)}</li>
                       {ownerName && <li>{t("frames.owner", { name: ownerName })}</li>}
                     </ul>
                   </div>
@@ -117,25 +127,43 @@ export function FramesList() {
 
 function NewFrame({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (f: AdminFrame) => void }) {
   const [name, setName] = useState("");
+  const [credentialId, setCredentialId] = useState("");
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { keys } = useImmichKeys(open);
   const problem = nameProblem(name);
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     setTouched(true);
     if (problem) return;
     setBusy(true); setError(null);
-    try { onCreated(await api<AdminFrame>("/frames", { method: "POST", body: { name: name.trim() } })); }
-    catch (err) { setError(errorText(codeOf(err))); }
+    try { onCreated(await api<AdminFrame>("/frames", { method: "POST", body: { name: name.trim(), ...(credentialId ? { credentialId } : {}) } })); }
+    catch (err) { setError(codeOf(err) === "immich_missing_permissions" ? t("error.immich_missing_permissions") : errorText(codeOf(err))); }
     finally { setBusy(false); }
   };
-  const close = () => { setName(""); setTouched(false); setError(null); onClose(); };
+  const close = () => { setName(""); setCredentialId(""); setTouched(false); setError(null); onClose(); };
   return (
     <Confirm open={open} title={t("frames.newTitle")} body={t("frames.newLead")} confirmLabel={t("frames.create")}
       onConfirm={() => void submit()} onClose={close} busy={busy} error={error}>
       <TextInput label={t("frames.newName")} value={name} onChange={e => setName(e.target.value)} autoFocus
         error={touched && problem ? t(problem) : null} placeholder="Stova hjå mormor og morfar" />
+      {keys && keys.length > 0 && (
+        <fieldset className="key-choice">
+          <legend className="field-label">{t("frames.newKey")}</legend>
+          <p className="hint">{t("frames.newKeyHint")}</p>
+          <label className="radio-row">
+            <input type="radio" name="credential" value="" checked={credentialId === ""} onChange={() => setCredentialId("")} />
+            <span>{t("frames.newKeyLater")}</span>
+          </label>
+          {keys.map(k => (
+            <label key={k.id} className="radio-row">
+              <input type="radio" name="credential" value={k.id} checked={credentialId === k.id} onChange={() => setCredentialId(k.id)} />
+              <span>{keyLabel(k)}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
     </Confirm>
   );
 }
