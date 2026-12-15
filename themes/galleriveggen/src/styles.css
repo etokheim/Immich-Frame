@@ -59,16 +59,15 @@
   transform-origin: 50% 50%;
   cursor: pointer;
 }
-[data-theme="galleriveggen"] .gv-print::before {
-  /* gallery spot light above each print (static) */
-  content: "";
+[data-theme="galleriveggen"] .gv-glow {
+  /* gallery spot light above each print (static; its opacity comes up after a re-hang) */
   position: absolute;
   left: -32%;
   right: -32%;
   top: -34%;
   height: 95%;
   pointer-events: none;
-  background: radial-gradient(50% 50% at 50% 40%, rgba(255, 250, 238, 0.55), rgba(255, 250, 238, 0) 100%);
+  background: radial-gradient(50% 50% at 50% 40%, rgba(255, 250, 238, 0.62), rgba(255, 250, 238, 0) 100%);
 }
 [data-theme="galleriveggen"] .gv-lift {
   position: absolute;
@@ -84,13 +83,13 @@
   inset: 0;
   padding: var(--f);
   /* rail edges: a lit top edge and a darker bottom edge give the moulding depth even on small prints;
-     a tight contact shadow plus a short soft one */
+     the mockup's contact shadow plus a soft drop that lifts the print off the wall */
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 0 rgba(0, 0, 0, 0.28),
-    0 1px 1px rgba(30, 20, 10, 0.28),
-    0 9px 20px -12px rgba(40, 28, 16, 0.36),
-    0 3px 6px -3px rgba(40, 28, 16, 0.16);
+    0 1px 1.5px rgba(40, 28, 16, 0.22),
+    0 12px 26px -10px rgba(40, 28, 16, 0.38),
+    0 3px 7px -3px rgba(40, 28, 16, 0.2);
 }
 [data-theme="galleriveggen"] .f-black .gv-frame {
   background: linear-gradient(150deg, #3b3631, #1c1916 60%, #2a2622);
@@ -101,16 +100,14 @@
 [data-theme="galleriveggen"] .f-walnut .gv-frame {
   background: linear-gradient(150deg, #6f4e36, #4a3222 55%, #5e4130);
 }
-/* frameless: a print float-mounted with a thin white border, sitting close to the wall */
+/* frameless: a print float-mounted on white paper (mockup), with the same drop shadow as a frame */
 [data-theme="galleriveggen"] .f-none .gv-frame {
   background: var(--mat);
   box-shadow:
-    0 0 0 1px rgba(60, 44, 28, 0.06),
-    0 1px 1.5px rgba(40, 28, 16, 0.18),
-    0 6px 14px -9px rgba(40, 28, 16, 0.32);
-}
-[data-theme="galleriveggen"] .f-none .gv-ph {
-  box-shadow: 0 0 0 1px rgba(110, 90, 70, 0.12);
+    0 0 0 1px rgba(60, 44, 28, 0.05),
+    0 1px 1.5px rgba(40, 28, 16, 0.22),
+    0 12px 26px -10px rgba(40, 28, 16, 0.38),
+    0 3px 7px -3px rgba(40, 28, 16, 0.2);
 }
 [data-theme="galleriveggen"] .gv-mat {
   position: relative;
@@ -146,15 +143,36 @@
   pointer-events: none;
 }
 [data-theme="galleriveggen"] .gv-kb {
-  animation: gv-kb 28s ease-in-out infinite alternate;
+  animation: gv-kb 26s ease-in-out infinite alternate;
 }
 @keyframes gv-kb {
   from {
     transform: scale(1.001);
   }
   to {
-    transform: scale(1.09);
+    transform: scale(1.1);
   }
+}
+/* pencilled date and ♥ count on the mat's bottom strip (mockup) */
+[data-theme="galleriveggen"] .gv-ins {
+  position: absolute;
+  left: var(--m);
+  right: var(--m);
+  bottom: 0;
+  height: var(--mb);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font: italic 500 var(--ins-fs, 16px) / 1 var(--serif);
+  color: #6a5d4e;
+  white-space: nowrap;
+  overflow: hidden;
+}
+[data-theme="galleriveggen"] .gv-hl {
+  color: var(--rose);
+  font: 500 max(16px, calc(var(--ins-fs, 16px) * 0.85)) / 1 var(--sans);
+  font-style: normal;
 }
 [data-theme="galleriveggen"] .gv-badge {
   position: absolute;
@@ -222,9 +240,9 @@
   position: absolute;
 }
 [data-theme="galleriveggen"] .gv-kicker {
-  /* eyebrows must read across a room: ≥ 18 px, ~21 px on the 11" frame */
-  font: 600 max(18px, calc(var(--label) * 0.95)) / 1.3 var(--sans);
-  letter-spacing: 0.1em;
+  /* mockup eyebrow: small, tracked uppercase sans (≥ 15 px, ~17 px on the 11" frame) */
+  font: 600 max(15px, calc(var(--label) * 0.8)) / 1.3 var(--sans);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -247,8 +265,8 @@
 }
 [data-theme="galleriveggen"] .gv-lede {
   margin: 0;
-  font: 400 max(18px, calc(var(--u) * 23px)) / 1.42 var(--sans);
-  color: #3f372e;
+  font: 400 max(17px, calc(var(--u) * 19px)) / 1.5 var(--sans);
+  color: #4d443a;
   max-width: 26em;
 }
 [data-theme="galleriveggen"] .gv-muted {
@@ -287,12 +305,25 @@
   min-width: 0;
   transition: opacity 0.4s ease;
 }
+[data-theme="galleriveggen"] .gv-pk {
+  font: 600 max(15px, calc(var(--label) * 0.75)) / 1.25 var(--sans);
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme="galleriveggen"] .gv-pk:empty {
+  display: none;
+}
 .k-root[data-toast] [data-theme="galleriveggen"] .gv-placard,
 [data-theme="galleriveggen"].gv-carding .gv-placard {
   opacity: 0;
 }
 [data-theme="galleriveggen"] .gv-pt {
-  font: italic 500 max(28px, calc(var(--u) * 44px)) / 1.05 var(--serif);
+  margin-top: 0.12em;
+  font: italic 500 max(24px, calc(var(--u) * 34px)) / 1.05 var(--serif);
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -303,14 +334,35 @@
   text-align: right;
 }
 [data-theme="galleriveggen"] .gv-time {
-  font: 600 max(32px, calc(var(--u) * 52px)) / 1 var(--serif);
+  font: 500 max(28px, calc(var(--u) * 40px)) / 1 var(--serif);
+  letter-spacing: 0.01em;
   color: var(--ink);
   font-variant-numeric: lining-nums;
 }
 [data-theme="galleriveggen"] .gv-day {
-  margin-top: 0.25em;
-  font: 500 max(18px, calc(var(--label) * 0.95)) / 1.2 var(--sans);
-  color: #463c32;
+  margin-top: 0.4em;
+  font: 600 max(15px, calc(var(--label) * 0.75)) / 1.25 var(--sans);
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* time until the next scene: a hairline that fills left to right (transform only, paused with the wall) */
+[data-theme="galleriveggen"] .gv-progress {
+  margin: max(8px, calc(var(--u) * 10px)) 0 0 auto;
+  width: max(52px, calc(var(--u) * 76px));
+  height: 2px;
+  background: rgba(41, 36, 30, 0.13);
+  overflow: hidden;
+}
+[data-theme="galleriveggen"] .gv-progress i {
+  display: block;
+  height: 100%;
+  background: rgba(41, 36, 30, 0.55);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+.k-root[data-motion="ingen"] [data-theme="galleriveggen"] .gv-progress {
+  visibility: hidden;
 }
 
 /* intro: "Nye bilete frå Marit" */
@@ -340,12 +392,12 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font: 400 max(17px, var(--label)) / 1.35 var(--sans);
-  color: #3f372e;
+  font: 400 max(16px, calc(var(--u) * 17px)) / 1.35 var(--sans);
+  color: #4d443a;
 }
 [data-theme="galleriveggen"] .gv-hint {
-  font: italic 500 max(21px, calc(var(--u) * 26px)) / 1.25 var(--serif);
-  color: #463c32;
+  font: italic 500 max(18px, calc(var(--u) * 21px)) / 1.3 var(--serif);
+  color: var(--muted);
   display: flex;
   align-items: center;
   gap: 0.6em;
@@ -374,19 +426,15 @@
   text-align: left;
 }
 [data-theme="galleriveggen"] .gv-when {
-  font: italic 500 max(24px, calc(var(--label) * 1.6)) / 1.15 var(--serif);
-  color: #873a18;
+  font: italic 500 max(19px, calc(var(--u) * 23px)) / 1.2 var(--serif);
+  color: var(--accent);
 }
 [data-theme="galleriveggen"] .gv-cap .gv-display {
   text-wrap: balance;
   overflow-wrap: break-word;
 }
 [data-theme="galleriveggen"] .gv-cap .gv-meta {
-  font-size: max(18px, calc(var(--label) * 1.1));
-  color: var(--ink);
-}
-[data-theme="galleriveggen"] .gv-cap .gv-date-l {
-  font-size: max(18px, calc(var(--label) * 1.1));
+  font-size: max(16px, calc(var(--u) * 17px));
 }
 [data-theme="galleriveggen"] .gv-cap .gv-av {
   width: 2.2em;
@@ -396,14 +444,10 @@
   font-style: italic;
   color: #5d5246;
 }
-[data-theme="galleriveggen"] .gv-date-l {
-  font: 500 var(--label) / 1.3 var(--sans);
-  color: #3f372e;
-}
 [data-theme="galleriveggen"] .gv-stats {
   display: flex;
-  gap: 22px;
-  font: 500 var(--label) / 1 var(--sans);
+  gap: 20px;
+  font: 500 max(16px, calc(var(--u) * 16px)) / 1 var(--sans);
   color: var(--muted);
 }
 [data-theme="galleriveggen"] .gv-stats span {
@@ -450,16 +494,14 @@
 
 /* diptych captions */
 [data-theme="galleriveggen"] .gv-dmain {
-  font: italic 500 calc(var(--label) * 1.4) / 1.15 var(--serif);
+  font: italic 500 max(19px, calc(var(--u) * 24px)) / 1.15 var(--serif);
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 [data-theme="galleriveggen"] .gv-dsub {
-  margin-top: 0.35em;
-  font: 400 max(17px, var(--label)) / 1.3 var(--sans);
-  color: #463c32;
+  margin-top: 0.5em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -467,15 +509,15 @@
 
 /* on this day */
 [data-theme="galleriveggen"] .gv-gy {
-  font: italic 500 calc(var(--label) * 1.5) / 1.05 var(--serif);
+  font: italic 500 max(19px, calc(var(--u) * 28px)) / 1.05 var(--serif);
   white-space: nowrap;
 }
 [data-theme="galleriveggen"] .gv-glabel .gv-rule {
   margin: calc(var(--u) * 10px + 2px) 0 calc(var(--u) * 8px + 2px);
 }
 [data-theme="galleriveggen"] .gv-gyear {
-  font: 600 var(--label) / 1 var(--sans);
-  letter-spacing: 0.1em;
+  font: 600 max(16px, calc(var(--label) * 0.8)) / 1 var(--sans);
+  letter-spacing: 0.16em;
   color: var(--muted);
 }
 [data-theme="galleriveggen"] .gv-cue {
@@ -518,7 +560,7 @@
     0 1px 1px rgba(30, 20, 10, 0.2),
     0 6px 14px -10px rgba(40, 28, 16, 0.26);
 }
-[data-theme="galleriveggen"] .gv-k-nye-bilete .gv-print::before {
+[data-theme="galleriveggen"] .gv-k-nye-bilete .gv-glow {
   opacity: 0.6;
 }
 
@@ -532,7 +574,7 @@
   opacity: 0;
   pointer-events: none;
   z-index: 4;
-  background: linear-gradient(90deg, rgba(255, 248, 232, 0), rgba(255, 248, 232, 0.24) 38%, rgba(255, 252, 244, 0.46) 50%, rgba(255, 248, 232, 0.24) 62%, rgba(255, 248, 232, 0));
+  background: linear-gradient(90deg, rgba(255, 248, 232, 0), rgba(255, 248, 232, 0.38) 38%, rgba(255, 252, 244, 0.72) 50%, rgba(255, 248, 232, 0.38) 62%, rgba(255, 248, 232, 0));
 }
 
 /* chapter title card on the wet paper (z-index above the engine's effect canvas, which sits at 5) */
@@ -561,4 +603,190 @@
   font-weight: 500;
   line-height: 1;
   color: #3a3128;
+}
+
+
+/* ---------- engine chrome skinned as the mockup (focus panel, toast) ----------
+   Galleriveggen-only overrides of the engine's focus panel; Kino keeps the engine defaults. */
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel {
+  gap: 14px;
+  padding: clamp(20px, 2.1vw, 30px);
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel[data-side="bottom"] {
+  border-radius: 12px 12px 0 0;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-focus-print {
+  box-shadow: 0 1px 2px rgba(40, 28, 16, 0.2), 0 30px 70px -24px rgba(40, 28, 16, 0.55);
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-kicker {
+  font: 600 14px/1.35 var(--chrome-font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--chrome-muted);
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-title {
+  font-size: clamp(28px, 2.5vw, 40px);
+  font-weight: 500;
+  line-height: 1.02;
+  margin-top: 2px;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-meta {
+  font: 400 16px/1.4 var(--chrome-font);
+  margin-top: -6px;
+}
+/* «· Ny i dag» runs on in the credit line, as in the mockup */
+.k-chrome[data-chrome-theme="galleriveggen"] .k-new {
+  margin-left: 0;
+  font: inherit;
+  letter-spacing: 0;
+  text-transform: none;
+  color: inherit;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-new::before {
+  content: "· ";
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-close,
+.k-chrome[data-chrome-theme="galleriveggen"] .k-like {
+  background: #fff !important;
+  border: 1px solid rgba(41, 36, 30, 0.22) !important;
+  color: var(--chrome-fg) !important;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-close {
+  padding: 0 18px !important;
+  font: 500 16px/1 var(--chrome-font) !important;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-like {
+  font: 600 17px/1 var(--chrome-font) !important;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-like.on {
+  background: #fbecea !important;
+  border-color: rgba(194, 63, 56, 0.35) !important;
+  color: var(--chrome-like) !important;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-liketext {
+  font: 400 16px/1.35 var(--chrome-font);
+  color: #4d443a;
+}
+/* comments flow from the top of the flexible thread, under a hairline and a small heading; flat rows */
+.k-chrome[data-chrome-theme="galleriveggen"] .k-thread {
+  padding-top: 14px;
+  margin-top: 2px;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-thread-h {
+  display: block;
+  flex: none;
+  margin-bottom: 12px;
+  font: 600 12px/1 var(--chrome-font);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--chrome-muted);
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-comments {
+  margin: 0;
+  gap: 16px;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-comments li {
+  align-items: flex-start;
+  gap: 12px;
+  padding: 0;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-comments li + li {
+  border-top: 0;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-comments .k-av {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-cn {
+  font: 600 15px/1.3 var(--chrome-font);
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-ct {
+  font: 400 17px/1.4 var(--chrome-font);
+  color: #2f2924;
+  margin-top: 2px;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-empty {
+  font: italic 500 19px/1.3 var(--chrome-font-display);
+}
+/* quick replies: a 2 × 2 grid of equal oatmeal pills */
+.k-chrome[data-chrome-theme="galleriveggen"] .k-chips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-chip {
+  min-width: 0;
+  background: #f3ede3 !important;
+  border: 1px solid rgba(41, 36, 30, 0.1) !important;
+  font: 500 16px/1 var(--chrome-font) !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-compose input {
+  height: 52px;
+  padding: 0 20px;
+  font-size: 17px;
+  background: #fff;
+  border-color: rgba(41, 36, 30, 0.22);
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-send {
+  height: 52px;
+  padding: 0 24px !important;
+  background: var(--chrome-fg) !important;
+  color: #fff !important;
+  font: 600 16px/1 var(--chrome-font) !important;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-send:disabled {
+  opacity: 1;
+  background: #d6cdbf !important;
+  color: #5e5449 !important;
+}
+/* small panels: one scrolling-free chip row (the engine's tight grid row) */
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.tight .k-chips {
+  display: flex;
+  gap: 6px;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.tight .k-chip {
+  flex: 1 1 auto;
+  padding: 0 10px !important;
+  font-size: 15.5px !important;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.tight .k-thread-h {
+  display: none;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.compact .k-chips {
+  gap: 8px;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.compact .k-chip,
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.compact .k-close {
+  min-height: 48px;
+}
+/* live note in the masthead band: a white card, no accent stripe (mockup) */
+.k-chrome[data-chrome-theme="galleriveggen"] .k-toast {
+  max-width: min(520px, calc(55% - 60px), calc(100% - 2 * var(--chrome-toast-left)));
+  gap: 14px;
+  padding: 8px 12px 8px 8px;
+  font-size: clamp(17px, 1.45vw, 21px);
+  border-left: 0;
+  box-shadow: 0 1px 2px rgba(40, 28, 16, 0.15), 0 18px 40px -16px rgba(40, 28, 16, 0.45);
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-toast .k-av {
+  width: 2.2em;
+  height: 2.2em;
+  font-size: 0.85em;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-ts {
+  font-size: max(13px, 0.6em);
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-th {
+  width: 2.7em;
+  height: 2.7em;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.compact .k-title {
+  font-size: 28px;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.tight .k-title {
+  font-size: 25px;
 }

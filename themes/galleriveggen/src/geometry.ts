@@ -32,21 +32,21 @@ export interface Metrics {
 }
 
 /**
- * Mount (mat) per finish, as a fraction of the unit: a classic cut mount with a slightly weighted bottom.
- * No dates live on the mat (one wall label per scene instead), so the bottom needs no extra room.
- * `none` (a frameless white float mount) is no longer in the rotation: it read as a digital card.
+ * Mount (mat) per finish, as a fraction of the unit (the mockup's proportions): a generous paper-white
+ * mount with a weighted bottom strip, where the pencilled date and ♥ count go on large prints.
+ * `none` is a frameless print float-mounted on the same white paper.
  */
-const KM: Record<FrameKind, number> = { none: 0.034, oak: 0.072, black: 0.072, walnut: 0.072 };
-const KBM: Record<FrameKind, number> = { none: 1, oak: 1.22, black: 1.22, walnut: 1.22 };
-const KF: Record<FrameKind, number> = { none: 0, oak: 0.022, black: 0.014, walnut: 0.02 };
+const KM: Record<FrameKind, number> = { none: 0.085, oak: 0.085, black: 0.085, walnut: 0.085 };
+const KBM: Record<FrameKind, number> = { none: 1.45, oak: 1.45, black: 1.45, walnut: 1.45 };
+const KF: Record<FrameKind, number> = { none: 0, oak: 0.024, black: 0.018, walnut: 0.02 };
 
 export function metrics(W: number, H: number, dpr = 1): Metrics {
   const u = Math.max(0.44, Math.min(1.25, Math.min(W / 1280, H / 720)));
   const pad = Math.round(Math.max(16, 40 * u));
   const head = Math.round(Math.max(72, 100 * u));
   const top = head + Math.round(pad * 0.2);
-  // wall text is read across a room: ≥ 17 CSS px everywhere, growing to ~27 px on large frames
-  const label = Math.round(Math.max(17, 23 * u));
+  // base caption size: ≥ 16 CSS px everywhere (legible at ~2 m), ~21 px on the 11" frame (mockup scale)
+  const label = Math.round(Math.max(16, 18.5 * u));
   return {
     W,
     H,
@@ -62,16 +62,19 @@ export function metrics(W: number, H: number, dpr = 1): Metrics {
 }
 
 let frameStyle: FrameKind | null = null;
-/** One finish per hang (set per chapter by the theme); null = per-photo variety. */
+/** Force one finish for a build (tests, overrides); null = the per-photo finish (mockup). */
 export function setFrameStyle(kind: FrameKind | null): void {
   frameStyle = kind;
 }
 
 export function frameOf(photo: FramePhoto): FrameKind {
   if (frameStyle) return frameStyle;
+  // as in the mockup: people in black frames, everything else white float mounts, light oak or black;
+  // stable per photo, so a print keeps its frame when it is re-hung
+  if (photo.people.length) return "black";
   let h = 0;
   for (let i = 0; i < photo.id.length; i++) h = (h * 33 + photo.id.charCodeAt(i)) >>> 0;
-  const kinds: FrameKind[] = ["oak", "walnut", "black", "oak", "black"];
+  const kinds: FrameKind[] = ["none", "oak", "black", "none", "black", "oak"];
   return kinds[h % kinds.length]!;
 }
 
@@ -277,11 +280,12 @@ export function layoutIntro(photos: FramePhoto[], m: Metrics): { items: Placed[]
                 [0.335, 0.29, -2.5, 0.38],
               ]
             : [
-                [0.0, 0.0, -1, 0.5],
-                [-0.34, -0.26, -3.5, 0.4],
-                [0.34, -0.27, 3, 0.38],
-                [-0.33, 0.28, 2, 0.38],
-                [0.34, 0.28, -2.5, 0.4],
+                // the mockup's delivery pile: a large lead print on top of four tilted ones
+                [0.01, 0.03, -1.2, 0.57],
+                [-0.3, -0.24, -5, 0.42],
+                [0.31, -0.25, 4.5, 0.4],
+                [-0.29, 0.26, 3, 0.4],
+                [0.3, 0.26, -3.5, 0.42],
               ];
   const items = photos.slice(0, 5).map((p, i) => {
     const s = spots[i % spots.length]!;

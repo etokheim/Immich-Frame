@@ -119,6 +119,8 @@ export async function trRehang(env: TrEnv, old: GvScene, nx: GvScene): Promise<v
           fill: "backwards",
         }),
       );
+      // the gallery light comes up on the print once it hangs in its new place
+      P.push(A(env, el.querySelector(".gv-glow")!, [{ opacity: 0.2 }, { opacity: 1 }], { duration: 1200, delay: delay + 600, fill: "backwards" }));
       el.querySelectorAll(".gv-ins, .gv-badge").forEach((x) =>
         P.push(A(env, x, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: delay + 1100, fill: "backwards" })),
       );
@@ -235,8 +237,9 @@ void main(){
   float fib=n(vec2(q.x*150.,q.y*16.)+u_seed)*.5+n(vec2(q.x*18.,q.y*140.)+u_seed*2.3)*.5;
   vec3 paper=mix(u_color0,u_color1,smoothstep(.25,.85,f)*.7);
   vec3 pig=u_color2;
-  vec3 col=mix(paper,pig,band*(.4+.5*smoothstep(.35,.75,gran)));
-  col=mix(col,pig*.78,tide*.75);
+  // mockup: the wall's own paper with a faint darker tide mark at the wet edge (no heavy pigment band)
+  vec3 col=mix(paper,pig,band*(.1+.16*smoothstep(.35,.75,gran)));
+  col=mix(col,pig,tide*.32);
   col*=.982+.036*fib;
   col+=(h(v_uv*u_res+u_seed)-.5)*.024;
   gl_FragColor=vec4(col*a,a);
