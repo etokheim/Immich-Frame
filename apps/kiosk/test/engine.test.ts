@@ -3,7 +3,8 @@ import type { FramePhoto } from "@frame/shared";
 import { formatDayLong, formatTakenDate, joinNames, relativeTime, t, yearsAgoLabel, yearsBetween } from "@frame/shared/i18n";
 import { nn } from "@frame/shared/i18n";
 import { adjustTiming, createMotion } from "../src/engine/motion.js";
-import { ImageCache } from "../src/engine/images.js";
+import { ImageCache, statsOf } from "../src/engine/images.js";
+import { base64ToBytes, thumbHashAspect, thumbHashToRGBA } from "../src/engine/thumbhash.js";
 import { LRU, seededRandom } from "../src/engine/util.js";
 import { inWindow } from "../src/kiosk.js";
 import { tokenFromPath } from "../src/api.js";
@@ -76,6 +77,36 @@ describe("LRU", () => {
     await Promise.resolve();
     fail = false;
     expect(await cache.preload(ph)).toBe(true);
+  });
+});
+
+describe("image measurements", () => {
+  const px = (n: number, f: (i: number) => [number, number, number]) => {
+    const d = new Uint8ClampedArray(n * n * 4);
+    for (let i = 0; i < n * n; i++) {
+      const [r, g, b] = f(i);
+      d.set([r, g, b, 255], i * 4);
+    }
+    return d;
+  };
+  it("rates a flat grey frame dull and a colourful detailed one interesting", () => {
+    const flat = statsOf(px(16, () => [128, 128, 128]), 16, 16);
+    const dark = statsOf(px(16, (i) => (i % 2 ? [8, 8, 10] : [20, 18, 16])), 16, 16);
+    const busy = statsOf(px(16, (i) => ((i + Math.floor(i / 16)) % 2 ? [240, 200, 60] : [20, 40, 140])), 16, 16);
+    expect(flat.interest).toBeLessThan(0.05);
+    expect(busy.interest).toBeGreaterThan(0.6);
+    expect(dark.interest).toBeLessThan(busy.interest);
+    expect(flat.color.map((c) => Math.round(c * 255))).toEqual([128, 128, 128]);
+  });
+  it("decodes a real Immich thumbhash into a small placeholder with the photo's aspect", () => {
+    const h = base64ToBytes("EikKFYIpZGl0eYZAqJlWeMagZQ96"); // 2000×1333 photo
+    expect(thumbHashAspect(h)).toBeGreaterThan(1.2);
+    const { w, h: hh, rgba } = thumbHashToRGBA(h);
+    expect(w).toBe(32);
+    expect(Math.abs(w / hh - 1.5)).toBeLessThan(0.25);
+    expect(rgba.length).toBe(w * hh * 4);
+    expect(new Set(Array.from(rgba.filter((_, i) => i % 4 === 0))).size).toBeGreaterThan(5);
+    expect(rgba[3]).toBe(255);
   });
 });
 

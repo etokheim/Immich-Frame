@@ -115,12 +115,6 @@ export const chapters: Chapter[] = [
     photos: otdPhotos,
     themeOverride: null,
   },
-  {
-    id: "c-mix",
-    info: info("mix", { title: "Frå alle albuma" }),
-    photos: [P(29), P(40), P(12), P(31), P(59), P(36), P(57), P(11)],
-    themeOverride: null,
-  },
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
     const ps = mixedPool(n, n);
     const album = ALBUMS[n % ALBUMS.length]!;
@@ -131,6 +125,13 @@ export const chapters: Chapter[] = [
       themeOverride: null,
     } satisfies Chapter;
   }),
+  // a generic mix: no title (the server sends title null), so no title card and no masthead text
+  {
+    id: "c-mix",
+    info: info("mix"),
+    photos: [P(29), P(40), P(12), P(31), P(59), P(36), P(57), P(11)],
+    themeOverride: null,
+  },
 ];
 
 export function config(overrides: Partial<KioskConfig["settings"]> = {}): KioskConfig {

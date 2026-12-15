@@ -53,12 +53,26 @@ export async function trHang(env: TrEnv, nx: GvScene): Promise<void> {
 }
 
 /**
- * Krossfade (motion "ingen", and fallback): a dip through the bare wall rather than a double exposure —
- * prints at different places would otherwise ghost over each other.
+ * Krossfade (motion "ingen", and fallback): the new hang fades in over the old one, which stays at full
+ * strength until the new one is mostly there and only then lets go — never two half-transparent hangs
+ * over a bright bare wall.
  */
 export async function trCrossfade(env: TrEnv, old: GvScene | null, nx: GvScene): Promise<void> {
-  if (old) await A(env, old.el, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: "ease-in", fill: "forwards", essential: true });
-  await A(env, nx.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 560, easing: "ease-out", fill: "backwards", essential: true });
+  if (!old) {
+    await A(env, nx.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 560, easing: "ease-out", fill: "backwards", essential: true });
+    return;
+  }
+  nx.el.style.zIndex = "1";
+  // the old hang's words leave at once: text over text is the one double exposure that reads as a fault
+  for (const t of [...old.texts, ...(old.cue ? [old.cue] : [])]) void A(env, t, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards", essential: true });
+  // the new hang's words arrive once the old prints have gone (no label over a leaving print)
+  const T = nx.texts.map((t) => A(env, t, [{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 440, easing: "ease-out", fill: "backwards", essential: true }));
+  await Promise.all([
+    ...T,
+    A(env, nx.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards", essential: true }),
+    A(env, old.el, [{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: 640, easing: "ease-in", fill: "forwards", essential: true }),
+  ]);
+  nx.el.style.zIndex = "";
 }
 
 /**
@@ -109,7 +123,8 @@ export async function trRehang(env: TrEnv, old: GvScene, nx: GvScene): Promise<v
         P.push(A(env, x, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: delay + 1100, fill: "backwards" })),
       );
     } else {
-      const delay = 700 + ni++ * 110;
+      // arrive while the leaving prints are still lifting off: the wall is never empty for more than a beat
+      const delay = 380 + ni++ * 110;
       P.push(
         A(env, el, [{ opacity: 0, transform: `translateY(-22px) scale(1.035)${rot(it.rot)}` }, { opacity: 1, offset: 0.45 }, { opacity: 1, transform: rotOnly(it.rot) }], {
           duration: 1050,
@@ -192,35 +207,45 @@ export async function trSweep(env: TrEnv, old: GvScene, nx: GvScene): Promise<vo
   await Promise.all(P);
 }
 
-/** Ink/paper wash (one WebGL pass each way). Edges soak first; the wet edge carries a faint tide line. */
-export const INK_COVER = `
+/**
+ * Ink/paper wash (one WebGL pass each way). Edges soak first. The wet front carries the pigment — a
+ * darker, granulating band with a crisp tide line — and leaves clean, fibred paper behind it, so the
+ * wash reads as ink on paper rather than a dimmed screen. u_color0/1 = paper, u_color2 = pigment.
+ */
+function inkShader(reveal: boolean): string {
+  return `
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),u.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),u.x),u.y);}
-float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+17.1;a*=.5;}return s;}
-float ease(float t){return t<.5?4.*t*t*t:1.-pow(-2.*t+2.,3.)/2.;}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+17.1;a*=.5;}return s;}
+float ease(float t){return t*t*(3.-2.*t);}
 void main(){
   float ar=u_res.x/u_res.y; vec2 q=vec2(v_uv.x*ar,v_uv.y);
   float f=fbm(q*2.2+u_seed), f2=fbm(q*10.+u_seed*1.7);
   vec2 c=(v_uv-vec2(.5,.5))*vec2(ar,1.);
   float d=length(c)/(.5*length(vec2(ar,1.)));
-  float field=mix(f*1.1-.05,1.-d,.55)*.86+f2*.14;
+  float field=mix(f*1.1-.05,${reveal ? "d" : "1.-d"},.55)*.86+f2*.14;
   float P=ease(u_t);
   float x=P*1.25-.12-field;
-  float a=smoothstep(-.012,.03,x);
-  float edge=smoothstep(-.02,0.,x)*(1.-smoothstep(0.,.08,x));
-  float r=length((v_uv-vec2(.5,.62))/vec2(1.1,.9));
-  vec3 col=r<.5?mix(u_color0,u_color1,r/.5):mix(u_color1,u_color2,clamp((r-.5)/.5,0.,1.));
-  float gran=fbm(q*38.+u_seed*3.1);
-  col=mix(col,col*.93,smoothstep(.45,.85,gran)*.5);
-  col*=.97+.06*f;
-  col+=(h(v_uv*u_res+u_seed)-.5)*.02; col*=1.-edge*.14;
+  ${reveal ? "x=-x;" : ""}
+  float a=smoothstep(-.006,.012,x);
+  // wet front: pigment pools just inside the edge and dries towards clean paper further in
+  float band=1.-smoothstep(.0,.15,x);
+  float tide=smoothstep(-.004,.006,x)*(1.-smoothstep(.008,.03,x));
+  float gran=fbm(q*34.+u_seed*3.1);
+  float fib=n(vec2(q.x*150.,q.y*16.)+u_seed)*.5+n(vec2(q.x*18.,q.y*140.)+u_seed*2.3)*.5;
+  vec3 paper=mix(u_color0,u_color1,smoothstep(.25,.85,f)*.7);
+  vec3 pig=u_color2;
+  vec3 col=mix(paper,pig,band*(.4+.5*smoothstep(.35,.75,gran)));
+  col=mix(col,pig*.78,tide*.75);
+  col*=.982+.036*fib;
+  col+=(h(v_uv*u_res+u_seed)-.5)*.024;
   gl_FragColor=vec4(col*a,a);
 }`;
-
-export const INK_REVEAL = INK_COVER.replace("float field=mix(f*1.1-.05,1.-d,.55)", "float field=mix(f*1.1-.05,d,.55)").replace(
-  "gl_FragColor=vec4(col*a,a);",
-  "a=1.-a; gl_FragColor=vec4(col*a,a);",
-);
+}
+export const INK_COVER = inkShader(false);
+export const INK_REVEAL = inkShader(true);
+/** Effect backing-store scale (relative to the engine default): the wash is soft, a third of the pixels is plenty. */
+export const INK_RES = 0.6;
 
 /**
  * Blekk (chapter boundary): the old hang is lifted off first, so the wash only ever covers bare wall;
@@ -228,19 +253,20 @@ export const INK_REVEAL = INK_COVER.replace("float field=mix(f*1.1-.05,1.-d,.55)
  * prints hung. Faces are never half-covered.
  */
 export async function trInk(env: TrEnv, old: GvScene | null, nx: GvScene, swap: () => void): Promise<void> {
-  // Whatever happens (abort by show_new/next, effect failure), the new scene must end up visible:
-  // a hidden current scene leaves a bare wall on screen until the next transition.
   try {
     await trInkInner(env, old, nx, swap);
   } finally {
+    // never leave the new scene hidden (abort, early return or exception mid-wash)
     nx.el.style.visibility = "";
     for (const { el } of nx.prints.values()) if (el.style.opacity === "0") el.style.opacity = "";
+    for (const t of nx.texts) if (t.style.opacity === "0") t.style.opacity = "";
   }
 }
 
 async function trInkInner(env: TrEnv, old: GvScene | null, nx: GvScene, swap: () => void): Promise<void> {
   const fx = env.engine.effects;
   nx.el.style.visibility = "hidden";
+  let lifted: Promise<unknown> = Promise.resolve();
   if (old) {
     const P: Promise<void>[] = [];
     let i = 0;
@@ -248,34 +274,50 @@ async function trInkInner(env: TrEnv, old: GvScene | null, nx: GvScene, swap: ()
       P.push(A(env, el, [{ opacity: 1, transform: rotOnly(it.rot) }, { opacity: 0, transform: `translateY(-18px) scale(.985)${rot(it.rot)}` }], { duration: 520, delay: i++ * 45, easing: "cubic-bezier(.5,0,.75,0)", fill: "forwards" }));
     }
     for (const t of [...old.texts, ...(old.cue ? [old.cue] : [])]) P.push(A(env, t, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: "forwards" }));
-    await Promise.all(P);
+    lifted = Promise.all(P);
+    // the paper starts soaking in from the edges while the prints are still lifting off, so the bare wall
+    // is never on show on its own (it reads as a failed load)
+    if (fx && !env.signal.aborted) await Promise.race([lifted, sleep(env, 300)]);
+    else await lifted;
   }
   const seed = env.engine.random() * 40;
   if (fx && !env.signal.aborted) {
-    if (old) await fx.run({ fragment: INK_COVER, durationMs: 800, colors: env.inkColors, seed }, env.signal);
-    swap();
-    // the chapter's title is "printed" on the wet paper, then the paper withdraws
-    if (env.card && old) {
+    // the chapter's title is printed on the paper once it has soaked in: on a clean field, never over
+    // a half-covered wall (the cover and the card are two distinct beats)
+    let cardIn: Promise<void> | null = null;
+    const showCard = () => {
+      if (cardIn || !env.card || !old) return;
       env.root.classList.add("gv-carding");
       env.card.hidden = false;
-      await A(env, env.card, [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], { duration: 550, easing: EASE_OUT, fill: "backwards" });
-      await A(env, env.card, [{ opacity: 1 }, { opacity: 1 }], { duration: 450 });
+      cardIn = A(env, env.card, [{ opacity: 0, transform: "translateY(12px)" }, { opacity: 1, transform: "none" }], { duration: 600, easing: EASE_OUT, fill: "backwards" });
+    };
+    if (old) await Promise.all([fx.run({ fragment: INK_COVER, durationMs: 850, colors: env.inkColors, seed, resolution: INK_RES, hold: true, onFrame: (t) => t >= 0.9 && showCard() }, env.signal), lifted]);
+    swap();
+    showCard();
+    if (cardIn) {
+      await cardIn;
+      await A(env, env.card!, [{ opacity: 1 }, { opacity: 1 }], { duration: 750 });
+      // the title leaves the paper before it starts to withdraw, so it never straddles a print and the wall
+      const c = env.card!;
+      await A(env, c, [{ opacity: 1 }, { opacity: 0, transform: "translateY(-8px)" }], { duration: 380, easing: "ease-in", fill: "forwards" });
+      env.root.classList.remove("gv-carding");
+      c.hidden = true;
+      for (const a of c.getAnimations()) a.cancel();
     }
-    // texts are revealed together with the wall; prints wait until the paper has withdrawn
+    // prints wait until the paper has withdrawn; texts come with the first print
     for (const { el } of nx.prints.values()) el.style.opacity = "0";
+    for (const t of nx.texts) t.style.opacity = "0";
     nx.el.style.visibility = "";
-    const T: Promise<void>[] = nx.texts.map((t, k) =>
-      A(env, t, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 800, delay: 350 + k * 110, easing: EASE_OUT, fill: "backwards" }),
-    );
-    if (env.card && !env.card.hidden) {
-      T.push(
-        A(env, env.card, [{ opacity: 1 }, { opacity: 0, transform: "translateY(-10px)" }], { duration: 450, easing: "ease-in", fill: "forwards" }).then(() => {
-          env.root.classList.remove("gv-carding");
-          env.card!.hidden = true;
-          for (const a of env.card!.getAnimations()) a.cancel();
-        }),
-      );
-    }
+    const T: Promise<void>[] = [];
+    let textsShown = false;
+    const showTexts = () => {
+      if (textsShown) return;
+      textsShown = true;
+      nx.texts.forEach((t, k) => {
+        t.style.opacity = "";
+        T.push(A(env, t, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 800, delay: 150 + k * 110, easing: EASE_OUT, fill: "backwards" }));
+      });
+    };
     // each print is hung the moment the withdrawing paper has cleared all of it (following the effect's
     // real progress, so a slow GPU never shows a face under the wash)
     const pending = [...nx.prints.values()].map((r) => ({ r, t: revealAt(env, r), done: false }));
@@ -284,6 +326,7 @@ async function trInkInner(env: TrEnv, old: GvScene | null, nx: GvScene, swap: ()
     const hang = (p: (typeof pending)[number]) => {
       p.done = true;
       p.r.el.style.opacity = "";
+      showTexts();
       H.push(hangPrint(env, p.r, (k++ % 3) * 70));
     };
     await fx.run(
@@ -292,17 +335,27 @@ async function trInkInner(env: TrEnv, old: GvScene | null, nx: GvScene, swap: ()
         durationMs: 1000,
         colors: env.inkColors,
         seed: seed + 7.3,
+        resolution: INK_RES,
         onFrame: (t) => pending.forEach((p) => !p.done && t >= p.t && hang(p)),
       },
       env.signal,
     );
     pending.forEach((p) => !p.done && hang(p));
+    showTexts();
     await Promise.all([...T, ...H]);
   } else {
     swap();
     nx.el.style.visibility = "";
     await trHang(env, nx);
   }
+}
+
+function sleep(env: TrEnv, ms: number): Promise<void> {
+  return new Promise((r) => {
+    if (env.signal.aborted) return r();
+    const t = setTimeout(r, ms);
+    env.signal.addEventListener("abort", () => (clearTimeout(t), r()), { once: true });
+  });
 }
 
 /** u_t at which INK_REVEAL has fully cleared a print (conservative bound of the shader's field). */
@@ -321,7 +374,7 @@ export function revealAt(env: { W: number; H: number }, r: PrintRec): number {
   }
   // field ≤ 0.529 + 0.473·d; clear when P·1.25 − 0.12 − field ≥ 0.03
   const P = Math.min(1, (0.529 + 0.473 * dmax + 0.15) / 1.25 + 0.02);
-  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const ease = (t: number) => t * t * (3 - 2 * t);
   let lo = 0;
   let hi = 1;
   for (let i = 0; i < 24; i++) {

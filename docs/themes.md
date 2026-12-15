@@ -40,6 +40,12 @@ themes/<id>/
     `u_t` (0..1, linear — ease it in the shader), `u_res`, `u_seed` (`EffectSpec.seed`, take it from
     `engine.random()`), `u_color0..2`. Output premultiplied alpha. `onFrame(t)` reports the real progress
     each frame (follow it with DOM rather than wall-clock delays; slow GPUs run effects late).
+    `resolution` (≤ 1) lowers the backing store for soft effects; `hold: true` keeps the final frame on
+    screen until the next run or `release()` (call it in your transition's `finally`).
+  - **Slow devices:** the overlay measures every run; below ~24 fps (or when `probe(fragment, resolution)`,
+    a few blocking frames timed while the wall is idle, is too slow) it sets `effects.slow` for the rest of
+    the session. The probe times your pass on 1/16 of the pixels (forced to finish, so it blocks briefly) and
+    extrapolates. Check `slow` when choosing a transition and use a DOM-only one instead.
   - The effect canvas sits at `z-index: 5` in the stage. Theme elements with `z-index` ≥ 6 (and no
     stacking context on the way up) render above it, e.g. a chapter title printed on a wash.
   - Keep no more than about 12 photos on screen.
@@ -65,7 +71,14 @@ themes/<id>/
   - While a toast shows, the stage root carries `data-toast`; a theme can fade its own masthead under it
     (`.k-root[data-toast] [data-theme="<id>"] …`).
   - Reaction counts for a caption: `engine.activity(photo)` (cached; `null` when activity is off).
-    Photo colour for ambient light: `engine.colorOf(photo)` (average sRGB, cached).
+    Photo colour for ambient light: `engine.colorOf(photo)` (average sRGB, cached). Visual interest for
+    choosing which photo gets the biggest slot: `engine.interestOf(photo)` (0..1, contrast + colourfulness +
+    detail from the same tiny downsample, cached; combine it with relevance such as people/new).
+  - First impression: `engine.placeholder(photo)` returns a data URL decoded from `photo.thumbhash` (or
+    `null`). For the very first scene the engine waits only ~350 ms for previews when every photo has a
+    thumbhash, so `engine.image()` may still be pending in `enter()`: hang the placeholder and fade the
+    preview in when it resolves.
+  - `ChapterInfo.title` is `null` for generic `mix` chapters: show no title card or header for those.
 - **Fonts:** self-host them under `themes/<id>/fonts/`. No runtime CDN requests (decision 0003).
 - **Determinism:** take randomness from `engine.random()` and time from `engine.now()`, so the harness
   produces stable screenshots.

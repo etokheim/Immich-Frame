@@ -3,9 +3,16 @@ import { LRU } from "./util.js";
 
 type RGB = [number, number, number];
 
+/** Tiny per-image measurements, computed once from a 16×16 downsample and cached with the image. */
+export interface ImageStats {
+  color: RGB;
+  /** 0..1 visual interest: contrast, colourfulness and detail, damped for badly exposed frames. */
+  interest: number;
+}
+
 interface Entry {
   master: Promise<HTMLImageElement>;
-  color?: Promise<RGB | null>;
+  stats?: Promise<ImageStats | null>;
 }
 
 export type ImageLoader = (src: string) => Promise<HTMLImageElement>;
@@ -86,36 +93,93 @@ export class ImageCache {
     }
   }
 
-  color(photo: FramePhoto): Promise<RGB | null> {
+  stats(photo: FramePhoto): Promise<ImageStats | null> {
     const e = this.entry(photo);
-    if (!e.color) {
-      e.color = e.master.then(averageColor, () => null);
+    if (!e.stats) {
+      e.stats = e.master.then(measure, () => null);
     }
-    return e.color;
+    return e.stats;
+  }
+
+  color(photo: FramePhoto): Promise<RGB | null> {
+    return this.stats(photo).then((s) => s?.color ?? null);
+  }
+
+  interest(photo: FramePhoto): Promise<number | null> {
+    return this.stats(photo).then((s) => s?.interest ?? null);
   }
 }
 
 let scratch: HTMLCanvasElement | null = null;
-function averageColor(img: HTMLImageElement): RGB | null {
+const N = 16;
+function measure(img: HTMLImageElement): ImageStats | null {
   try {
     scratch ??= document.createElement("canvas");
-    scratch.width = 8;
-    scratch.height = 8;
+    scratch.width = N;
+    scratch.height = N;
     const c = scratch.getContext("2d", { willReadFrequently: true });
     if (!c) return null;
-    c.drawImage(img, 0, 0, 8, 8);
-    const d = c.getImageData(0, 0, 8, 8).data;
-    let r = 0,
-      g = 0,
-      b = 0;
-    for (let i = 0; i < d.length; i += 4) {
-      r += d[i]!;
-      g += d[i + 1]!;
-      b += d[i + 2]!;
-    }
-    const n = d.length / 4;
-    return [r / n / 255, g / n / 255, b / n / 255];
+    c.drawImage(img, 0, 0, N, N);
+    return statsOf(c.getImageData(0, 0, N, N).data, N, N);
   } catch {
     return null; // tainted canvas etc.
   }
+}
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/**
+ * Average colour and a cheap "interest" score from RGBA pixels (0..255); 256 pixels, a few µs.
+ * interest = contrast (luma σ) + colourfulness (Hasler–Süsstrunk) + detail (mean luma gradient),
+ * damped when the frame is very dark or very bright.
+ */
+export function statsOf(d: ArrayLike<number>, w: number, h: number): ImageStats {
+  const n = w * h;
+  const Y = new Float32Array(n);
+  let r = 0,
+    g = 0,
+    b = 0,
+    sy = 0,
+    syy = 0,
+    srg = 0,
+    srg2 = 0,
+    syb = 0,
+    syb2 = 0;
+  for (let i = 0; i < n; i++) {
+    const R = d[i * 4]! / 255;
+    const G = d[i * 4 + 1]! / 255;
+    const B = d[i * 4 + 2]! / 255;
+    r += R;
+    g += G;
+    b += B;
+    const y = 0.2126 * R + 0.7152 * G + 0.0722 * B;
+    Y[i] = y;
+    sy += y;
+    syy += y * y;
+    const rg = R - G;
+    const yb = 0.5 * (R + G) - B;
+    srg += rg;
+    srg2 += rg * rg;
+    syb += yb;
+    syb2 += yb * yb;
+  }
+  const my = sy / n;
+  const sdY = Math.sqrt(Math.max(0, syy / n - my * my));
+  const mrg = srg / n;
+  const myb = syb / n;
+  const sdrg = Math.sqrt(Math.max(0, srg2 / n - mrg * mrg));
+  const sdyb = Math.sqrt(Math.max(0, syb2 / n - myb * myb));
+  const colourful = Math.hypot(sdrg, sdyb) + 0.3 * Math.hypot(mrg, myb);
+  let grad = 0;
+  let pairs = 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (x + 1 < w) (grad += Math.abs(Y[i + 1]! - Y[i]!)), pairs++;
+      if (y + 1 < h) (grad += Math.abs(Y[i + w]! - Y[i]!)), pairs++;
+    }
+  grad /= Math.max(1, pairs);
+  const exposure = my < 0.12 ? my / 0.12 : my > 0.88 ? (1 - my) / 0.12 : 1;
+  const raw = 0.38 * clamp01(sdY / 0.24) + 0.34 * clamp01(colourful / 0.42) + 0.28 * clamp01(grad / 0.1);
+  return { color: [r / n, g / n, b / n], interest: clamp01(raw * (0.5 + 0.5 * clamp01(exposure))) };
 }

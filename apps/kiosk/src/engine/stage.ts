@@ -13,7 +13,8 @@ import type { ThemeHost } from "./director.js";
 import type { EffectHost } from "./effects.js";
 import type { ImageCache } from "./images.js";
 import type { Motion } from "./motion.js";
-import { timeout } from "./util.js";
+import { thumbHashDataUrl } from "./thumbhash.js";
+import { LRU, timeout } from "./util.js";
 
 export interface Stage {
   root: HTMLElement;
@@ -53,6 +54,7 @@ export interface ServicesDeps {
 }
 
 export function createServices(d: ServicesDeps): EngineServices {
+  const placeholders = new LRU<string, string | null>(64);
   return {
     image: (photo) => d.images.get(photo),
     animate: (el, kf, o) => d.motion.animate(el, kf, o),
@@ -61,6 +63,14 @@ export function createServices(d: ServicesDeps): EngineServices {
       return d.motion.level() === "full" ? d.effects() : null;
     },
     colorOf: (photo) => d.images.color(photo),
+    interestOf: (photo) => d.images.interest(photo),
+    placeholder: (photo) => {
+      if (!photo.thumbhash) return null;
+      if (placeholders.has(photo.id)) return placeholders.get(photo.id) ?? null;
+      const url = thumbHashDataUrl(photo.thumbhash);
+      placeholders.set(photo.id, url);
+      return url;
+    },
     activity: (photo) => d.activity(photo),
     random: d.random,
     now: d.now,
@@ -171,7 +181,7 @@ export class ThemeRuntime implements ThemeHost {
     for (const [k, v] of Object.entries(vars)) chrome.style.setProperty(k, v);
   }
 
-  async preload(photos: FramePhoto[]): Promise<void> {
-    await timeout(Promise.all(photos.map((p) => this.o.images.preload(p))), 10000, []);
+  async preload(photos: FramePhoto[], budgetMs = 10000): Promise<void> {
+    await timeout(Promise.all(photos.map((p) => this.o.images.preload(p))), budgetMs, []);
   }
 }

@@ -111,6 +111,17 @@ export interface EngineServices {
   readonly effects: EffectOverlay | null;
   /** Average colour of a photo as sRGB 0..1 (tiny downsample, cached). Null if unavailable. */
   colorOf(photo: FramePhoto): Promise<[number, number, number] | null>;
+  /**
+   * Visual interest 0..1 of the decoded photo (contrast, colourfulness and detail from the same tiny
+   * downsample as colorOf; cached). Use it to give the largest slot to the strongest photo. Null if unavailable.
+   */
+  interestOf(photo: FramePhoto): Promise<number | null>;
+  /**
+   * Instant placeholder (data URL decoded from `photo.thumbhash`, cached), or null. On the first scene the
+   * engine does not wait long for previews when every photo has one: hang the placeholder and swap in
+   * `image(photo)` when it resolves.
+   */
+  placeholder(photo: FramePhoto): string | null;
   /** Like/comment counts for a photo; null when activity is disabled or unavailable. Cached by the engine. */
   activity(photo: FramePhoto): Promise<ActivitySummary | null>;
   /** Seeded RNG (deterministic in the harness). */
@@ -125,6 +136,21 @@ export interface EngineServices {
 export interface EffectOverlay {
   /** Runs a full-screen effect pass; the theme supplies a fragment shader with the engine's uniforms. */
   run(effect: EffectSpec, signal?: AbortSignal): Promise<void>;
+  /**
+   * Sticky for the session: a run (or the probe) measured fewer than ~24 frames per second. Themes should
+   * pick a DOM-only transition from then on instead of their WebGL effect.
+   */
+  readonly slow?: boolean;
+  /** Frames per second measured over the last completed run (null before the first run). */
+  readonly lastFps?: number | null;
+  /**
+   * Time `fragment` once on a small backing store (call it while the wall is idle; it blocks briefly) and
+   * extrapolate to the resolution a run would use. Resolves with the estimated frames per second (shader
+   * cost only) and marks the overlay `slow` when it is too slow.
+   */
+  probe?(fragment: string, resolution?: number): Promise<number | null>;
+  /** Hide a canvas kept on screen by `hold` (no-op while a run is in progress). */
+  release?(): void;
 }
 
 export interface EffectSpec {
@@ -144,6 +170,13 @@ export interface EffectSpec {
   /** Called after every drawn frame with u_t, so DOM can follow the effect's real progress. */
   onFrame?: (t: number) => void;
   midpoint?: number;
+  /** Backing-store scale relative to the engine default (≤ 1; a soft wash looks the same at 0.5). */
+  resolution?: number;
+  /**
+   * Keep the final frame on screen after a complete run (e.g. paper that stays while a card shows) until
+   * the next run starts or release() is called. Aborted runs are always cleared.
+   */
+  hold?: boolean;
 }
 
 export interface ThemeContext {

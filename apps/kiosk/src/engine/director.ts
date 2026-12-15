@@ -18,8 +18,8 @@ export interface ThemeHost {
   select(chapter: Chapter): string;
   /** Exit the current scene (if any), dispose the current theme and activate `id`. */
   switchTo(id: string, scene: SceneHandle | null, signal: AbortSignal): Promise<ThemeInstance>;
-  /** Decode photos; resolves when done or after a timeout. */
-  preload(photos: FramePhoto[]): Promise<void>;
+  /** Decode photos; resolves when done or after `budgetMs` (default ~10 s). */
+  preload(photos: FramePhoto[], budgetMs?: number): Promise<void>;
 }
 
 export interface Step {
@@ -46,6 +46,8 @@ export interface DirectorOptions {
   /** Chapters kept for offline replay. */
   historySize?: number;
   retryMs?: number;
+  /** Max wait for previews before the very first scene when thumbhash placeholders exist (ms). */
+  firstSceneBudgetMs?: number;
 }
 
 export class Director {
@@ -64,6 +66,7 @@ export class Director {
   /** next() was requested: advance one scene even if paused, and skip the coming dwell. */
   private advanceOnce = false;
   private replayIdx = 0;
+  private everShown = false;
 
   current: { step: Step; scene: SceneHandle } | null = null;
   transitioning = false;
@@ -347,7 +350,12 @@ export class Director {
     const host = this.opts.host;
     const inst = host.instance;
     if (!inst) return;
-    await host.preload(inst.preload?.(step.plan) ?? step.plan.photos);
+    const need = inst.preload?.(step.plan) ?? step.plan.photos;
+    // First impression: when nothing is on screen yet and every photo carries a thumbhash, do not sit on
+    // the loading screen while previews crawl through the proxy; the theme hangs placeholders and swaps
+    // in the previews as they decode.
+    const instant = !this.everShown && need.length > 0 && need.every((p) => !!p.thumbhash);
+    await host.preload(need, instant ? (this.opts.firstSceneBudgetMs ?? 350) : undefined);
     if (this.stopped) return;
     const ac = new AbortController();
     this.transitionAbort = ac;
@@ -378,6 +386,7 @@ export class Director {
       finish();
     }
     if (!scene) return;
+    this.everShown = true;
     this.current = { step, scene };
     if (this.paused) this.applyPause(true);
     if (this.state === "loading" || this.state === "empty") this.setState("playing");

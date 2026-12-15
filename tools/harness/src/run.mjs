@@ -59,7 +59,15 @@ for (const vp of viewports) {
   let n = 0;
   const shot = async (name, check = true) => {
     const file = `${String(n++).padStart(2, "0")}-${name}.png`;
-    await page.screenshot({ path: join(dir, file), timeout: 90000 });
+    const s0 = Date.now();
+    try {
+      await page.screenshot({ path: join(dir, file), timeout: 90000 });
+    } catch (err) {
+      // software GL under CPU contention can stall a capture once; retry before failing the run
+      rec.errors.push(`harness: slow screenshot ${file} (retried)`);
+      await page.screenshot({ path: join(dir, file), timeout: 180000 });
+    }
+    if (Date.now() - s0 > 15000) console.log(`  slow screenshot ${file}: ${Date.now() - s0} ms`);
     rec.shots.push(file);
     if (check) {
       const c = await page.evaluate(() => window.H.checks());
@@ -70,8 +78,9 @@ for (const vp of viewports) {
     return file;
   };
   const boot = async (opts = {}) => {
-    await page.goto(base);
-    await page.waitForFunction(() => document.documentElement.dataset.ready === "1");
+    // generous: under software GL a page still draining queued effect frames can take long to unload
+    await page.goto(base, { timeout: 120000 });
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "1", null, { timeout: 120000 });
     return page.evaluate((o) => window.H.boot(o), { theme, ...opts });
   };
 
@@ -99,8 +108,13 @@ for (const vp of viewports) {
     omheng: [{ label: "950ms", ms: 950 }],
     lyssveip: [{ label: "1050ms", ms: 1050 }],
     blekk: [
-      { label: "cover", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 1 && f.progress >= 0.6; })()" },
-      { label: "card", fn: "(() => { const c = document.querySelector('.gv-card'); return c && !c.hidden && Number(getComputedStyle(c).opacity) > 0.97; })()" },
+      { label: "cover", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 1 && f.progress >= 0.45; })()" },
+      // no card when the next chapter is a generic mix or opens with its own title scene: the mark is
+      // skipped (not an error) once the reveal pass has started without a card
+      {
+        label: "card",
+        fn: "(() => { const c = document.querySelector('.gv-card'); if (c && !c.hidden && Number(getComputedStyle(c).opacity) > 0.97) return 'shot'; const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 >= 2 ? 'skip' : false; })()",
+      },
       { label: "reveal", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 2 && f.progress >= 0.75; })()" },
     ],
     krossfade: [{ label: "330ms", ms: 330 }],
@@ -113,7 +127,8 @@ for (const vp of viewports) {
     for (const mark of MIDS[tr]) {
       if (mark.fn) {
         try {
-          await page.waitForFunction(mark.fn, null, { timeout: 60000, polling: 16 });
+          const h = await page.waitForFunction(mark.fn, null, { timeout: 60000, polling: 16 });
+          if ((await h.jsonValue()) === "skip") continue;
         } catch {
           rec.errors.push(`harness: mid mark ${tr}/${mark.label} not reached`);
           continue;
@@ -140,6 +155,11 @@ for (const vp of viewports) {
       rec.fps.push(m);
       await sleep(600);
     }
+    // adaptive guard: did the effect overlay mark this device slow (idle probe or a < 24 fps run)?
+    rec.fx = await page.evaluate(() => {
+      const f = window.H.kiosk.debug.effects;
+      return f ? { slow: f.slow, lastFps: f.lastFps, probeFps: f.probeFps } : null;
+    });
   }
 
   // 4) focus mode e2e against the mocked API
@@ -201,7 +221,8 @@ for (const vp of viewports) {
     await sleep(1000);
     step("Esc closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
     await page.evaluate(() => window.H.openFocus());
-    await page.mouse.click(4, vp.height - 4);
+    // a point on the scrim in every layout (the portrait/small bottom sheet spans the bottom edge)
+    await page.mouse.click(4, 4);
     await sleep(1000);
     step("tap outside closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
 
@@ -236,7 +257,10 @@ for (const vp of viewports) {
   await ctx.close();
   const fpsTxt = rec.fps.map((f) => `${f.hint}:${f.fps}`).join(" ");
   const bad = Object.entries(rec.checks).filter(([, v]) => v !== "ok").length;
-  console.log(`${vp.name}: ${rec.shots.length} shots, ${bad} with check findings, ${rec.errors.length} console errors, fps ${fpsTxt}, e2e ${rec.e2e.steps?.filter((s) => s.ok).length}/${rec.e2e.steps?.length}`);
+  const fxTxt = rec.fx ? ` (probe ${rec.fx.probeFps} fps, last blekk pass ${rec.fx.lastFps} fps, guard ${rec.fx.slow ? "on → lyssveip" : "off"})` : "";
+  console.log(`${vp.name}: ${rec.shots.length} shots, ${bad} with check findings, ${rec.errors.length} console errors, fps ${fpsTxt}${fxTxt}, e2e ${rec.e2e.steps?.filter((s) => s.ok).length}/${rec.e2e.steps?.length}`);
+  // keep partial results if a long run is interrupted
+  await writeFile(join(outRoot, "summary.json"), JSON.stringify(summary, null, 2));
 }
 
 summary.finishedAt = new Date().toISOString();
