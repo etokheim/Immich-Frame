@@ -284,6 +284,9 @@ it('protects the last admin and scopes frame and birthday changes by owner', asy
   await call(`/api/users/${ownerId}`,200,'PATCH',{role:'admin'});
   await call(`/api/users/${adminId}`,200,'PATCH',{role:'user'},ownerHeaders);
   await call('/api/users',403,'GET',undefined,{Cookie:adminCookie});
+  await call('/api/instance',403,'GET',undefined,{Cookie:adminCookie});
+  expect(await (await call('/api/instance',200,'GET',undefined,ownerHeaders)).json()).toEqual({appUrl:'https://frame.example.invalid',authMode:'local',
+    localLoginEnabled:true,breakGlass:false,oidc:null,frameAncestors:"'self' https://ha.example.invalid",immichUrl:immich,albumFilter:false,buildId:'tests'});
   await call(`/api/users/${adminId}`,204,'DELETE',undefined,ownerHeaders);
   await call(`/api/frames/${otherId}`,404,'GET',undefined,ownerHeaders);
   await call(framePath,204,'DELETE',undefined,ownerHeaders);

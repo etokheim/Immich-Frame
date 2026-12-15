@@ -97,6 +97,7 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 | `POST /users` | `CreateUserRequest`; admin | 201 `AdminUser`; creates a local account |
 | `PATCH /users/{id}` | `UpdateUserRequest`; admin | `AdminUser`; 409 `last_admin` for forbidden demotion |
 | `DELETE /users/{id}` | Admin | 204; removes user, sessions and owned frames; 409 for last admin or self-delete |
+| `GET /instance` | Admin | `InstanceInfo`: app URL, auth mode, OIDC issuer and button label, frame ancestors, default Immich URL, build id (read-only, from env; no secrets) |
 | `GET /themes` | Session | `AdminTheme[]` (`id`, `name`, `role`, `tone`) |
 | `GET /frames` | Session | `AdminFrame[]`; all for admins, own for other users |
 | `POST /frames` | `CreateFrameRequest` | 201 `AdminFrame`, owned by the caller |

@@ -46,6 +46,13 @@ export interface ImmichValidation { missingPermissions: ImmichPermission[] }
 export type SetImmichResponse = AdminFrame & { validation: ImmichValidation };
 export interface AdminApiError { error: string; detail?: string; missingPermissions?: ImmichPermission[] }
 
+/** GET /api/instance (admin): read-only instance configuration from the environment. No secrets. */
+export interface InstanceInfo {
+  appUrl: string; authMode: AuthMode; localLoginEnabled: boolean; breakGlass: boolean;
+  oidc: { issuer: string; buttonText: string; adminGroups: boolean } | null;
+  frameAncestors: string; immichUrl: string | null; albumFilter: boolean; buildId: string;
+}
+
 export interface AdminTheme {
   id: string; name: string; role: 'main' | 'chapter'; tone: 'light' | 'dark';
 }
