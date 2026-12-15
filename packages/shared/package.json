@@ -3,6 +3,6 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./i18n": "./src/i18n/index.ts" },
+  "exports": { ".": "./src/index.ts", "./i18n": "./src/i18n/index.ts", "./admin": "./src/admin.ts" },
   "scripts": { "typecheck": "tsc -p tsconfig.json --noEmit" }
 }

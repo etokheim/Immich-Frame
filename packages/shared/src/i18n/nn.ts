@@ -1,6 +1,7 @@
 /** Norwegian Nynorsk catalog. Nynorsk, not Bokmål: bilete, sidan, ein, frå, ikkje, kva. */
 export const nn = {
   "app.name": "Bileteramma",
+  "admin.notBuilt": "Administrasjonssida er ikkje bygd enno.",
   "chapter.onThisDay": "Ein dag som i dag",
   "chapter.new": "Nye bilete",
   "chapter.newFrom": "Nye bilete frå {name}",

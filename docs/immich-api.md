@@ -82,6 +82,13 @@ server source at tag `v3.4.2`. Each fact is marked ✅ verified, or 🔎 not yet
   live suite also confirms creating and deleting a comment with this same scoped viewer key, with
   direct Immich activity readback after each action.
 
+- During admin key validation, `GET /people` checks `person.read`. Activity read/create/delete and
+  preview scope probes use fresh nonexistent UUIDs: v3.4.2's auth guard checks key permissions before
+  resource access, then `requireAccess` reports `400 Not found or no … access`. This prevents any test
+  reaction from being created on a real album and works even for empty accounts. The probe behavior
+  is covered against fake Immich; verified against v3.4.2 `middleware/auth.guard.ts`,
+  `utils/access.ts`, `controllers/person.controller.ts` and `services/activity.service.ts` source.
+
 ## Test instance
 - Hermes test user `Hermes` (hermes@example.org) owns album «Hermes – Familieramme test» (57 fixture
   photos; 6 more uploaded but held back to test «Ny i dag»). Fixture photos: `design/sketches/assets/photos`

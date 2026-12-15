@@ -6,9 +6,9 @@ import type { FrameSettings } from '@frame/shared';
 import type { components } from '@frame/immich-types';
 
 type S = components['schemas'];
-export interface User { id: string; username: string; password: string; role: 'admin' | 'user' }
+export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null }
 export interface Frame { id: string; owner_id: string; name: string; display_token: string; control_token: string; immich_url: string | null; api_key_enc: string | null;
-  immich_user_id: string | null; immich_user_name: string | null; settings: string; synced_at: number | null; sync_error: string | null; generation: number }
+  immich_user_id: string | null; immich_user_name: string | null; settings: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number }
 export interface Album { frame_id: string; id: string; name: string; activity_enabled: number; excluded: number; theme: string | null; visible: number }
 export interface Asset { id: string; frame_id: string; first_seen_at: number; gone_at: number | null; data: string; uploader_name: string | null }
 export type SyncAsset = {asset: S['AssetResponseDto']; uploaderName: string | null};
@@ -35,6 +35,13 @@ const migrations = [
    CREATE TABLE frame_status(frame_id TEXT PRIMARY KEY REFERENCES frames ON DELETE CASCADE, report TEXT NOT NULL, received_at INTEGER NOT NULL);
    CREATE TABLE activity_seen(frame_id TEXT NOT NULL, album_id TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(frame_id,album_id,id),
        FOREIGN KEY(frame_id,album_id) REFERENCES frame_albums ON DELETE CASCADE);`,
+  `ALTER TABLE users ADD COLUMN oidc_issuer TEXT;
+   ALTER TABLE users ADD COLUMN oidc_subject TEXT;
+   CREATE UNIQUE INDEX users_oidc_identity ON users(oidc_issuer,oidc_subject);
+   CREATE TABLE birthdays(frame_id TEXT NOT NULL REFERENCES frames ON DELETE CASCADE, id TEXT NOT NULL, name TEXT NOT NULL,
+       date TEXT NOT NULL, PRIMARY KEY(frame_id,id));
+   ALTER TABLE frames ADD COLUMN sync_finished_at INTEGER;
+   ALTER TABLE frames ADD COLUMN sync_result TEXT;`,
 ];
 export class Store {
   readonly db: DatabaseSync;

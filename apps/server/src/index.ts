@@ -9,9 +9,10 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { getMimeType } from 'hono/utils/mime';
 import { streamSSE } from 'hono/streaming';
-import type { ZodType } from 'zod';
-import { DEFAULT_FRAME_SETTINGS } from '@frame/shared';
-import type { KioskConfig, PhotoActivity } from '@frame/shared';
+import { BUILT_IN_THEMES, DEFAULT_FRAME_SETTINGS } from '@frame/shared';
+import type { AdminAlbum, AdminFrame, AdminUser, Birthday, KioskConfig, LiveFrameStatus, OnboardingStatus, PhotoActivity, SetImmichResponse, SyncCounts } from '@frame/shared';
+import { body, clientIp, secureCookie, type AppEnv } from './http.js';
+import { mountOidc, OIDC_START } from './oidc.js';
 import { t } from '@frame/shared/i18n';
 import { readConfig } from './config.js';
 import type { Config } from './config.js';
@@ -23,13 +24,20 @@ import * as schema from './schema.js';
 import { ApiError, FrameService, toActivity } from './service.js';
 
 const SESSION = 'frame_session', SESSION_MS = 30 * 86_400_000;
-const publicUser = ({id, username, role}: User) => ({id,username,role});
+const publicUser = ({id, username, role, oidc_subject}: User): AdminUser => ({id,username,role,authProvider:oidc_subject === null ? 'local' : 'oidc'});
 const frameUser = (f: Frame) => ({ id: f.immich_user_id ?? '', name: f.immich_user_name ?? '' });
-async function body<T>(c: Context, s: ZodType<T>): Promise<T> {
-  const result = s.safeParse(await c.req.json().catch(() => undefined));
-  if (!result.success) throw new ApiError(400, 'invalid_request');
-  return result.data;
-}
+const controlYaml = (url: string, f: Frame) => `rest_command:
+  family_frame_${f.id.replaceAll('-','_')}_next:
+    url: ${JSON.stringify(`${url}/api/control/${f.id}`)}
+    method: post
+    headers:
+      authorization: ${JSON.stringify(`Bearer ${f.control_token}`)}
+    content_type: application/json
+    payload: '{"cmd":"next"}'
+`;
+const notLastAdmin = (db: FrameService['store'], user: User) => {
+  if (user.role === 'admin' && !db.get('SELECT 1 FROM users WHERE role=? AND id<>?', 'admin',user.id)) throw new ApiError(409,'last_admin');
+};
 function fileResponse(c: Context, path: string, mime: string) {
   const st = statSync(path, {throwIfNoEntry: false});
   if (!st?.isFile()) return c.notFound();
@@ -39,52 +47,61 @@ function fileResponse(c: Context, path: string, mime: string) {
 export function createServer(options: {config?: Config; now?: () => number; workers?: boolean; allowedAlbums?: readonly string[]; buildId?: string} = {}) {
   const config = options.config ?? readConfig(), now = options.now ?? Date.now;
   const service = new FrameService(config, now, options.allowedAlbums ?? config.allowedAlbums, options.buildId), db = service.store;
-  const app = new Hono<{Variables: {user: User; frame: Frame}}>();
+  const app = new Hono<AppEnv>();
   app.onError((e, c) => {
     if (e instanceof ApiError) return c.json({error:e.code}, e.status);
-    if (e instanceof ImmichError) return c.json({error:'immich_error', detail:e.message}, e.status === 403 ? 403 : e.status === 404 ? 404 : 502);
+    if (e instanceof ImmichError) return c.json({error:'immich_error', detail:e.message}, e.status === 401 ? 400 : e.status === 403 ? 403 : e.status === 404 ? 404 : 502);
     // Don't serialize request, upstream bodies, URLs, or credential-bearing error objects.
     console.error('Frame server: internal error');
     return c.json({error:'internal_error'}, 500);
   });
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'private, no-store'); c.header('Referrer-Policy', 'no-referrer'); c.header('X-Content-Type-Options', 'nosniff');
-    c.header('Content-Security-Policy', `frame-ancestors ${config.ancestors}; object-src 'none'; base-uri 'self'`);
+    c.header('Content-Security-Policy', `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self'; frame-ancestors ${config.ancestors}; object-src 'none'; base-uri 'self'`);
     const origin = c.req.header('Origin');
-    if (origin && !['GET','HEAD','OPTIONS'].includes(c.req.method) && origin !== config.appUrl) return c.json({error:'invalid_origin'}, 403);
+    if (!['GET','HEAD','OPTIONS'].includes(c.req.method) &&
+        ((origin !== undefined && origin !== config.appUrl) || c.req.header('Sec-Fetch-Site') === 'cross-site')) return c.json({error:'invalid_origin'}, 403);
     await next();
   });
   app.use('/api/*', bodyLimit({maxSize: 64 * 1024, onError: c => c.json({error:'request_too_large'}, 413)}));
-  const frameStatus = (id: string) => {
+  const frameStatus = (id: string): LiveFrameStatus | null => {
     const row = db.get<{report:string; received_at:number}>('SELECT report,received_at FROM frame_status WHERE frame_id=?', id);
-    return row ? {...JSON.parse(row.report), receivedAt:new Date(row.received_at).toISOString()} as unknown : null;
+    return row ? {...JSON.parse(row.report), receivedAt:new Date(row.received_at).toISOString()} : null;
   };
-  const appFrame = (f: Frame) => ({id:f.id, ownerId:f.owner_id, name:f.name, settings:settingsOf(f), immichUrl:f.immich_url ?? config.immichUrl ?? null,
+  const appFrame = (f: Frame): AdminFrame => ({id:f.id, ownerId:f.owner_id, name:f.name, settings:settingsOf(f), immichUrl:f.immich_url ?? config.immichUrl ?? null,
     configured:!!f.api_key_enc, frameUser: f.immich_user_id ? frameUser(f) : null, displayToken:f.display_token, controlToken:f.control_token,
-    displayUrl:`${config.appUrl}/f/${f.display_token}`, syncedAt:f.synced_at === null ? null : new Date(f.synced_at).toISOString(), syncError:f.sync_error,
+    controlYaml:controlYaml(config.appUrl,f), displayUrl:`${config.appUrl}/f/${f.display_token}`,
+    syncedAt:f.synced_at === null ? null : new Date(f.synced_at).toISOString(), syncError:f.sync_error,
+    lastSync:f.sync_finished_at === null ? null : {at:new Date(f.sync_finished_at).toISOString(),
+      ...(f.sync_error !== null ? {error:f.sync_error,result:null} : {error:null,result:JSON.parse(f.sync_result!) as SyncCounts})},
     status:frameStatus(f.id) });
+  const sessionCookie = (c: Context) => ({path:'/', httpOnly:true, sameSite:'Lax' as const, secure:secureCookie(c,config)});
+  const dropSession = (c: Context) => {
+    const value = getCookie(c, SESSION);
+    if (value) db.run('DELETE FROM sessions WHERE id=?', digest(value));
+  };
   const openSession = (c: Context, u: User) => {
+    dropSession(c);
     const value = token();
     db.run('DELETE FROM sessions WHERE expires_at <= ?', now());
     db.run('INSERT INTO sessions VALUES(?,?,?)', digest(value), u.id, now() + SESSION_MS);
-    setCookie(c, SESSION, value, {path:'/', maxAge:SESSION_MS/1000, httpOnly:true, sameSite:'Lax', secure:config.appUrl.startsWith('https:')});
+    setCookie(c, SESSION, value, {...sessionCookie(c),maxAge:SESSION_MS/1000});
   };
   const attempts = new Map<string, {until:number; count:number}>();
-  const limit = (username: string) => {
-    const when = now();
-    const id = username.toLowerCase();
+  const limit = (c: Context, username: string) => {
+    const when = now(), ip = clientIp(c,config), id = `${ip}\0${username.toLowerCase()}`;
     for (const [k,v] of attempts) if (v.until <= when) attempts.delete(k);
     if (!attempts.has(id) && attempts.size >= 4096) throw new ApiError(429, 'rate_limited');
-    for (const [key, max] of [[id, 8], ['\0global', 60]] as const) {
-      const hit = attempts.get(key) ?? {until:when + 60_000, count:0};
-      if (hit.count >= max) throw new ApiError(429, 'rate_limited');
-      hit.count++; attempts.set(key, hit);
-    }
+    const windows = ([[id,8], [ip,30], ['',120]] as const).map(([key,max]) => ({key,max,hit:attempts.get(key) ?? {until:when + 60_000, count:0}}));
+    if (windows.some(({hit,max}) => hit.count >= max)) throw new ApiError(429,'rate_limited');
+    for (const {key,hit} of windows) { hit.count++; attempts.set(key,hit); }
+    return id;
   };
   const authenticate = async (c: Context<{Variables:{user:User; frame:Frame}}>, next: () => Promise<void>) => {
     const value = getCookie(c, SESSION);
     const user = value && db.get<User>('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?', digest(value), now());
-    if (!user) throw new ApiError(401, 'login_required');
+    if (!user || (user.oidc_subject !== null ? config.authMode === 'local' :
+      config.authMode === 'oidc' && (!config.breakGlass || user.role !== 'admin'))) throw new ApiError(401, 'login_required');
     c.set('user', user); await next();
   };
   const requireAdmin = async (c: Context<{Variables:{user:User; frame:Frame}}>, next: () => Promise<void>) => {
@@ -92,46 +109,91 @@ export function createServer(options: {config?: Config; now?: () => number; work
     await next();
   };
   app.get('/api/health', c => c.json({ok:true, buildId:service.buildId}));
-  app.get('/api/auth/onboarding', c => c.json({required:!db.get('SELECT 1 FROM users LIMIT 1')}));
+  const localEnabled = config.authMode !== 'oidc' || config.breakGlass;
+  app.get('/api/auth/onboarding', c => c.json({required:!db.get('SELECT 1 FROM users LIMIT 1'), authMode:config.authMode,
+    localLoginEnabled:localEnabled, localOnboardingEnabled:config.authMode !== 'oidc',
+    oidc:config.oidc ? {buttonText:config.oidc.buttonText,startUrl:OIDC_START} : null} satisfies OnboardingStatus));
   app.post('/api/auth/onboarding', async c => {
+    if (config.authMode === 'oidc') throw new ApiError(403,'local_login_disabled');
     if (db.get('SELECT 1 FROM users LIMIT 1')) throw new ApiError(409, 'onboarding_complete');
-    const input = await body(c, schema.credentials); limit(input.username);
-    const u: User = {id:randomUUID(), username:input.username, password:await passwordHash(input.password), role:'admin'};
+    const input = await body(c, schema.credentials); limit(c,input.username);
+    const u: User = {id:randomUUID(), username:input.username, password:await passwordHash(input.password), role:'admin',oidc_issuer:null,oidc_subject:null};
     db.transaction(() => {
       if (db.get('SELECT 1 FROM users LIMIT 1')) throw new ApiError(409, 'onboarding_complete');
-      db.run('INSERT INTO users VALUES(?,?,?,?)', u.id, u.username, u.password, u.role); openSession(c, u);
+      db.run('INSERT INTO users(id,username,password,role) VALUES(?,?,?,?)', u.id, u.username, u.password, u.role); openSession(c, u);
     });
     return c.json(publicUser(u), 201);
   });
   app.post('/api/auth/login', async c => {
-    const input = await body(c, schema.credentials); limit(input.username);
-    const u = db.get<User>('SELECT * FROM users WHERE username=?', input.username);
+    if (!localEnabled) throw new ApiError(403,'local_login_disabled');
+    const input = await body(c, schema.credentials), attempt = limit(c,input.username);
+    const u = db.get<User>('SELECT * FROM users WHERE username=? AND oidc_subject IS NULL', input.username);
     if (!await verifyPassword(input.password,u?.password) || !u) throw new ApiError(401, 'invalid_credentials');
-    attempts.delete(input.username.toLowerCase()); openSession(c, u); return c.json(publicUser(u));
+    const current = db.get<User>('SELECT * FROM users WHERE id=? AND password=?',u.id,u.password);
+    if (!current || (config.authMode === 'oidc' && current.role !== 'admin')) throw new ApiError(401,'invalid_credentials');
+    attempts.delete(attempt); openSession(c,current); return c.json(publicUser(current));
   });
   app.post('/api/auth/logout', c => {
-    const value = getCookie(c, SESSION);
-    if (value) db.run('DELETE FROM sessions WHERE id=?', digest(value));
-    deleteCookie(c, SESSION, {path:'/', httpOnly:true, sameSite:'Lax', secure:config.appUrl.startsWith('https:')});
+    dropSession(c);
+    deleteCookie(c, SESSION, sessionCookie(c));
     return c.body(null, 204);
   });
   app.get('/api/auth/me', authenticate, c => c.json(publicUser(c.get('user'))));
+  app.put('/api/auth/password', authenticate, async c => {
+    const u = c.get('user');
+    if (u.oidc_subject !== null) throw new ApiError(403,'oidc_account');
+    const input = await body(c,schema.changePassword), attempt = limit(c,u.username);
+    if (!await verifyPassword(input.currentPassword,u.password)) throw new ApiError(401,'invalid_credentials');
+    const hash = await passwordHash(input.newPassword);
+    db.transaction(() => {
+      if (!db.run('UPDATE users SET password=? WHERE id=? AND password=?',hash,u.id,u.password).changes) throw new ApiError(409,'user_changed');
+      db.run('DELETE FROM sessions WHERE user_id=?',u.id);
+      openSession(c,u);
+    });
+    attempts.delete(attempt);
+    return c.body(null,204);
+  });
+  mountOidc(app,config,db,now,openSession,limit);
   app.use('/api/users', authenticate, requireAdmin);
   app.use('/api/users/*', authenticate, requireAdmin);
   app.get('/api/users', c => c.json(db.all<User>('SELECT * FROM users ORDER BY username').map(publicUser)));
   app.post('/api/users', async c => {
+    if (!localEnabled) throw new ApiError(403,'local_login_disabled');
     const input = await body(c, schema.createUser);
-    const u = {...input, id:randomUUID(), password:await passwordHash(input.password)};
-    if (!db.run('INSERT OR IGNORE INTO users VALUES(?,?,?,?)', u.id, u.username, u.password, u.role).changes) throw new ApiError(409, 'username_exists');
+    if (config.authMode === 'oidc' && input.role !== 'admin') throw new ApiError(403,'local_login_disabled');
+    const u: User = {...input, id:randomUUID(), password:await passwordHash(input.password),oidc_issuer:null,oidc_subject:null};
+    db.transaction(() => {
+      if (!db.get('SELECT 1 FROM users WHERE id=? AND role=?',c.get('user').id,'admin')) throw new ApiError(403,'admin_required');
+      if (!db.run('INSERT OR IGNORE INTO users(id,username,password,role) VALUES(?,?,?,?)', u.id, u.username, u.password, u.role).changes) throw new ApiError(409, 'username_exists');
+    });
     return c.json(publicUser(u), 201);
+  });
+  app.patch('/api/users/:id', async c => {
+    const {role} = await body(c,schema.updateUser), id = c.req.param('id');
+    const updated = db.transaction(() => {
+      if (!db.get('SELECT 1 FROM users WHERE id=? AND role=?',c.get('user').id,'admin')) throw new ApiError(403,'admin_required');
+      const user = db.get<User>('SELECT * FROM users WHERE id=?',id);
+      if (!user) throw new ApiError(404,'unknown_user');
+      if (role === 'user') notLastAdmin(db,user);
+      db.run('UPDATE users SET role=? WHERE id=?',role,id);
+      return {...user,role};
+    });
+    return c.json(publicUser(updated));
   });
   app.delete('/api/users/:id', c => {
     const id = c.req.param('id');
-    if (c.get('user').id === id) throw new ApiError(409, 'cannot_delete_self');
-    const frames = db.all<{id:string}>('SELECT id FROM frames WHERE owner_id=?', id);
-    if (!db.run('DELETE FROM users WHERE id=?', id).changes) throw new ApiError(404, 'unknown_user');
+    const frames = db.transaction(() => {
+      const user = db.get<User>('SELECT * FROM users WHERE id=?',id);
+      if (!user) throw new ApiError(404,'unknown_user');
+      notLastAdmin(db,user);
+      if (c.get('user').id === id) throw new ApiError(409, 'cannot_delete_self');
+      const frames = db.all<{id:string}>('SELECT id FROM frames WHERE owner_id=?', id);
+      db.run('DELETE FROM users WHERE id=?',id);
+      return frames;
+    });
     frames.forEach(f => service.forget(f.id)); return c.body(null, 204);
   });
+  app.get('/api/themes',authenticate,c => c.json(BUILT_IN_THEMES));
   app.use('/api/frames', authenticate);
   app.use('/api/frames/*', authenticate);
   app.get('/api/frames', c => {
@@ -164,27 +226,36 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (!url) throw new ApiError(400,'immich_url_required');
     // Only an instance administrator may configure a new network destination.
     if (c.get('user').role !== 'admin' && url !== (f.immich_url ?? config.immichUrl)) throw new ApiError(403,'admin_required_for_immich_url');
-    const me = await new ImmichClient(url,input.apiKey).me();
-    if (typeof me.id !== 'string' || !me.id || typeof me.name !== 'string') throw new ImmichError(502,'Immich returned an invalid user');
+    const {me,missingPermissions} = await new ImmichClient(url,input.apiKey,8).validateKey();
+    if (!me) return c.json({error:'immich_missing_permissions',missingPermissions},403);
     const changed = f.immich_url !== url || f.immich_user_id !== me.id;
     db.transaction(() => {
       if (db.frame(f.id)?.generation !== f.generation) throw new ApiError(409,'frame_changed');
+      const actor = db.get<User>('SELECT * FROM users WHERE id=?',c.get('user').id);
+      if (!actor || (actor.role !== 'admin' && actor.id !== f.owner_id)) throw new ApiError(404,'unknown_frame');
+      if (actor.role !== 'admin' && url !== (f.immich_url ?? config.immichUrl)) throw new ApiError(403,'admin_required_for_immich_url');
       if (changed) {
         db.run('DELETE FROM frame_albums WHERE frame_id=?', f.id);
         db.run('DELETE FROM people WHERE frame_id=?', f.id);
         db.run('DELETE FROM assets WHERE frame_id=?', f.id);
-        db.run('UPDATE frames SET synced_at=NULL WHERE id=?', f.id);
+        db.run('UPDATE frames SET synced_at=NULL, sync_finished_at=NULL, sync_result=NULL, sync_error=NULL WHERE id=?', f.id);
       }
-      db.run('UPDATE frames SET immich_url=?,api_key_enc=?,immich_user_id=?,immich_user_name=?,sync_error=NULL,generation=generation+1 WHERE id=?',url,encrypt(config.secret,input.apiKey,f.id),me.id,me.name,f.id);
+      db.run('UPDATE frames SET immich_url=?,api_key_enc=?,immich_user_id=?,immich_user_name=?,generation=generation+1 WHERE id=?',url,encrypt(config.secret,input.apiKey,f.id),me.id,me.name,f.id);
     });
     if (changed) service.forget(f.id);
-    return c.json(appFrame(db.frame(f.id)!));
+    return c.json({...appFrame(db.frame(f.id)!), validation:{missingPermissions}} satisfies SetImmichResponse);
   });
+  const appAlbum = (f: Frame, a: Awaited<ReturnType<ImmichClient['album']>>, excluded: boolean, themeId: string | null): AdminAlbum => {
+    const owner = a.albumUsers.find(u => u.role === 'owner')?.user;
+    return {id:a.id,name:a.albumName,assetCount:a.assetCount,activityEnabled:a.isActivityEnabled,
+      sharedBy:owner && owner.id !== f.immich_user_id ? {id:owner.id,name:owner.name} : null,excluded,themeId};
+  };
   app.get('/api/frames/:frameId/albums', async c => {
     const f = c.get('frame');
     const albums = await service.listAlbums(service.client(f));
+    if (db.frame(f.id)?.generation !== f.generation) throw new ApiError(409,'frame_changed');
     const old = new Map(db.albums(f.id, true).map(a => [a.id,a]));
-    return c.json(albums.map(a => ({id:a.id,name:a.albumName,assetCount:a.assetCount,activityEnabled:a.isActivityEnabled,excluded:!!old.get(a.id)?.excluded,themeId:old.get(a.id)?.theme ?? null})));
+    return c.json(albums.map(a => appAlbum(f,a,!!old.get(a.id)?.excluded,old.get(a.id)?.theme ?? null)));
   });
   app.patch('/api/frames/:frameId/albums/:albumId', async c => {
     const f = c.get('frame'), id = c.req.param('albumId'), input = await body(c,schema.albumPatch);
@@ -199,11 +270,36 @@ export function createServer(options: {config?: Config; now?: () => number; work
       db.run('UPDATE frames SET generation=generation+1 WHERE id=?',f.id);
     });
     if (old?.theme !== themeId) service.publish(f.id,{type:'control',command:{cmd:'reload'}});
-    return c.json({id,excluded,themeId});
+    return c.json(appAlbum(f,album,excluded,themeId));
   });
+  app.get('/api/frames/:frameId/birthdays', c => c.json(db.all<Birthday>(
+    'SELECT id,name,date FROM birthdays WHERE frame_id=? ORDER BY substr(date,6),name,id',c.get('frame').id)));
+  app.post('/api/frames/:frameId/birthdays', async c => {
+    const item: Birthday = {id:randomUUID(),...await body(c,schema.birthday)};
+    db.run('INSERT INTO birthdays(frame_id,id,name,date) VALUES(?,?,?,?)',c.get('frame').id,item.id,item.name,item.date);
+    return c.json(item,201);
+  });
+  app.patch('/api/frames/:frameId/birthdays/:id', async c => {
+    const input = await body(c,schema.birthdayPatch);
+    const item = db.get<Birthday>('UPDATE birthdays SET name=COALESCE(?,name),date=COALESCE(?,date) WHERE frame_id=? AND id=? RETURNING id,name,date',
+      input.name ?? null,input.date ?? null,c.get('frame').id,c.req.param('id'));
+    if (!item) throw new ApiError(404,'unknown_birthday');
+    return c.json(item);
+  });
+  app.delete('/api/frames/:frameId/birthdays/:id', c => {
+    if (!db.run('DELETE FROM birthdays WHERE frame_id=? AND id=?',c.get('frame').id,c.req.param('id')).changes) throw new ApiError(404,'unknown_birthday');
+    return c.body(null,204);
+  });
+  app.get('/api/frames/:frameId/status', c => c.json(frameStatus(c.get('frame').id)));
+  app.get('/api/frames/:frameId/sync', c => c.json(appFrame(c.get('frame')).lastSync));
   app.post('/api/frames/:frameId/sync', async c => c.json(await service.sync(c.get('frame').id)));
   app.post('/api/frames/:frameId/rotate-display-token', c => {
-    const {id} = c.get('frame'); db.run('UPDATE frames SET display_token=?,generation=generation+1 WHERE id=?',token(),id); service.disconnect(id);
+    const {id} = c.get('frame');
+    db.transaction(() => {
+      db.run('UPDATE frames SET display_token=?,generation=generation+1 WHERE id=?',token(),id);
+      db.run('DELETE FROM frame_status WHERE frame_id=?',id);
+    });
+    service.disconnect(id);
     return c.json(appFrame(db.frame(id)!));
   });
   app.post('/api/frames/:frameId/rotate-control-token', c => {
@@ -322,6 +418,18 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const file = c.req.param('file');
     if (!/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(file) || basename(file) !== file) return c.notFound();
     return fileResponse(c,join(config.kioskDist,'assets',file),getMimeType(file) ?? 'application/octet-stream');
+  });
+  const adminAsset = (c: Context, dir: string) => {
+    const file = c.req.param('file') ?? '';
+    if (!/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(file) || basename(file) !== file || file === 'index.html') return c.notFound();
+    return fileResponse(c,join(config.adminDist,dir,file),getMimeType(file) ?? 'application/octet-stream');
+  };
+  app.get('/admin-assets/assets/:file', c => adminAsset(c,'assets'));
+  app.get('/admin-assets/:file', c => adminAsset(c,''));
+  app.get('*', async c => {
+    if (/^\/(api|f|kiosk|admin-assets)(\/|$)/.test(c.req.path)) return c.notFound();
+    const index = await readFile(join(config.adminDist,'index.html'),'utf8').catch(e => { if (e.code === 'ENOENT') return null; throw e; });
+    return c.html(index ?? `<!doctype html><html lang="nn"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t('app.name')}</title><h1>${t('app.name')}</h1><p>${t('admin.notBuilt')}</p></html>`);
   });
   if (options.workers !== false) service.start();
   return {app,service};

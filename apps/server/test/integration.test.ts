@@ -7,6 +7,7 @@ import type { FrameActivity, FrameEvent, KioskConfig, PhotoActivity, ProgrammePa
 import { DEFAULT_FRAME_SETTINGS } from '@frame/shared';
 import { ALBUM, MARIT, assetId, createFakeImmich, FRAME_KEY, FRAME_USER, LIMITED_KEY, OWNER_KEY, PRIVATE_ALBUM, SECOND_ALBUM } from '@frame/fake-immich';
 import { createServer } from '../src/index.js';
+import { readConfig } from '../src/config.js';
 import { ImmichClient } from '../src/immich.js';
 
 const FIXED = Date.parse('2026-12-14T07:00:00Z');
@@ -24,8 +25,9 @@ beforeEach(async () => {
   socketServers = []; cookie = '';
   const parent = resolve('data'); await mkdir(parent,{recursive:true}); dir = await mkdtemp(join(parent,'integration-'));
   immich = await listen(createFakeImmich({admin:true}));
-  runtime = createServer({now:() => FIXED, config:{appUrl:'https://frame.example.invalid',secret:'a sample integration secret not a real credential',dataDir:dir,
-    immichUrl:immich,ancestors:"'self' https://ha.example.invalid",cacheBytes:10*1024**2,syncMs:300_000,pollMs:80,heartbeatMs:100,port:0,host:'127.0.0.1',buildId:'tests',kioskDist:join(dir,'kiosk')}});
+  runtime = createServer({now:() => FIXED, config:{...readConfig({APP_SECRET:'a sample integration secret not a real credential',
+    APP_URL:'https://frame.example.invalid',DATA_DIR:dir,IMMICH_URL:immich,HA_ORIGIN:'https://ha.example.invalid',
+    KIOSK_DIST:join(dir,'kiosk'),ADMIN_DIST:join(dir,'admin'),ACTIVITY_POLL_MS:'100', BUILD_ID:'tests'}),heartbeatMs:100}});
   origin = await listen(runtime.app);
 });
 afterEach(async () => {
@@ -81,7 +83,10 @@ it('onboards, syncs, serves real photos, and round-trips a like and comment', as
   await call('/api/auth/onboarding',409,'POST',{username:'another',password});
   const f = await frame();
   expect(await (await call(`${f.admin}/sync`,200,'POST')).json()).toEqual({assets:57,added:0});
-  expect(await (await call(`${f.admin}/albums`,200)).json()).toEqual(expect.arrayContaining([expect.objectContaining({id:ALBUM}),expect.objectContaining({id:SECOND_ALBUM,activityEnabled:false})]));
+  expect(await (await call(`${f.admin}/albums`,200)).json()).toEqual(expect.arrayContaining([
+    expect.objectContaining({id:ALBUM,assetCount:40,sharedBy:{id:MARIT,name:'Marit'}}), expect.objectContaining({id:SECOND_ALBUM,activityEnabled:false}),
+  ]));
+  expect(await (await call(`${f.admin}/sync`,200)).json()).toEqual({at:new Date(FIXED).toISOString(),result:{assets:57,added:0},error:null});
   const config = await (await call(`${f.kiosk}/config`,200)).json() as KioskConfig;
   expect(config).toMatchObject({frameId:f.id,locale:'nn',frameUser:{id:FRAME_USER,name:'Bileteramme'},settings:DEFAULT_FRAME_SETTINGS});
   expect((await call(`/f/${f.displayToken}`,200)).headers.get('Content-Security-Policy')).toContain("frame-ancestors 'self' https://ha.example.invalid");
@@ -140,7 +145,9 @@ it('marks holdback photos new, persists kiosk reports, and streams activity and 
     expect(runtime.service.store.get('SELECT asset_id FROM shown WHERE frame_id=?',f.id)).toMatchObject({asset_id:added});
     const status = {viewport:{width:860,height:560,dpr:1},themeId:'galleriveggen',chapterId:first.id,visibleAssetIds:[added],fps:60,userAgent:'Test',evening:false};
     await call(`${f.kiosk}/status`,204,'POST',status);
-    expect(await (await call(f.admin,200)).json()).toMatchObject({status});
+    expect((await call('/api/frames',200)).headers.get('Cache-Control')).toBe('private, no-store');
+    expect(await (await call('/api/frames',200)).json()).toMatchObject([{id:f.id}]);
+    expect(await (await call(`${f.admin}/status`,200)).json()).toMatchObject({...status,receivedAt:new Date(FIXED).toISOString()});
     const comment = 'Ny helsing frå Marit';
     await call('/__fake/add-activity',201,'POST',{albumId:ALBUM,assetId:added,type:'comment',comment}, {},immich);
     expect(await sse.next('activity')).toMatchObject({type:'activity',activity:{type:'comment',comment,isMine:false},asset:{id:added,src:`${f.kiosk}/photo/${added}`}});
@@ -154,11 +161,21 @@ it('marks holdback photos new, persists kiosk reports, and streams activity and 
   } finally { await sse.close(); }
 });
 
-it('shows a missing Immich permission without exposing the key', async () => {
-  await onboard(); const f = await frame(LIMITED_KEY);
-  expect(await (await call(`${f.admin}/sync`,403,'POST')).json()).toEqual({error:'immich_error',detail:'Missing required permission: asset.read'});
-  const saved = await (await call(f.admin,200)).text();
-  expect(saved).toContain('Missing required permission: asset.read'); expect(saved).not.toContain(LIMITED_KEY);
+it('aggregates missing scopes before saving a key, keeps the working key, and persists sync errors', async () => {
+  await onboard(); const f = await frame();
+  const put = async (apiKey: string, status: number) => (await call(`${f.admin}/immich`,status,'PUT',{apiKey})).text();
+  const savedKey = runtime.service.store.frame(f.id)?.api_key_enc;
+  const result = await put(LIMITED_KEY,403);
+  expect(JSON.parse(result)).toEqual({error:'immich_missing_permissions',missingPermissions:['asset.read','activity.delete','person.read']});
+  expect(result).not.toContain(LIMITED_KEY);
+  const invalid = await put('not-a-valid-key',400);
+  expect(invalid).not.toContain('not-a-valid-key');
+  expect(runtime.service.store.frame(f.id)?.api_key_enc).toBe(savedKey);
+  expect(await (await call(`${f.admin}/sync`,200,'POST')).json()).toEqual({assets:57,added:0});
+  expect(await new ImmichClient(immich,FRAME_KEY).activities(ALBUM)).toEqual([]);
+  const empty = await (await call('/api/frames',201,'POST',{name:'Empty'})).json() as {id:string};
+  await call(`/api/frames/${empty.id}/sync`,409,'POST');
+  expect(await (await call(`/api/frames/${empty.id}/sync`,200)).json()).toEqual({at:new Date(FIXED).toISOString(),result:null,error:'immich_not_configured'});
 });
 
 it('protects admin APIs, validates settings, enforces exclusions, rotates tokens and rate-limits login', async () => {
@@ -172,8 +189,11 @@ it('protects admin APIs, validates settings, enforces exclusions, rotates tokens
   await call(`${f.admin}/albums/${SECOND_ALBUM}`,200,'PATCH',{themeId:'kino'});
   expect(await (await call(`${f.kiosk}/config`,200)).json()).toMatchObject({albumThemes:{[SECOND_ALBUM]:'kino'}});
   await call(`${f.admin}/rotate-display-token`,200,'POST'); await call(`${f.kiosk}/config`,404);
-  await call(`${f.admin}/rotate-control-token`,200,'POST');
+  const rotated = await (await call(`${f.admin}/rotate-control-token`,200,'POST')).json() as {controlToken:string;controlYaml:string};
+  expect(rotated.controlYaml).toContain(`url: "https://frame.example.invalid/api/control/${f.id}"`);
+  expect(rotated.controlYaml).toContain(`authorization: "Bearer ${rotated.controlToken}"`);
   await call(`/api/control/${f.id}`,401,'POST',{cmd:'next'},{Authorization:`Bearer ${f.controlToken}`});
+  await call(`/api/control/${f.id}`,204,'POST',{cmd:'next'},{Authorization:`Bearer ${rotated.controlToken}`});
   await call('/api/users',201,'POST',{username:'viewer',password});
   const login = await call('/api/auth/login',200,'POST',{username:'viewer',password});
   cookie = login.headers.get('set-cookie')!.split(';')[0]!;
@@ -193,8 +213,8 @@ it('models v3.4.2 paging and owner-only people in the fake, with membership enfo
   expect((await owner.asset(assetId(0))).people?.length).toBeGreaterThan(0);
   expect((await viewer.albums()).map(a => a.id)).toEqual([ALBUM,SECOND_ALBUM]);
   expect((await owner.albums()).map(a => a.id)).toContain(PRIVATE_ALBUM);
-  await expect(viewer.activities(PRIVATE_ALBUM)).rejects.toMatchObject({status:404});
-  await expect(viewer.createActivity({albumId:PRIVATE_ALBUM,type:'like'})).rejects.toMatchObject({status:403});
+  await expect(viewer.activities(PRIVATE_ALBUM)).rejects.toMatchObject({status:400});
+  await expect(viewer.createActivity({albumId:PRIVATE_ALBUM,type:'like'})).rejects.toMatchObject({status:400});
 });
 
 it('serves a built kiosk and its assets, and keeps SSE alive with heartbeat comments', async () => {
@@ -216,4 +236,92 @@ it('serves a built kiosk and its assets, and keeps SSE alive with heartbeat comm
     }
     expect(stream).toContain(': connected\n\n');
   } finally { await reader.cancel(); }
+});
+
+it('serves the admin SPA shell and namespaced assets with CSP, not for unknown API URLs', async () => {
+  expect(await (await call('/',200)).text()).toContain('Administrasjonssida er ikkje bygd');
+  const dist = join(dir,'admin');
+  await mkdir(join(dist,'assets'),{recursive:true});
+  await writeFile(join(dist,'index.html'),'<!doctype html><title>Built admin</title>');
+  await writeFile(join(dist,'assets','admin-abc.js'),'export const started = true;');
+  for (const path of ['/','/onboarding','/frames/example/albums']) {
+    const html = await call(path,200);
+    expect(await html.text()).toContain('<title>Built admin</title>');
+    const csp = html.headers.get('Content-Security-Policy');
+    for (const directive of ["script-src 'self'", "img-src 'self' data: blob:", "connect-src 'self'", "frame-ancestors 'self' https://ha.example.invalid"]) expect(csp).toContain(directive);
+  }
+  expect((await call('/admin-assets/assets/admin-abc.js',200)).headers.get('content-type')).toMatch(/javascript/);
+  await call('/admin-assets/assets/missing.js',404);
+  await call('/admin-assets/assets/%2E%2E%2Findex.html',404);
+  await call('/api/missing',404);
+  expect((await call('/f/example',200)).headers.get('Content-Security-Policy')).toContain("frame-ancestors 'self' https://ha.example.invalid");
+});
+
+it('protects the last admin and scopes frame and birthday changes by owner', async () => {
+  await onboard();
+  const adminCookie = cookie;
+  const {id:adminId} = await (await call('/api/auth/me',200)).json();
+  expect(await (await call(`/api/users/${adminId}`,409,'PATCH',{role:'user'})).json()).toEqual({error:'last_admin'});
+  expect(await (await call(`/api/users/${adminId}`,409,'DELETE')).json()).toEqual({error:'last_admin'});
+  const {id:ownerId} = await (await call('/api/users',201,'POST',{username:'owner',password})).json();
+  const ownerSession = await call('/api/auth/login',200,'POST',{username:'owner',password},{Cookie:''});
+  const ownerCookie = ownerSession.headers.get('set-cookie')!.split(';')[0]!;
+  const ownerHeaders = {Cookie:ownerCookie};
+  const {id:otherId} = await (await call('/api/frames',201,'POST',{name:'Admin frame'})).json();
+  const {id} = await (await call('/api/frames',201,'POST',{name:'Owner frame'},ownerHeaders)).json();
+  const framePath = `/api/frames/${id}`, birthdays = `${framePath}/birthdays`;
+  expect(await (await call('/api/frames',200,'GET',undefined,ownerHeaders)).json()).toMatchObject([{id,ownerId}]);
+  expect(await (await call('/api/frames',200)).json()).toHaveLength(2);
+  expect(await (await call(framePath,200,'PATCH',{name:'New name'},ownerHeaders)).json()).toMatchObject({name:'New name'});
+  await call(birthdays,400,'POST',{name:'Kim',date:'2023-02-29'},ownerHeaders);
+  const birthday = await (await call(birthdays,201,'POST',{name:'Kim',date:'2024-02-29'},ownerHeaders)).json();
+  await call(`/api/frames/${otherId}/birthdays`,404,'GET',undefined,ownerHeaders);
+  await call(`/api/frames/${otherId}/birthdays/${birthday.id}`,404,'PATCH',{name:'Else'});
+  expect(await (await call(`${birthdays}/${birthday.id}`,200,'PATCH',{name:'Kaj'})).json()).toEqual({...birthday,name:'Kaj'});
+  expect(await (await call(birthdays,200)).json()).toEqual([{...birthday,name:'Kaj'}]);
+  await call(`${birthdays}/${birthday.id}`,204,'DELETE',undefined,ownerHeaders);
+  expect(await (await call(birthdays,200)).json()).toEqual([]);
+  await call(`/api/users/${ownerId}`,200,'PATCH',{role:'admin'});
+  await call(`/api/users/${adminId}`,200,'PATCH',{role:'user'},ownerHeaders);
+  await call('/api/users',403,'GET',undefined,{Cookie:adminCookie});
+  await call(`/api/users/${adminId}`,204,'DELETE',undefined,ownerHeaders);
+  await call(`/api/frames/${otherId}`,404,'GET',undefined,ownerHeaders);
+  await call(framePath,204,'DELETE',undefined,ownerHeaders);
+  await call(framePath,404,'GET',undefined,ownerHeaders);
+});
+
+it('checks browser origins, changes a local password, and invalidates all previous sessions', async () => {
+  await call('/api/auth/onboarding',403,'POST',{username:'admin',password},{Origin:'null'});
+  await onboard();
+  const login = '/api/auth/login', update = '/api/auth/password';
+  const oldCookie = cookie;
+  await call('/api/auth/logout',403,'POST',undefined,{'Sec-Fetch-Site':'cross-site'});
+  await call(update,401,'PUT',{currentPassword:'wrong password',newPassword:'new longer password'});
+  const next = {currentPassword:password,newPassword:'new longer password'};
+  const updated = await call(update,204,'PUT',next,{Origin:'https://frame.example.invalid'});
+  cookie = updated.headers.get('set-cookie')!.split(';')[0]!;
+  await call('/api/auth/me',401,'GET',undefined,{Cookie:oldCookie});
+  await call('/api/auth/me',200);
+  await call(login,401,'POST',{username:'admin',password});
+  await call(login,200,'POST',{username:'admin',password:next.newPassword});
+});
+
+it('buckets login attempts by IP and username; only trusts forwarding from a configured proxy', async () => {
+  const login = '/api/auth/login', body = {username:'viewer',password:'invalid password'};
+  for (let i = 0; i < 8; i++) await call(login,401,'POST',body,{'X-Forwarded-For':`192.0.2.${i+1}`});
+  await call(login,429,'POST',body,{'X-Forwarded-For':'192.0.2.99'});
+  const proxy = createServer({workers:false,config:readConfig({TRUST_PROXY:'true',APP_URL:'http://frame.example.invalid',
+    APP_SECRET:'sample proxy secret; not a real credential',DATA_DIR:join(dir,'proxy')})});
+  try {
+    const local = await listen(proxy.app);
+    const from = (ip: string) => ({'X-Forwarded-For':ip,'X-Forwarded-Proto':'https'});
+    const r = await call('/api/auth/onboarding',201,'POST',{username:'admin',password},from('192.0.2.2'),local);
+    expect(r.headers.get('set-cookie')).toMatch(/Secure/);
+    for (let i = 0; i < 8; i++) await call(login,401,'POST',body,from('192.0.2.10'),local);
+    await call(login,429,'POST',{...body,username:'VIEWER'},from('192.0.2.10'),local);
+    await call(login,401,'POST',{...body,username:'someone-else'},from('192.0.2.10'),local);
+    await call(login,401,'POST',body,from('192.0.2.11'),local);
+    const plain = await call(login,200,'POST',{username:'admin',password},{'X-Forwarded-Proto':'http'},local);
+    expect(plain.headers.get('set-cookie')).not.toMatch(/; Secure/);
+  } finally { await proxy.service.close(); }
 });

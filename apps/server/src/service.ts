@@ -77,7 +77,7 @@ export class FrameService {
       if (!f) throw new ApiError(404, 'unknown_frame');
       job = this.doSync(f).catch(e => {
         const detail = e instanceof ImmichError || e instanceof ApiError ? e.message : 'Could not sync the frame';
-        this.store.run('UPDATE frames SET sync_error=? WHERE id=? AND generation=?', detail, id, f.generation);
+        this.store.run('UPDATE frames SET sync_error=?,sync_finished_at=?,sync_result=NULL WHERE id=? AND generation=?', detail,this.now(),id,f.generation);
         throw e;
       }).finally(() => this.syncs.delete(id));
       this.syncs.set(id, job);
@@ -113,7 +113,7 @@ export class FrameService {
       }
     }
     const now = this.now(), initial = frame.synced_at === null, added = new Map<string | null, number>();
-    db.transaction(() => {
+    const result = db.transaction(() => {
       if (db.frame(id)?.generation !== frame.generation) throw new ApiError(409, 'frame_changed');
       db.run('UPDATE frame_albums SET visible=0 WHERE frame_id=?', id);
       for (const a of albums) db.run(`INSERT INTO frame_albums(frame_id,id,name,activity_enabled) VALUES (?,?,?,?)
@@ -132,12 +132,14 @@ export class FrameService {
         const baseline = db.run('INSERT OR IGNORE INTO activity_seen VALUES(?,?,?)', id, albumId, 'baseline');
         if (baseline.changes) for (const item of items) db.run('INSERT OR IGNORE INTO activity_seen VALUES(?,?,?)', id, albumId, item.id);
       }
-      db.run('UPDATE frames SET synced_at=?,sync_error=NULL WHERE id=?', now, id);
+      const counts = {assets: assets.size, added: [...added.values()].reduce((a,b) => a+b,0)};
+      db.run('UPDATE frames SET synced_at=?,sync_finished_at=?,sync_result=?,sync_error=NULL WHERE id=?', now,now,JSON.stringify(counts),id);
       db.run('DELETE FROM shown WHERE frame_id=? AND at<?', id, now - 7 * 86_400_000);
       db.run('DELETE FROM activity_seen WHERE frame_id=? AND album_id IN (SELECT id FROM frame_albums WHERE frame_id=? AND (visible=0 OR excluded=1 OR activity_enabled=0))', id, id);
+      return counts;
     });
     for (const [uploaderName, count] of added) this.publish(id, {type:'new_photos', count, uploaderName});
-    return {assets: assets.size, added: [...added.values()].reduce((a,b) => a+b,0)};
+    return result;
   }
   poll(id: string) {
     let job = this.polls.get(id);

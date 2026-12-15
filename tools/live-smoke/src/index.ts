@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
 import { createServer } from '@frame/server';
+import { readConfig } from '../../../apps/server/src/config.js';
 import type { FrameActivity, PhotoActivity, ProgrammePage } from '@frame/shared';
 import { requests } from './http.js';
 
@@ -20,8 +21,8 @@ async function main() {
   await mkdir(data,{recursive:true,mode:0o700});
   const dir = await mkdtemp(join(data,'live-smoke-'));
   try {
-    const {app,service} = createServer({allowedAlbums:[albumId], workers:false, config:{appUrl:'http://127.0.0.1',secret:secret(),dataDir:dir,
-      immichUrl:immich,ancestors:"'self'",cacheBytes:8*1024**2,syncMs:300_000,pollMs:60_000,heartbeatMs:25_000,port:0,host:'127.0.0.1',buildId:'live-smoke',kioskDist:join(dir,'kiosk')}});
+    const {app,service} = createServer({allowedAlbums:[albumId], workers:false, config:readConfig({APP_URL:'http://127.0.0.1',APP_SECRET:secret(),DATA_DIR:dir,
+      IMMICH_URL:immich,IMAGE_CACHE_MB:'8',BUILD_ID:'live-smoke',KIOSK_DIST:join(dir,'kiosk')})});
     const server = serve({fetch:app.fetch,hostname:'127.0.0.1',port:0});
     try {
       if (!server.listening) await new Promise<void>((resolve,reject) => {server.once('listening',resolve); server.once('error',reject);});

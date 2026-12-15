@@ -13,9 +13,10 @@
 ## Server (`apps/server`)
 - **Config:** env vars (`APP_URL`, `APP_SECRET`, `DATA_DIR`, `IMMICH_URL` default, `AUTH_MODE`, `OIDC_*`,
   `FRAME_ANCESTORS`, `IMAGE_CACHE_MB`, `ACTIVITY_POLL_MS`). `IMMICH_ALBUM_IDS` optionally limits the
-  server to a comma-separated list of album UUIDs, used to isolate the live test fixture.
+  server to a comma-separated list of album UUIDs, used to isolate the live test fixture. See
+  [deployment](deployment.md) for the complete env reference.
 - **DB** (`node:sqlite`, WAL, migrations in code): `users`, `sessions`, `oidc_pending`, `frames`,
-  `frame_albums`, `assets`, `album_assets`, `people`, `shown`, `frame_status`, `activity_seen`.
+  `frame_albums`, `assets`, `album_assets`, `people`, `birthdays`, `shown`, `frame_status`, `activity_seen`.
   - `frames` holds `immich_url`, `api_key_enc` (AES-GCM) and `settings` (JSON validated by zod, matching
     `FrameSettings` in `packages/shared`).
 - **Immich client:** typed from the spec snapshot. Pagination follows `docs/immich-api.md`. Has timeouts,
@@ -71,6 +72,65 @@ and the kiosk resolves the token client-side. Static assets are served from `/ki
 
 Dev: `npm run dev` runs the server on :3000 and the kiosk on Vite :5174, which proxies `/api` to :3000.
 The fake Immich runs on :3901.
+
+## Admin HTTP API
+
+JSON contracts are exported by `@frame/shared` and `@frame/shared/admin` (`packages/shared/src/admin.ts`).
+All routes in the table use the `/api` prefix. The authenticated routes use the same-origin
+`frame_session` cookie. JSON bodies require `Content-Type: application/json`. Errors use
+`AdminApiError` (`{error, detail?, missingPermissions?}`); successful 204s have no body. `401
+login_required` means the UI should show login. `403 admin_required` means the current session has no
+admin access. Frame routes return `404 unknown_frame` for both inaccessible and nonexistent frames.
+
+| Method & path | Body / query | Returns |
+|---|---|---|
+| `GET /health` | Public | `{ok: true, buildId}` |
+| `GET /auth/onboarding` | Public | `OnboardingStatus` (`required`, available login methods, SSO start URL and button label) |
+| `POST /auth/onboarding` | `Credentials`; local or both on an empty install | 201 `AdminUser` and session cookie |
+| `POST /auth/login` | `Credentials` | `AdminUser` and session cookie; 429 when rate limited |
+| `POST /auth/logout` | – | 204; clears this app session (not the IdP session) |
+| `GET /auth/me` | Session | `AdminUser` (`id`, `username`, `role`, `authProvider`) |
+| `PUT /auth/password` | `ChangePasswordRequest`; own local account | 204; rotates this session and revokes the others |
+| `GET /auth/oidc/start` | Public; top-level navigation from the SSO button | 302 to IdP with PKCE; sets short-lived callback cookie |
+| `GET /auth/oidc/callback` | IdP redirect with `code` and `state` | 302 to `/` with session cookie, 403 `oidc_access_denied`, or 400 `invalid_oidc_flow` |
+| `GET /users` | Admin | `AdminUser[]` |
+| `POST /users` | `CreateUserRequest`; admin | 201 `AdminUser`; creates a local account |
+| `PATCH /users/{id}` | `UpdateUserRequest`; admin | `AdminUser`; 409 `last_admin` for forbidden demotion |
+| `DELETE /users/{id}` | Admin | 204; removes user, sessions and owned frames; 409 for last admin or self-delete |
+| `GET /themes` | Session | `AdminTheme[]` (`id`, `name`, `role`, `tone`) |
+| `GET /frames` | Session | `AdminFrame[]`; all for admins, own for other users |
+| `POST /frames` | `CreateFrameRequest` | 201 `AdminFrame`, owned by the caller |
+| `GET /frames/{frameId}` | Frame access | `AdminFrame`, including settings, live status, sync, display and HA details |
+| `PATCH /frames/{frameId}` | `UpdateFrameRequest` (name and/or full `FrameSettings`) | `AdminFrame` |
+| `DELETE /frames/{frameId}` | Frame access | 204; invalidates display and control tokens |
+| `PUT /frames/{frameId}/immich` | `SetImmichRequest` (API key, optional URL override) | `SetImmichResponse` (`AdminFrame` plus `validation`); 403 `immich_missing_permissions` with `missingPermissions`; does not save rejected credentials |
+| `GET /frames/{frameId}/albums` | Frame access; key required | `AdminAlbum[]` visible to the Immich frame user; `sharedBy` is the owner if different from the frame user |
+| `PATCH /frames/{frameId}/albums/{albumId}` | `UpdateAlbumRequest` (`excluded`, `themeId`; `null` clears override) | Updated `AdminAlbum` |
+| `GET /frames/{frameId}/birthdays` | Frame access | `Birthday[]`, ordered by month/day then name |
+| `POST /frames/{frameId}/birthdays` | `BirthdayInput` (`name`, calendar `date` as `YYYY-MM-DD`) | 201 `Birthday` |
+| `PATCH /frames/{frameId}/birthdays/{id}` | `UpdateBirthdayRequest` (at least one field) | Updated `Birthday` |
+| `DELETE /frames/{frameId}/birthdays/{id}` | Frame access | 204 |
+| `POST /frames/{frameId}/rotate-display-token` | Frame access | `AdminFrame` with new `displayUrl` and `displayToken`; closes existing kiosk SSE |
+| `POST /frames/{frameId}/rotate-control-token` | Frame access | `AdminFrame` with new `controlToken` and `controlYaml` |
+| `GET /frames/{frameId}/status` | Frame access | `LiveFrameStatus` (`receivedAt`, viewport, theme, chapter, visible asset IDs, fps, user agent, evening) or `null` |
+| `GET /frames/{frameId}/sync` | Frame access | `SyncResult` (`at` and either `result` or `error`) or `null` before a recorded attempt |
+| `POST /frames/{frameId}/sync` | Frame access | `SyncCounts` (`assets`, `added`) once complete; concurrent requests join the same sync |
+| `POST /control/{frameId}` | `ControlCommand`, `Authorization: Bearer <controlToken>` | 204; no session cookie needed |
+
+- `AdminFrame.syncedAt` is the last **successful** sync; `lastSync.at` is the last recorded attempt,
+  including failures. Birthdays are stored but not used for programme selection until Phase 3.
+- The key is never returned. Use `REQUIRED_IMMICH_PERMISSIONS` for the checklist and
+  `{immichUrl}/user-settings?isOpen=api-keys` for the deep link. Omitting `url` uses the frame's existing
+  URL or the `IMMICH_URL` default. Only admins can set a different network destination. Treat display
+  and control tokens and their URLs/YAML as secrets. `controlYaml` is a ready-to-use next-photo
+  `rest_command` example; change the command payload as needed.
+- Built-in theme choices come from `BUILT_IN_THEMES`; the server test compares the list against all
+  built-in manifests. Add the new theme to the kiosk loader and this registry when shipping one.
+- The admin SPA shell comes from `apps/admin/dist/index.html` at `/` and client routes (e.g.
+  `/onboarding`, `/frames/{id}`); if not built, the server serves a minimal Nynorsk placeholder.
+  Set Vite `base: '/admin-assets/'` (default `build.assetsDir: 'assets'`); browser routes stay rooted at `/`,
+  and API fetches use absolute `/api/...` URLs. `/api`, `/f`, `/kiosk`, and `/admin-assets` are reserved;
+  unknown requests in those namespaces do not fall back to the SPA.
 
 ## Kiosk (`apps/kiosk`)
 - Vanilla TS. It boots from `/f/{token}`:

@@ -15,7 +15,8 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0
 export const MARIT = uuid(1), FRAME_USER = uuid(2), ALBUM = uuid(3), SECOND_ALBUM = uuid(4);
 export const assetId = (index: number) => uuid(100 + index);
 export const PRIVATE_ALBUM = uuid(7);
-export const FRAME_KEY = 'fake-frame-key', OWNER_KEY = 'fake-owner-key', LIMITED_KEY = 'fake-no-asset-read';
+export const LIMITED_KEY = 'fake-limited-key';
+export const FRAME_KEY = 'fake-frame-key', OWNER_KEY = 'fake-owner-key';
 export const PERMISSIONS = ['user.read', 'album.read', 'asset.read', 'asset.view', 'activity.read', 'activity.create', 'activity.delete', 'person.read'];
 const user = (id: string, name: string): S['UserResponseDto'] => ({ id, name, email: `${id}@example.invalid`, profileImagePath: '', avatarColor: 'primary', profileChangedAt: fixed });
 const marit = user(MARIT, 'Marit'), frame = user(FRAME_USER, 'Bileteramme');
@@ -27,7 +28,7 @@ type Identity = { id: string; permissions: readonly string[] };
 
 export function createFakeImmich(options: {admin?: boolean} = {}) {
   const app = new Hono();
-  const keys = new Map<string, Identity>([[FRAME_KEY, {id: FRAME_USER, permissions: PERMISSIONS}], [OWNER_KEY, {id: MARIT, permissions: PERMISSIONS}], [LIMITED_KEY, {id: FRAME_USER, permissions: PERMISSIONS.filter(p => p !== 'asset.read') }]]);
+  const keys = new Map<string, Identity>([[FRAME_KEY, {id: FRAME_USER, permissions: PERMISSIONS}], [OWNER_KEY, {id: MARIT, permissions: PERMISSIONS}], [LIMITED_KEY, {id: FRAME_USER, permissions: PERMISSIONS.filter(p => !['asset.read','activity.delete','person.read'].includes(p))}]]);
   const albums = new Map<string, Album>();
   const activity = new Map<string, Activity>();
   const photos = new Map<string, S['AssetResponseDto']>(fixtures.map((f, i) => [assetId(i), {
@@ -92,15 +93,16 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     const id = c.req.param('id')!, x = photos.get(id);
     return x && visible(id, who(c)) ? c.json({...x, owner: marit, people: x.ownerId === who(c).id ? x.people : []}) : c.json({message: 'Asset not found'}, 404);
   });
+  app.get('/api/people', auth('person.read'), c => c.json({people:[], total:0, hidden:0, hasNextPage:false}));
   app.get('/api/assets/:id/thumbnail', auth('asset.view'), async c => {
     const id = c.req.param('id')!, x = photos.get(id);
-    if (!x || !visible(id, who(c))) return c.json({message: 'Asset not found'}, 404);
+    if (!x || !visible(id, who(c))) return c.json({message: 'Not found or no asset.view access'}, 400);
     if (c.req.query('size') !== 'preview') return c.json({message: 'Only preview is supported'}, 400);
     return c.body(await jpg(new URL(`photos/${x.originalFileName}`, assetsDir)), 200, {'Content-Type': 'image/jpeg'});
   });
   app.get('/api/activities', auth('activity.read'), c => {
     const q = c.req.query(), a = albums.get(q.albumId ?? '');
-    if (!a || !member(a, who(c).id)) return c.json({message: 'Album not found'}, 404);
+    if (!a || !member(a, who(c).id)) return c.json({message: 'Not found or no album.read access'}, 400);
     if (!a.enabled) return c.json({message: 'Activity disabled'}, 403);
     return c.json([...activity.values()].filter(r => r.albumId === a.id && (!q.assetId || q.assetId === r.assetId) && (!q.type || q.type === r.type) && (!q.level || q.level === (r.assetId ? 'asset' : 'album')) && (!q.userId || q.userId === r.user.id)).map(strip));
   });
@@ -108,11 +110,11 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     const b = await c.req.json<S['ActivityCreateDto']>();
     if (!(b.type === 'like' || (b.type === 'comment' && typeof b.comment === 'string' && b.comment.trim()))) return c.json({message: 'Invalid activity'}, 400);
     const row = create(b, users.get(who(c).id)!);
-    return row ? c.json(strip(row), 201) : c.json({message: 'Activity disabled or not in album'}, 403);
+    return row ? c.json(strip(row), 201) : c.json({message: 'Not found or no activity.create access'}, 400);
   });
   app.delete('/api/activities/:id', auth('activity.delete'), c => {
     const id = c.req.param('id')!, row = activity.get(id);
-    if (!row) return c.json({message: 'Activity not found'}, 404);
+    if (!row) return c.json({message: 'Not found or no activity.delete access'}, 400);
     const a = albums.get(row.albumId);
     if (!a?.enabled || !member(a, who(c).id) || row.user.id !== who(c).id) return c.json({message: 'Cannot delete activity'}, 403);
     activity.delete(id); return c.body(null, 204);

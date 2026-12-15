@@ -1,10 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import type { components, paths } from '@frame/immich-types';
+import { REQUIRED_IMMICH_PERMISSIONS, type ImmichPermission } from '@frame/shared';
 import { setTimeout as delay } from 'node:timers/promises';
 type S = components['schemas'];
 type Json200<P extends keyof paths, M extends keyof paths[P]> = paths[P][M] extends {responses: {200: {content: {'application/json': infer T}}}} ? T : never;
 
 export class ImmichError extends Error {
-  constructor(public readonly status: number, message: string) { super(message); }
+  constructor(public readonly status: number, message: string, readonly missingPermissions: ImmichPermission[] = [], readonly noObjectAccess = false) { super(message); }
 }
 export async function* paginate<T>(load: (paging: {page?: number; cursor?: string}) => Promise<{items: T[]; nextCursor: string | null; nextPage: string | null}>) {
   let paging: {page?: number; cursor?: string} = {page: 1};
@@ -34,13 +36,19 @@ export class ImmichClient {
           const r = await fetch(`${this.base.replace(/\/+$/, '')}/api${path}`, {method, redirect: 'error', signal: AbortSignal.timeout(12_000),
             headers: {'x-api-key': this.key, ...(body === undefined ? {} : {'Content-Type': 'application/json'})}, body: body === undefined ? undefined : JSON.stringify(body)});
           if (!r.ok) {
-            let permission: string | undefined;
-            if (r.status === 403) {
+            let permissions: ImmichPermission[] = [], noObjectAccess = false;
+            if (r.status === 403 || r.status === 400) {
               const payload: {message?: unknown} | null = await r.json().catch(() => null);
               const msgs = Array.isArray(payload?.message) ? payload.message : [payload?.message];
-              permission = msgs.flatMap(m => typeof m === 'string' ? m.match(/Missing required permission: ([a-z_]+\.[a-z_]+)/i)?.[1] ?? [] : [])[0];
+              const messages = msgs.filter((m): m is string => typeof m === 'string');
+              if (r.status === 403) {
+                const reported = messages.flatMap(m => [...m.matchAll(/Missing required permission: ([a-z_]+\.[a-z_]+)/ig)].map(p => p[1]?.toLowerCase()));
+                permissions = REQUIRED_IMMICH_PERMISSIONS.filter(p => reported.includes(p));
+              } else {
+                noObjectAccess = messages.some(m => /^Not found or no (album\.read|asset\.view|activity\.(create|delete)) access$/.test(m));
+              }
             } else await r.body?.cancel();
-            throw new ImmichError(r.status, permission ? `Missing required permission: ${permission}` : `Immich returned HTTP ${r.status}`);
+            throw new ImmichError(r.status, permissions.length ? `Missing required permission: ${permissions.join(', ')}` : `Immich returned HTTP ${r.status}`, permissions, noObjectAccess);
           }
           return await consume(r);
         } catch (e) {
@@ -93,4 +101,35 @@ export class ImmichClient {
   }
   createActivity(body: S['ActivityCreateDto']) { return this.json<S['ActivityResponseDto']>('/activities', 'POST', body); }
   deleteActivity(id: string) { return this.request(`/activities/${encodeURIComponent(id)}`, async () => undefined, 'DELETE'); }
+  async validateKey() {
+    const absent = randomUUID();
+    // v3.4.2 checks API-key scope before resource access. Use fresh nonexistent IDs for the
+    // mutating probes, so no likes, comments or other objects can be changed by validation.
+    const deniedProbe = async (path: string, method = 'GET', body?: unknown) => {
+      try { await this.request(path, async r => { await r.body?.cancel(); }, method, body); }
+      catch (e) { if (e instanceof ImmichError && e.noObjectAccess) return; throw e; }
+      throw new ImmichError(502, 'Unexpected success probing an absent Immich resource');
+    };
+    const me = this.me();
+    const results = await Promise.allSettled([
+      me, this.albums(), this.json('/search/metadata','POST',{size:1, page:1, withExif:true, withPeople:true, type:'IMAGE'},true),
+      deniedProbe(`/assets/${absent}/thumbnail?size=preview`), deniedProbe(`/activities?albumId=${absent}`),
+      deniedProbe('/activities','POST',{albumId:absent,type:'like'}), deniedProbe(`/activities/${absent}`,'DELETE'),
+      this.request('/people?size=1',async r => { await r.body?.cancel(); }),
+    ]);
+    const scopes = new Set<ImmichPermission>();
+    let other: ImmichError | undefined;
+    for (const item of results) if (item.status === 'rejected') {
+      if (!(item.reason instanceof ImmichError)) throw item.reason;
+      if (!item.reason.missingPermissions.length) other ??= item.reason;
+      for (const scope of item.reason.missingPermissions) scopes.add(scope);
+    }
+    if (other?.status === 401) throw other;
+    const missingPermissions = REQUIRED_IMMICH_PERMISSIONS.filter(scope => scopes.has(scope));
+    if (missingPermissions.length) return {missingPermissions, me:null};
+    if (other) throw other;
+    const user = await me;
+    if (typeof user?.id !== 'string' || !user.id || typeof user.name !== 'string') throw new ImmichError(502,'Immich returned an invalid user');
+    return {missingPermissions, me:{id:user.id,name:user.name}};
+  }
 }
