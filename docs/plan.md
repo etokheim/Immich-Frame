@@ -93,6 +93,13 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
   caption column, `new` chapters padded with old photos and repeated too often. Fixes in progress (1b),
   plus full-stack Playwright e2e and live e2e.
 
+- 2026-12-15: 1b fixes, Phase 2 (admin API + UI, OIDC, Docker, CI), Phase 3 collections and Phase 4 HA
+  control merged; PR #2 merged to `master` (5eead91) with CI green. Fixed along the way: stuck ink
+  transitions (superseded effect runs, animation watchdog), admin preview counted as a live screen,
+  OIDC error redirects. Kino (GL backend + evening theme) in progress on `p4-kino`.
+- Known open theme items: on-this-day edge cut at 600×800/560×560, small 560×560 focus photo, companion
+  prints in pairs sometimes undersized, near-duplicate photos can repeat within a few minutes.
+
 ## Open questions / to verify
 - ~~`people` for non-owner frame user~~ — verified: owner-only (docs/immich-api.md).
 - Real Surface Pro 2 frame rates (needs the owner).
