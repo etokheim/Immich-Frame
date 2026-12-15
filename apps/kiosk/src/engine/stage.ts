@@ -3,6 +3,7 @@ import { formatTakenDate, t, yearsAgoLabel } from "@frame/shared/i18n";
 import type {
   ActivitySummary,
   EngineServices,
+  NotificationState,
   SceneHandle,
   ThemeInstance,
   ThemeModule,
@@ -78,6 +79,8 @@ export interface ServicesDeps {
   random: () => number;
   now: () => Date;
   activity: (photo: FramePhoto) => Promise<ActivitySummary | null>;
+  notifications?: () => NotificationState;
+  openOverview?: (section?: "varsel") => void;
 }
 
 export function createServices(d: ServicesDeps): EngineServices {
@@ -103,6 +106,10 @@ export function createServices(d: ServicesDeps): EngineServices {
       return url;
     },
     activity: (photo) => d.activity(photo),
+    get notifications() {
+      return d.notifications?.() ?? { unread: 0, latest: null };
+    },
+    openOverview: (section) => d.openOverview?.(section),
     random: d.random,
     now: d.now,
     t: (key, params) => t(key, params),
