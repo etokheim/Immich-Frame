@@ -53,10 +53,40 @@ async function open(viewport: {width:number; height:number}): Promise<{context:B
   page.on('console', m => { if (m.type() === 'error' && !expectedResource.test(m.text())) errors.push(m.text()); });
   return {context, page, errors};
 }
+/**
+ * Sticky chrome (top bar, step nav, dirty save bar) is captured mid-page in full-page and tall element
+ * screenshots and looks like it covers content. Unstick it for the capture only; real overlap is
+ * asserted separately in `anchorsClearTopbar`.
+ */
+async function unstuck<T>(page: Page, capture: () => Promise<T>): Promise<T> {
+  const style = await page.addStyleTag({content:'html{scroll-behavior:auto!important}.topbar,.steps-nav,.savebar.is-dirty{position:static!important}'});
+  try { return await capture(); } finally { await style.evaluate(el => (el as Element).remove()); }
+}
 async function shot(page: Page, name: string) {
   const vp = page.viewportSize()!;
   await page.evaluate(async () => { scrollTo(0,0); await document.fonts.ready; });
-  await page.screenshot({path:join(outDir,`${vp.width}x${vp.height}`,`${name}.png`), fullPage:true, animations:'disabled'});
+  await unstuck(page,() => page.screenshot({path:join(outDir,`${vp.width}x${vp.height}`,`${name}.png`), fullPage:true, animations:'disabled'}));
+}
+/** Element capture as a clip of the full page (with sticky chrome unstuck), so no scroll-and-stabilise step. */
+async function elShot(page: Page, selector: string, name: string, timeout?: number) {
+  const vp = page.viewportSize()!;
+  const box = await page.locator(selector).evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return {x:r.left + scrollX, y:r.top + scrollY, width:r.width, height:r.height};
+  });
+  await unstuck(page,() => page.screenshot({path:join(outDir,`${vp.width}x${vp.height}`,`${name}.png`), fullPage:true, clip:box, timeout}));
+}
+/** Jumping to each setup step via its anchor leaves the step heading below the sticky top bar. */
+async function anchorsClearTopbar(page: Page) {
+  for (const id of ['immich','album','tema','skjerm','home-assistant','synk']) {
+    await page.evaluate(x => { location.hash = ''; document.getElementById(x)!.scrollIntoView({block:'start',behavior:'instant'}); }, id);
+    const gap = await page.evaluate(x => {
+      const bar = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
+      return document.querySelector(`#${x} h2`)!.getBoundingClientRect().top - bar;
+    }, id);
+    assert.ok(gap >= 0, `#${id} heading is ${-gap}px under the sticky top bar`);
+  }
+  await page.evaluate(() => scrollTo(0,0));
 }
 /** No horizontal page overflow; on failure, name the widest offenders. */
 async function noOverflow(page: Page) {
@@ -136,7 +166,10 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     frameId = page.url().split('/').pop()!;
     await page.getByRole('heading',{name:/Stova hjå mormor/}).waitFor();
     await page.getByText('Kople ramma til Immich først').waitFor();
+    // Until setup is done the header leads with the next action.
+    assert.equal(await page.locator('.next-step .next-label').textContent(),'Kople til Immich');
     await shot(page,'05-frame-new');
+    await anchorsClearTopbar(page);
 
     // Deep link and the permission checklist come from the shared contract.
     const deep = await page.getByRole('link',{name:/Opne API-nøklar i Immich/}).getAttribute('href');
@@ -150,14 +183,22 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     const missing = await page.locator('.perm-missing').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.permission));
     assert.deepEqual(missing,['asset.read','activity.delete','person.read']);
     assert.equal(await page.locator('.perm-ok').count(),5);
-    await page.locator('#immich').screenshot({path:join(outDir,'1280x800','06-immich-missing.png')});
+    // Recovery sits by the retry button: plain labels first, exact Immich names second.
+    const recovery = page.locator('.immich-form .notice-error');
+    await recovery.getByText('Legg til desse 3 løyva i Immich, og kontroller på nytt').waitFor();
+    assert.deepEqual(await recovery.locator('.missing-list li').allTextContents(),
+      ['Lese dato, stad og personar på bileta asset.read','Angre eigne likarklikk og kommentarar activity.delete','Kjenne att personar, til bursdagar person.read']);
+    await elShot(page,'#immich','06-immich-missing');
 
     // The real frame key connects and names the Immich frame user.
     await page.getByLabel('API-nøkkel').fill(FRAME_KEY);
-    await page.getByRole('button',{name:'Kontroller og lagre'}).click();
+    await page.getByRole('button',{name:'Kontroller på nytt'}).click();
     await page.getByText('Nøkkelen verkar. Ramma er kopla til som Bileteramme.').waitFor();
     await page.getByText('Tilkopla som Bileteramme').waitFor();
     assert.equal(await page.locator('.perm-ok').count(),8);
+    // After the first sync, the next step is getting the link onto the screen.
+    await page.locator('.next-step .next-label',{hasText:'Kopier lenkja til skjermen'}).waitFor();
+    await elShot(page,'.detail-head','05b-next-step');
 
     // Albums visible to the frame user, with sharer, count and the activity-off warning.
     await page.locator('.album').nth(5).waitFor();
@@ -172,7 +213,7 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     await page.getByText('5 av 6 album blir viste').waitFor();
     await page.locator('.album',{hasText:'Familiebilete'}).getByRole('combobox').selectOption('galleriveggen');
     await page.locator('.album',{hasText:'Familiebilete'}).getByText('Lagra').waitFor();
-    await page.locator('#album').screenshot({path:join(outDir,'1280x800','07-albums.png')});
+    await elShot(page,'#album','07-albums');
 
     // Theme and display settings: tempo, motion, captions → save → kiosk config reflects them.
     const tema = page.locator('#tema');
@@ -180,7 +221,7 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     await tema.getByRole('radio',{name:'Redusert'}).click();
     await tema.getByRole('switch',{name:'Tekstar'}).click();
     await tema.getByText('Du har endringar som ikkje er lagra.').waitFor();
-    await tema.screenshot({path:join(outDir,'1280x800','08-theme-dirty.png')});
+    await elShot(page,'#tema','08-theme-dirty');
     await tema.getByRole('button',{name:'Lagre'}).click();
     await tema.getByText('✓ Lagra').waitFor();
 
@@ -188,6 +229,10 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     const skjerm = page.locator('#skjerm');
     await skjerm.getByRole('button',{name:'Kopier'}).click();
     await skjerm.getByText('✓ Kopiert').waitFor();
+    // The "link is the key" warning sits in the same box as Kopier; rotating says the screen stops.
+    await skjerm.locator('.copy-group').getByText('Lenkja er sjølve nøkkelen.').waitFor();
+    await skjerm.locator('.rotate-row').getByText('sluttar å vise bilete til du gjev han den nye lenkja').waitFor();
+    await skjerm.locator('.preview-title').getByText('Direkte').waitFor();
     displayUrl = await page.evaluate(() => navigator.clipboard.readText());
     assert.equal(displayUrl,await page.locator('#display-url').textContent());
     assert.match(displayUrl,new RegExp(`^${origin}/f/[A-Za-z0-9_-]{20,}$`));
@@ -237,7 +282,7 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     await ha.getByRole('button',{name:'Vis',exact:true}).click();
     assert.match((await ha.locator('pre').textContent())!,/authorization: "Bearer [A-Za-z0-9_-]{20,}"/);
     await ha.getByRole('button',{name:'Skjul',exact:true}).click();
-    await skjerm.screenshot({path:join(outDir,'1280x800','09b-display-preview.png'),timeout:60_000});
+    await elShot(page,'#skjerm','09b-display-preview',60_000);
     // Full-page capture without the running kiosk iframe (SwiftShader makes it very slow).
     await page.reload();
     await page.getByText('Tilkopla som Bileteramme').waitFor();
@@ -275,11 +320,16 @@ test('admin: users, account and instance screens', {timeout:90_000}, async () =>
     await me.getByText('Einaste administrator').waitFor();
     assert.ok(await me.getByRole('button',{name:'Gjer til vanleg brukar'}).isDisabled());
     assert.ok(await me.getByRole('button',{name:'Slett ola'}).isDisabled());
+    // The disabled self-delete says why, and deleting sits apart from routine role changes.
+    await me.locator('.user-danger').getByText('Du kan ikkje slette din eigen konto.').waitFor();
     await page.getByLabel('Brukarnamn').fill('marit');
     const temp = await page.getByLabel('Mellombels passord').inputValue();
     assert.ok(temp.length >= 10);
     await page.getByRole('button',{name:'Lag kontoen'}).click();
     await page.getByText('Kontoen «marit» er laga.').waitFor();
+    const handoff = page.locator('.handoff');
+    await handoff.getByText('Vis berre no – kopier og gje vidare.').waitFor();
+    assert.equal(await handoff.locator('code').nth(1).textContent(),temp);
     const marit = page.locator('.user-row',{hasText:'marit'});
     await marit.getByRole('button',{name:'Gjer til administrator'}).click();
     await marit.getByText('Administrator',{exact:true}).waitFor();
@@ -323,9 +373,13 @@ test('admin: phone-width screenshots', {timeout:90_000}, async () => {
     await page.locator('.album').nth(1).waitFor();
     await shot(page,'09-frame-detail');
     await noOverflow(page);
+    // Phones fold advanced options; anchors still clear the (taller, wrapped) top bar.
+    assert.equal(await page.locator('#home-assistant details.advanced').evaluate(d => (d as HTMLDetailsElement).open),false);
+    assert.equal(await page.locator('#tema details.advanced').evaluate(d => (d as HTMLDetailsElement).open),false);
+    await anchorsClearTopbar(page);
     await page.locator('#tema').getByRole('radio',{name:'Livleg'}).click();
     await page.locator('#tema').scrollIntoViewIfNeeded();
-    await page.locator('#tema').screenshot({path:join(outDir,'390x844','08-theme-dirty.png')});
+    await elShot(page,'#tema','08-theme-dirty');
     await page.goto(`${origin}/users`);
     await page.locator('.user-row').first().waitFor();
     await shot(page,'11-users');

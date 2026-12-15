@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { AdminUser, OnboardingStatus } from "@frame/shared";
 import { api, onUnauthorized } from "./api";
 import { t } from "./i18n";
@@ -96,9 +96,24 @@ function Routes() {
   );
 }
 
+/** Publishes the sticky top bar's real height as --topbar-h so anchored sections scroll clear of it (it wraps on phones). */
+function useTopbarHeight() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const ro = new ResizeObserver(() => root.style.setProperty("--topbar-h", `${Math.ceil(el.getBoundingClientRect().height)}px`));
+    ro.observe(el);
+    return () => { ro.disconnect(); root.style.removeProperty("--topbar-h"); };
+  }, []);
+  return ref;
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const { me, signOut } = useSession();
   const { path } = useRouter();
+  const bar = useTopbarHeight();
   const items: { to: string; label: string; on: boolean }[] = [
     { to: "/", label: t("nav.frames"), on: path === "/" || path.startsWith("/frames") },
     ...(me.role === "admin" ? [
@@ -110,7 +125,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <a className="skip" href="#main">{t("nav.skip")}</a>
-      <header className="topbar">
+      <header className="topbar" ref={bar}>
         <Link to="/" className="brand" aria-label={t("app.name")}>
           <span className="brand-mark" aria-hidden="true" />
           <span className="brand-name">{t("app.name")}</span>

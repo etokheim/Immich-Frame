@@ -5,7 +5,7 @@ import { api, codeOf } from "../api";
 import { errorText, t } from "../i18n";
 import { dateProblem, nameProblem, nextAge } from "../logic";
 import { useRouter } from "../router";
-import { Button, Confirm, CopyButton, Notice, TextInput } from "../ui";
+import { Advanced, Button, Confirm, CopyButton, Notice, TextInput } from "../ui";
 import { Step } from "./FrameDetail";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -83,6 +83,7 @@ function Preview({ path }: { path: string }) {
   }, []);
   return (
     <div className="preview">
+      <h3 className="preview-title">{t("display.preview")} <span className="live-badge"><span aria-hidden="true">●</span> {t("display.live")}</span></h3>
       <div className="preview-frame" ref={box} style={{ height: 800 * scale }}>
         {on ? (
           <iframe title={t("display.preview")} src={`${path}?preview=1`} width={1280} height={800} style={{ transform: `scale(${scale})` }} />
@@ -112,17 +113,20 @@ export function DisplaySection({ frame, onFrame }: { frame: AdminFrame; onFrame:
   const path = `/f/${encodeURIComponent(frame.displayToken)}`;
   return (
     <Step n={5} id="skjerm" title={t("display.title")} lead={t("display.lead")}>
-      <div className="copy-row">
-        <span className="sr-only" id="display-url-label">{t("display.url")}</span>
-        <code id="display-url" className="url-box" aria-labelledby="display-url-label">{frame.displayUrl}</code>
-        <CopyButton text={frame.displayUrl} />
-        <a className="btn btn-quiet" href={path} target="_blank" rel="noopener noreferrer">{t("display.open")} ↗</a>
+      <div className="copy-group">
+        <div className="copy-row">
+          <span className="sr-only" id="display-url-label">{t("display.url")}</span>
+          <code id="display-url" className="url-box" aria-labelledby="display-url-label">{frame.displayUrl}</code>
+          <CopyButton text={frame.displayUrl} />
+          <a className="btn btn-quiet" href={path} target="_blank" rel="noopener noreferrer">{t("display.open")} ↗</a>
+        </div>
+        <p className="copy-warn"><span className="copy-warn-mark" aria-hidden="true">!</span><span><strong>{t("display.secretTitle")}</strong> {t("display.secret")}</span></p>
       </div>
-      <Notice tone="warn">{t("display.secret")}</Notice>
       {rotated && <Notice tone="success">{t("display.rotated")}</Notice>}
       {frame.syncedAt ? <Preview key={frame.displayToken} path={path} /> : <p className="muted-box">{t("display.previewNeedsImmich")}</p>}
-      <div className="actions start">
+      <div className="rotate-row">
         <Button variant="secondary" onClick={() => setConfirm(true)}>{t("display.rotate")}</Button>
+        <p className="hint"><strong className="rotate-effect">{t("display.rotateEffect")}</strong> {t("display.rotateHint")}</p>
       </div>
       <Confirm open={confirm} title={t("display.rotateTitle")} body={t("display.rotateBody")} confirmLabel={t("display.rotateConfirm")}
         tone="danger" onConfirm={() => void rotate()} onClose={() => setConfirm(false)} busy={busy} error={error} />
@@ -145,6 +149,7 @@ export function HaSection({ frame, onFrame }: { frame: AdminFrame; onFrame: (f: 
   };
   return (
     <Step n={6} id="home-assistant" title={t("ha.title")} lead={t("ha.lead")}>
+      <Advanced summary={t("ha.show")}>
       <div className="copy-row">
         <label className="field-label" htmlFor="control-token">{t("ha.token")}</label>
         <input id="control-token" className="mono" readOnly value={reveal ? frame.controlToken : masked} />
@@ -162,6 +167,7 @@ export function HaSection({ frame, onFrame }: { frame: AdminFrame; onFrame: (f: 
       <div className="actions start">
         <Button onClick={() => setConfirm(true)}>{t("ha.rotate")}</Button>
       </div>
+      </Advanced>
       <Confirm open={confirm} title={t("ha.rotateTitle")} body={t("ha.rotateBody")} confirmLabel={t("ha.rotateConfirm")}
         tone="danger" onConfirm={() => void rotate()} onClose={() => setConfirm(false)} busy={busy} error={error} />
     </Step>

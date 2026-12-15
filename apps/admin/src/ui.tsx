@@ -152,6 +152,30 @@ export function PageHead({ kicker, title, lead, actions }: { kicker?: ReactNode;
   );
 }
 
+export const PHONE_QUERY = "(max-width: 640px)";
+export function useMedia(query: string): boolean {
+  const [hit, setHit] = useState(() => typeof matchMedia === "function" && matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const on = () => setHit(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, [query]);
+  return hit;
+}
+
+/** Advanced options: always open on wide screens (summary hidden), folded behind a disclosure on phones. */
+export function Advanced({ summary, children, className = "" }: { summary: ReactNode; children: ReactNode; className?: string }) {
+  const phone = useMedia(PHONE_QUERY);
+  return (
+    <details className={`advanced ${className}`} open={!phone || undefined}>
+      <summary>{summary}</summary>
+      <div className="advanced-body">{children}</div>
+    </details>
+  );
+}
+
 export function Loading() {
   return <p className="loading" role="status"><span className="spinner" aria-hidden="true" /> {t("common.loading")}</p>;
 }
