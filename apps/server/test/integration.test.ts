@@ -189,6 +189,12 @@ it('previews the synced collections, uses secondary album metadata, and keeps th
   await call(`${f.admin}/albums/${BIRTHDAY_ALBUM}`,200,'PATCH',{excluded:true});
   expect((await at(quietDay)).some(c => c.kind === 'birthday')).toBe(false);
   await call(`${f.kiosk}/photo/${assetId(4)}`,200); // Still in the primary album.
+  for (const id of [SECOND_ALBUM,CHRISTMAS_ALBUM,MAY_ALBUM,TRIP_ALBUM]) {
+    await call(`${f.admin}/albums/${id}`,200,'PATCH',{excluded:true});
+  }
+  const singleAlbum = await at(quietDay,30);
+  expect(singleAlbum.some(c => c.kind === 'album_story')).toBe(false);
+  expect(singleAlbum.some(c => c.kind === 'mix')).toBe(true);
 });
 
 it('aggregates missing scopes before saving a key, keeps the working key, and persists sync errors', async () => {

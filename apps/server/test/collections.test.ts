@@ -134,6 +134,58 @@ describe('trips, album stories, and vintage', () => {
   });
 });
 
+describe('story cadence and normal-day mix', () => {
+  const normal = {...options,now:date('2026-10-01T12:00:00Z')};
+  const a = album('a','Sommaralbum','Dei lange dagane',2), b = album('b','Andre album','',1);
+  const oneAlbum = timed('a',60,'2018-01-01T12:00:00Z',48,null,[a]);
+  const twoAlbums = [...oneAlbum,...timed('b',60,'2019-01-01T12:00:00Z',48,null,[b])];
+  it('does not dress up the only source as a story, but permits a secondary source', () => {
+    expect(group('album_story',oneAlbum,normal.now)).toEqual([]);
+    expect(schedule(oneAlbum,normal).chapters.map(c => c.info.kind)).toEqual(Array(normal.count).fill('mix'));
+    expect(schedule([...oneAlbum,...fillers(20)],{...normal,count:1}).chapters[0]?.info.kind).toBe('album_story');
+    expect(schedule(oneAlbum,{...normal,includedAlbumCount:2,count:1}).chapters[0]?.info.kind).toBe('album_story');
+  });
+  it('spaces different albums by four intervening chapters and each album by three estimated hours', () => {
+    const appearances: {id:string; index:number; time:number}[] = [];
+    let elapsed = 0, index = 0;
+    schedule(twoAlbums,{...normal,count:480,onChapter(c) {
+      if (c.info.kind === 'album_story') appearances.push({id:c.info.album!.id,index,time:elapsed});
+      elapsed += 9_000 * c.photos.length;
+      index++;
+    }});
+    expect(appearances.slice(0,2).map(({id,index}) => [id,index])).toEqual([['a',0],['b',5]]);
+    const lastByAlbum = new Map<string, number>();
+    for (const [i,s] of appearances.entries()) {
+      if (i) expect(s.index - appearances[i-1]!.index).toBeGreaterThanOrEqual(5);
+      const last = lastByAlbum.get(s.id);
+      if (last !== undefined) expect(s.time - last).toBeGreaterThanOrEqual(3 * 3_600_000);
+      lastByAlbum.set(s.id,s.time);
+    }
+    for (const id of ['a','b']) expect(appearances.filter(s => s.id === id).length).toBeGreaterThan(1);
+  });
+  it('carries story gaps and cooldowns through pagination and local midnight', () => {
+    let state!: ScheduleState;
+    const first = schedule(twoAlbums,{...normal,count:1,onChapter:(_,next) => {state = next;}}).chapters[0]!;
+    const later = {...normal,now:date('2026-10-02T00:00:00+02:00'),after:first.id,count:5,state};
+    const chapters = schedule(twoAlbums,later).chapters;
+    expect(chapters.map(c => c.info.kind)).toEqual(['mix','mix','mix','mix','album_story']);
+    expect(chapters[4]?.info).toMatchObject({album:{id:'b'},subtitle:'2019'});
+    const oneOff = {...later,count:1,includedAlbumCount:2}; // Only one story-eligible album.
+    const ready: ScheduleState = {...state,lastKind:'mix',mixRemaining:0,chaptersSinceStory:4,elapsedMs:3 * 3_600_000};
+    expect(schedule(oneAlbum,{...oneOff,state:{...ready,elapsedMs:ready.elapsedMs-1}}).chapters[0]?.info.kind).toBe('mix');
+    expect(schedule(oneAlbum,{...oneOff,state:ready}).chapters[0]?.info.kind).toBe('album_story');
+  });
+  it('keeps 60–70% of normal chapters in mix when there are alternatives', () => {
+    const trip = timed('trip',14,'2019-03-02T12:00:00Z',12,null,[album('trip','Turen')]);
+    const vintage = timed('old',70,'1995-01-04T12:00:00Z',48,null);
+    const {chapters} = schedule([...twoAlbums,...trip,...vintage],{...normal,count:90});
+    const ratio = chapters.filter(c => c.info.kind === 'mix').length / chapters.length;
+    expect(ratio).toBeGreaterThanOrEqual(0.60);
+    expect(ratio).toBeLessThanOrEqual(0.70);
+    expect(chapters.every(c => !['new','birthday','occasion','on_this_day'].includes(c.info.kind))).toBe(true);
+  });
+});
+
 describe('weaving', () => {
   const past = (i: number) => `${2010+i}-12-24T12:00:00`;
   const photos = [photo('new',null,{isNew:true}),...timed('story',14,'2018-01-01T00:00:00Z',48,null,[album('a','Historia')]),
@@ -147,7 +199,7 @@ describe('weaving', () => {
     const input = {...options,recent,birthdays:[birthday]};
     const {chapters} = schedule(photos,input);
     expect(schedule(photos,input).chapters).toEqual(chapters);
-    expect(chapters.slice(0,8).map(c => c.info.kind)).toEqual(['new','birthday','occasion','on_this_day','album_story','trip','vintage','mix']);
+    expect(chapters.slice(0,11).map(c => c.info.kind)).toEqual(['new','birthday','occasion','on_this_day','album_story','mix','mix','trip','mix','mix','vintage']);
     let shown = recent;
     for (const [i,c] of chapters.entries()) {
       if (i && c.info.kind !== 'mix') expect(c.info.kind).not.toBe(chapters[i-1]?.info.kind);
@@ -163,7 +215,8 @@ describe('weaving', () => {
     const page = schedule(photos,{...input,count:5});
     const recent = page.chapters.flatMap(c => c.photos.map(p => p.id)).slice(-RECENT_SHOWN);
     const after = page.chapters.at(-1)?.id;
-    expect(schedule(photos,{...input,count:1,after,recent,state}).chapters[0]?.info.kind).toBe('trip');
+    const boundary = schedule(photos,{...input,count:3,after,recent,state});
+    expect(boundary.chapters.map(c => c.info.kind)).toEqual(['mix','mix','trip']);
     const due = {...state!,elapsedMs:state!.featureAt.birthday! + 6*3_600_000};
     expect(schedule(photos,{...input,count:1,after,state:due}).chapters[0]?.info).toMatchObject({kind:'birthday',person:{id:'second'}});
   });

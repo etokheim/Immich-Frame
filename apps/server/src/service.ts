@@ -205,7 +205,7 @@ export class FrameService {
     const recent = [...new Set([...(queued?.recent ?? []), ...reported])].slice(0, RECENT_SHOWN);
     let prev = recent;
     const page = schedule(photos, {now, zone, seed: `${f.id}:${f.generation}:${localClock(now, zone).day}`, count, after, recent, state:queued?.state,
-      birthdays, vintageBeforeYear:this.config.vintageBeforeYear,
+      birthdays, vintageBeforeYear:this.config.vintageBeforeYear, includedAlbumCount:albums.size,
       onChapter: history ? (chapter,state) => {
         prev = [...new Set([...chapter.photos.map(p => p.id), ...prev])].slice(0, RECENT_SHOWN);
         history.set(chapter.id,{recent:prev,state,generation:f.generation});

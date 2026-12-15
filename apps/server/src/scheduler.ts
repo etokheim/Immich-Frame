@@ -22,7 +22,9 @@ const NORMAL_PHOTO_MS = 9_000;
 const NEW_INTERVAL_MS = 45 * 60_000, NEW_GAP_CHAPTERS = 6;
 const featuredKinds = ['birthday', 'occasion', 'on_this_day'] as const;
 const featureInterval = {birthday:6 * 3_600_000, occasion:3 * 3_600_000, on_this_day:6 * 3_600_000};
-const rotation = ['album_story','trip','vintage','mix'] as const;
+const STORIES_INTERVAL_MS = 3 * 3_600_000, STORY_GAP_CHAPTERS = 4;
+const rotation = ['album_story','trip','vintage'] as const;
+const MIX_AFTER_SPECIALTY = 2;
 export type NewCadence = {elapsedMs: number; interveningChapters: number} | null;
 export interface ScheduleState {
   day: string;
@@ -31,7 +33,10 @@ export interface ScheduleState {
   elapsedMs: number;
   featureAt: Partial<Record<typeof featuredKinds[number],number>>;
   nextRotation: number;
+  mixRemaining: number;
   lastAlbum: string | undefined;
+  storyAt: ReadonlyMap<string, number>;
+  chaptersSinceStory: number;
   lastTrip: string | undefined;
   lastBirthday: string | undefined;
 }
@@ -67,8 +72,9 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
   // Unknown/evicted cursors cannot establish elapsed time for new photos.
   const prior = options.state;
   let cadence = prior ? prior.cadence : options.cadence === undefined ? (options.after ? {elapsedMs:0,interveningChapters:0} : null) : options.cadence;
-  let {lastKind = null, nextRotation = 0, lastAlbum, lastTrip, lastBirthday} = prior ?? {};
-  let {elapsedMs, featureAt} = prior?.day === day ? {elapsedMs:prior.elapsedMs,featureAt:{...prior.featureAt}} : {elapsedMs:0,featureAt:{} as ScheduleState['featureAt']};
+  let {lastKind = null, nextRotation = 0, mixRemaining = 0, lastAlbum, lastTrip, lastBirthday,
+    storyAt = new Map<string, number>(), chaptersSinceStory = STORY_GAP_CHAPTERS, elapsedMs = 0} = prior ?? {};
+  const featureAt: ScheduleState['featureAt'] = prior?.day === day ? {...prior.featureAt} : {};
   const chapters: Chapter[] = [];
   const recencyWeight = (x: CandidatePhoto) => {
     const taken = takenTime(x);
@@ -80,6 +86,10 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
     const available = new Map<Candidate, CandidatePhoto[]>();
     for (const group of groups) {
       if (group.info.kind === lastKind && lastKind !== 'mix') continue;
+      if (group.info.kind === 'album_story') {
+        const last = storyAt.get(group.album!.id);
+        if (chaptersSinceStory < STORY_GAP_CHAPTERS || (last !== undefined && elapsedMs - last < STORIES_INTERVAL_MS)) continue;
+      }
       const fresh = group.photos.filter(x => !blocked.has(x.photo.id));
       if (fresh.length >= minimumSize(group.info.kind)) available.set(group,fresh);
     }
@@ -103,21 +113,30 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
         if (kind === 'birthday') lastBirthday = group.info.person!.id;
       }
     }
-    for (let offset = 0; !group && offset < rotation.length; offset++) {
-      const index = (nextRotation + offset) % rotation.length, kind = rotation[index]!;
-      const choices = choose(kind);
-      if (!choices.length) continue;
-      if (kind === 'album_story') {
-        group = nextGroup(list(kind),eligible,lastAlbum,g => g.album!.id)!;
-        lastAlbum = group.album!.id;
-      } else if (kind === 'trip') {
-        group = nextGroup(list(kind),eligible,lastTrip,tripKey)!;
-        lastTrip = tripKey(group);
-      } else group = pick(choices, g => g.weight, rng);
-      nextRotation = (index + 1) % rotation.length;
+    if (!group) {
+      if (mixRemaining === 0) for (let offset = 0; !group && offset < rotation.length; offset++) {
+        const index = (nextRotation + offset) % rotation.length, kind = rotation[index]!;
+        const choices = choose(kind);
+        if (!choices.length) continue;
+        if (kind === 'album_story') {
+          group = nextGroup(list(kind),eligible,lastAlbum,g => g.album!.id)!;
+          lastAlbum = group.album!.id;
+          const recentStories = new Map([...storyAt].filter(([,start]) => elapsedMs - start < STORIES_INTERVAL_MS));
+          recentStories.set(lastAlbum,elapsedMs);
+          storyAt = recentStories;
+        } else if (kind === 'trip') {
+          group = nextGroup(list(kind),eligible,lastTrip,tripKey)!;
+          lastTrip = tripKey(group);
+        } else group = pick(choices, g => g.weight, rng);
+        nextRotation = (index + 1) % rotation.length;
+        mixRemaining = MIX_AFTER_SPECIALTY;
+      }
+      // Reserve two mix chapters after each specialty. If none is eligible, keep playing mix.
+      if (!group) {
+        group = pick(choose('mix'), g => g.weight, rng);
+        mixRemaining = Math.max(0,mixRemaining - 1);
+      }
     }
-    // Mix always covers the entire library, including on a one-photo frame.
-    if (!group) throw new Error('No eligible chapter for nonempty frame');
     const kind = group.info.kind;
     const members = available.get(group) ?? group.photos;
     const ordered = kind === 'album_story' || kind === 'trip' || kind === 'vintage';
@@ -147,7 +166,8 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
     elapsedMs += duration;
     if (kind === 'new') cadence = {elapsedMs:duration,interveningChapters:0};
     else if (cadence) cadence = {elapsedMs:cadence.elapsedMs + duration,interveningChapters:cadence.interveningChapters + 1};
-    options.onChapter?.(chapter,{day,lastKind,cadence,elapsedMs,featureAt:{...featureAt},nextRotation,lastAlbum,lastTrip,lastBirthday});
+    chaptersSinceStory = kind === 'album_story' ? 0 : Math.min(chaptersSinceStory + 1,STORY_GAP_CHAPTERS);
+    options.onChapter?.(chapter,{day,lastKind,cadence,elapsedMs,featureAt:{...featureAt},nextRotation,mixRemaining,lastAlbum,storyAt,chaptersSinceStory,lastTrip,lastBirthday});
     recent = [...new Set([...display.map(x => x.id), ...recent])].slice(0,window);
   }
   return {chapters, empty:false};

@@ -12,7 +12,7 @@ export interface CandidatePhoto {
   gps?: {latitude: number; longitude: number};
 }
 export interface Candidate { info: ChapterInfo; photos: CandidatePhoto[]; weight: number; album?: CollectionAlbum }
-export interface CollectionOptions { birthdays?: readonly Birthday[]; vintageBeforeYear?: number }
+export interface CollectionOptions { birthdays?: readonly Birthday[]; vintageBeforeYear?: number; includedAlbumCount?: number }
 export function localClock(now: number, timeZone: string) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'}).formatToParts(now).map(p => [p.type, p.value]));
   return {year: Number(parts.year), monthDay: `${parts.month}-${parts.day}`, hour: Number(parts.hour), day: `${parts.year}-${parts.month}-${parts.day}`};
@@ -132,6 +132,15 @@ function tripGroups(photos: CandidatePhoto[], albums: {album: CollectionAlbum; p
   return [...clusters.values()];
 }
 
+function storySubtitle(album: CollectionAlbum, members: CandidatePhoto[]) {
+  const line = album.description.split(/\r?\n/,1)[0]?.trim();
+  if (line) return line;
+  const dated = members.filter(x => Number.isFinite(takenTime(x)));
+  if (!dated.length) return t('chapter.fromAlbum');
+  const first = takenYear(dated[0]!), last = takenYear(dated.at(-1)!);
+  return first === last ? String(first) : `${first}–${last}`;
+}
+
 export function collections(photos: CandidatePhoto[], now: number, zone: string, options: CollectionOptions = {}): Candidate[] {
   const clock = localClock(now, zone);
   const morning = clock.hour < 12;
@@ -160,8 +169,9 @@ export function collections(photos: CandidatePhoto[], now: number, zone: string,
     ...birthdayGroups(photos, clock, options.birthdays ?? []),
     ...occasionGroups(photos, clock),
     ...candidate({...info('on_this_day'), title:t('chapter.onThisDay')}, days),
-    ...albums.filter(g => g.photos.length >= 4).map(({album,photos: members}): Candidate => ({album, photos:members, weight:1,
-      info:{...info('album_story'), album:albumLabel(album), title:album.name, subtitle:album.description.split(/\r?\n/,1)[0]?.trim() || null}})),
+    ...albums.filter(g => g.photos.length >= 4 && ((options.includedAlbumCount ?? albums.length) >= 2 || g.photos.length < photos.length))
+      .map(({album,photos: members}): Candidate => ({album, photos:members, weight:1,
+        info:{...info('album_story'), album:albumLabel(album), title:album.name, subtitle:storySubtitle(album,members)}})),
     ...tripGroups(photos, albums),
     ...candidate({...info('vintage'), title:t('chapter.vintage')}, vintage),
     ...mixGroups(photos),
