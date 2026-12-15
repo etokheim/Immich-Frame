@@ -56,6 +56,9 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
     exclude/theme override, theme and settings, display URL/rotate, HA control snippet, live status,
     preview);
   - users management.
+  - Built on `p2-admin`: all screens above plus my account and read-only instance info (`GET /api/instance`).
+    Playwright `tools/e2e/src/admin.test.ts` covers the full setup flow against fake Immich, including the
+    missing-permission key path; screenshots in `tools/harness/out/admin/` (curated `review/`).
 - [C] OIDC (Authentik) per instance, login rate limiting, `FRAME_ANCESTORS`, CSP; Docker image (Node 24,
   single image); GitHub Actions CI (typecheck, test, build, e2e, harness artifact).
 - [O] Galleriveggen polish from a real-device check on the Surface Pro 2 (needs the owner to open the URL;

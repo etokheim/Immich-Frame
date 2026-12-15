@@ -12,7 +12,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { getMimeType } from 'hono/utils/mime';
 import { streamSSE } from 'hono/streaming';
 import { BUILT_IN_THEMES, DEFAULT_FRAME_SETTINGS } from '@frame/shared';
-import type { AdminAlbum, AdminFrame, AdminUser, Birthday, KioskConfig, LiveFrameStatus, OnboardingStatus, PhotoActivity, SetImmichResponse, SyncCounts } from '@frame/shared';
+import type { AdminAlbum, AdminFrame, AdminUser, Birthday, InstanceInfo, KioskConfig, LiveFrameStatus, OnboardingStatus, PhotoActivity, SetImmichResponse, SyncCounts } from '@frame/shared';
 import { body, clientIp, secureCookie, type AppEnv } from './http.js';
 import { mountOidc, OIDC_START } from './oidc.js';
 import { t } from '@frame/shared/i18n';
@@ -195,6 +195,9 @@ export function createServer(options: {config?: Config; now?: () => number; work
     });
     frames.forEach(f => service.forget(f.id)); return c.body(null, 204);
   });
+  app.get('/api/instance',authenticate,requireAdmin,c => c.json({appUrl:config.appUrl, authMode:config.authMode, localLoginEnabled:localEnabled,
+    breakGlass:config.breakGlass, oidc:config.oidc ? {issuer:config.oidc.issuer.href, buttonText:config.oidc.buttonText, adminGroups:config.oidc.adminGroups.length > 0} : null,
+    frameAncestors:config.ancestors, immichUrl:config.immichUrl ?? null, albumFilter:!!options.allowedAlbums?.length || !!config.allowedAlbums?.length, buildId:service.buildId} satisfies InstanceInfo));
   app.get('/api/themes',authenticate,c => c.json(BUILT_IN_THEMES));
   app.use('/api/frames', authenticate);
   app.use('/api/frames/*', authenticate);

@@ -9,7 +9,11 @@ npm run e2e
 npm run e2e:live                     # opt-in, writes then cleans up test activity
 ```
 
-Both commands build the production kiosk and server first. Playwright uses the same pinned
+Both commands build the production kiosk, admin and server first. `npm run e2e` also runs
+`src/admin.test.ts` (alone: `npm run e2e:admin -w @frame/e2e` after a build), which drives the admin SPA
+from onboarding to a playing kiosk against fake Immich, including a key with missing permissions, and
+writes screenshots to `tools/harness/out/admin/{1280x800,390x844}/`. Contact sheets for review:
+`python3 tools/harness/src/admin-sheets.py tools/harness/out/admin <dest>`. Playwright uses the same pinned
 Chromium revision and SwiftShader flags as the theme harness. Each suite starts a new frame
 server on a kernel-assigned loopback port with a private temporary `DATA_DIR`; fake Immich also
 gets its own loopback port. The fake suite covers touch focus, likes, comments, polled SSE
