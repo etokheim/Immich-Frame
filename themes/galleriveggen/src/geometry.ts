@@ -466,7 +466,8 @@ export function layoutOtd(groups: OtdGroup[], m: Metrics, allowPan: boolean): Ot
     }
     return { xs, ls, end: x - gg + m.pad };
   };
-  let ph = Math.min(full, Math.max(fitPh, full * (allowPan ? 0.5 : 0.3)));
+  // tall frames would shrink a fitted row to postage stamps: there the wall pans with larger prints instead
+  let ph = Math.min(full, Math.max(fitPh, full * (allowPan ? (m.narrow ? 0.78 : 0.5) : 0.3)));
   let P = place(ph);
   if (P.end > m.W + 1) {
     // the wall continues off-frame: make the peek deliberate — the frame edge cuts the straddling print

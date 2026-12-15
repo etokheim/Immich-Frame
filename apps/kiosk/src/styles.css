@@ -413,8 +413,8 @@ body {
   scrollbar-width: thin;
 }
 .k-thread.scrolled {
-  -webkit-mask-image: linear-gradient(transparent 0, rgba(0, 0, 0, 0.35) 8px, #000 20px);
-  mask-image: linear-gradient(transparent 0, rgba(0, 0, 0, 0.35) 8px, #000 20px);
+  -webkit-mask-image: linear-gradient(transparent 0, #000 14px);
+  mask-image: linear-gradient(transparent 0, #000 14px);
 }
 .k-comments {
   list-style: none;
@@ -574,6 +574,55 @@ body {
 }
 .k-panel.tight .k-liketext {
   font-size: 17px;
+}
+
+/* tight (small frames): one header row — title · like · close — then the thread, quick replies and composer */
+.k-panel.tight {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "head like close"
+    "thread thread thread"
+    "chips chips chips"
+    "form form form";
+  column-gap: 10px;
+  row-gap: 9px;
+  align-items: center;
+}
+.k-panel.tight .k-panel-top {
+  display: contents;
+}
+.k-panel.tight .k-head {
+  grid-area: head;
+}
+.k-panel.tight .k-close {
+  grid-area: close;
+  padding: 0 12px !important;
+}
+.k-panel.tight .k-likes {
+  grid-area: like;
+  padding: 0;
+}
+.k-panel.tight .k-liketext {
+  display: none;
+}
+.k-panel.tight .k-thread {
+  grid-area: thread;
+  align-self: stretch;
+  min-height: 0;
+}
+.k-panel.tight .k-chips {
+  grid-area: chips;
+}
+.k-panel.tight .k-compose {
+  grid-area: form;
+}
+.k-panel.tight .k-off {
+  grid-column: 1 / -1;
+}
+.k-panel.tight .k-kicker {
+  display: none;
 }
 
 /* dev controls (only with ?dev) */

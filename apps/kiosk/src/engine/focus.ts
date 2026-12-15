@@ -104,7 +104,9 @@ export class FocusHost {
       void this.sendComment(v);
     });
     this.q("thread").addEventListener("scroll", () => {
-      this.q("thread").classList.toggle("scrolled", this.q("thread").scrollTop > 4);
+      const th = this.q("thread");
+      th.classList.toggle("scrolled", th.scrollTop > 4);
+      for (const li of th.querySelectorAll<HTMLElement>("li")) if (li.style.visibility && li.offsetTop + li.offsetHeight > th.scrollTop + 8) li.style.visibility = "";
     });
     el.addEventListener("pointerdown", () => this.touch(), { passive: true });
     el.addEventListener("keydown", () => this.touch());
@@ -257,7 +259,8 @@ export class FocusHost {
       pr = { x: pad, y: pad, w: W - 3 * pad - pw, h: H - 2 * pad };
     } else {
       // bottom sheet: the photo keeps the top of the frame, the panel is its own full-width surface
-      const ph = Math.round(Math.min(H - 170, Math.max(H * 0.55, 360)));
+      // small frames get the one-row header (title · like · close), so the sheet can stay low
+      const ph = Math.round(H < 640 ? Math.max(300, H * 0.54) : Math.min(H - 170, Math.max(H * 0.55, 360)));
       pn = { x: 0, y: H - ph, w: W, h: ph };
       pr = { x: pad, y: pad, w: W - 2 * pad, h: H - ph - pad * 1.6 };
     }
@@ -279,6 +282,7 @@ export class FocusHost {
     panel.dataset.side = land ? "right" : "bottom";
     panel.classList.toggle("compact", pn.h < 470);
     panel.classList.toggle("tight", pn.h < 400);
+    if (this.s.activity) this.alignThread();
   }
 
   private renderHeader(photo: FramePhoto) {
@@ -344,25 +348,20 @@ export class FocusHost {
   }
 
   /**
-   * Show the newest comments, with the view starting on a whole comment (never a half-cut author
-   * line). A little bottom padding lets the scroll position land exactly on a comment boundary.
+   * Newest comments sit right above the reply controls. Older ones that do not fit are hidden whole
+   * (never a half-cut author line under a fade); scrolling up still reveals them.
    */
   private alignThread() {
     const th = this.q("thread");
     const ul = this.q("comments");
-    ul.style.paddingBottom = "0px";
     const lis = [...ul.children] as HTMLElement[];
-    const maxTop = th.scrollHeight - th.clientHeight;
-    if (maxTop <= 0 || !lis.length) {
-      th.scrollTop = 0;
-      th.classList.remove("scrolled");
-      return;
-    }
-    const starts = lis.map((li) => Math.max(0, li.offsetTop - 14));
-    const s = starts.find((x) => x >= maxTop) ?? starts[starts.length - 1]!;
-    if (s > maxTop) ul.style.paddingBottom = `${s - maxTop}px`;
-    th.scrollTop = s;
-    th.classList.toggle("scrolled", s > 4);
+    for (const li of lis) li.style.visibility = "";
+    th.scrollTop = th.scrollHeight;
+    const top = th.scrollTop;
+    th.classList.toggle("scrolled", top > 4);
+    if (top <= 4) return;
+    // a comment that starts above the visible top is only partly on show: hide it until scrolled to
+    for (const li of lis) if (li.offsetTop < top) li.style.visibility = "hidden";
   }
 
   private commentHtml(c: FrameActivity, pending: boolean): string {

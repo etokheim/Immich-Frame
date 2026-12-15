@@ -212,7 +212,8 @@ for (const vp of viewports) {
     await sleep(1000);
     step("Esc closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
     await page.evaluate(() => window.H.openFocus());
-    await page.mouse.click(4, vp.height - 4);
+    // a point on the scrim in every layout (the portrait/small bottom sheet spans the bottom edge)
+    await page.mouse.click(4, 4);
     await sleep(1000);
     step("tap outside closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
 

@@ -257,6 +257,8 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
     const fs = Math.min(96 * m.u + 8, text.w * 0.19, m.narrow ? text.h * 0.27 : 999);
     const lede = who ? e.t(count === 1 ? "new.lede.one" : "new.lede.other", { name: who.name, count }) : e.t("toast.newPhotosAnon", { count });
     const showHint = !m.narrow || text.h > 300;
+    // small tall frames: the title already names the sender, so the byline goes
+    const showBy = !!who && (!m.narrow || text.h > 260);
     addText(
       textBox(
         "gv-intro",
@@ -264,7 +266,7 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
         `<div class="gv-kicker gv-accent"><span class="gv-dot"></span>${esc(e.t("new.kicker", { album }))}</div>
          <h1 class="gv-display" ${display(fs)}>${esc(e.t("chapter.new"))}${who ? `<br><em>${esc(e.t("chapter.newFrom", { name: who.name }).replace(e.t("chapter.new"), "").trim())}</em>` : ""}</h1>
          <p class="gv-lede">${esc(nbsp(lede))}</p>
-         ${who ? `<div class="gv-by">${avatar(who.name, who.id)}<span><b>${esc(who.name)}</b><br><span class="gv-muted">${esc(e.t("chapter.today"))}</span></span></div>` : ""}
+         ${who && showBy ? `<div class="gv-by">${avatar(who.name, who.id)}<span><b>${esc(who.name)}</b><br><span class="gv-muted">${esc(e.t("chapter.today"))}</span></span></div>` : ""}
          ${showHint ? `<div class="gv-hint">${esc(e.t("focus.hint"))}</div>` : ""}`,
       ),
     );

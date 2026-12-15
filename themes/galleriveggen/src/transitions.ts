@@ -63,6 +63,8 @@ export async function trCrossfade(env: TrEnv, old: GvScene | null, nx: GvScene):
     return;
   }
   nx.el.style.zIndex = "1";
+  // the old hang's words leave at once: text over text is the one double exposure that reads as a fault
+  for (const t of [...old.texts, ...(old.cue ? [old.cue] : [])]) void A(env, t, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards", essential: true });
   await Promise.all([
     A(env, nx.el, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards", essential: true }),
     A(env, old.el, [{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: 640, easing: "ease-in", fill: "forwards", essential: true }),
@@ -212,7 +214,7 @@ function inkShader(reveal: boolean): string {
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),u.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),u.x),u.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+17.1;a*=.5;}return s;}
-float ease(float t){return t<.5?4.*t*t*t:1.-pow(-2.*t+2.,3.)/2.;}
+float ease(float t){return t*t*(3.-2.*t);}
 void main(){
   float ar=u_res.x/u_res.y; vec2 q=vec2(v_uv.x*ar,v_uv.y);
   float f=fbm(q*2.2+u_seed), f2=fbm(q*10.+u_seed*1.7);
@@ -224,13 +226,13 @@ void main(){
   ${reveal ? "x=-x;" : ""}
   float a=smoothstep(-.006,.012,x);
   // wet front: pigment pools just inside the edge and dries towards clean paper further in
-  float band=1.-smoothstep(.0,.11,x);
+  float band=1.-smoothstep(.0,.15,x);
   float tide=smoothstep(-.004,.006,x)*(1.-smoothstep(.008,.03,x));
   float gran=fbm(q*34.+u_seed*3.1);
   float fib=n(vec2(q.x*150.,q.y*16.)+u_seed)*.5+n(vec2(q.x*18.,q.y*140.)+u_seed*2.3)*.5;
   vec3 paper=mix(u_color0,u_color1,smoothstep(.25,.85,f)*.7);
   vec3 pig=u_color2;
-  vec3 col=mix(paper,pig,band*(.32+.5*smoothstep(.35,.75,gran)));
+  vec3 col=mix(paper,pig,band*(.4+.5*smoothstep(.35,.75,gran)));
   col=mix(col,pig*.78,tide*.75);
   col*=.982+.036*fib;
   col+=(h(v_uv*u_res+u_seed)-.5)*.024;
@@ -358,7 +360,7 @@ export function revealAt(env: { W: number; H: number }, r: PrintRec): number {
   }
   // field ≤ 0.529 + 0.473·d; clear when P·1.25 − 0.12 − field ≥ 0.03
   const P = Math.min(1, (0.529 + 0.473 * dmax + 0.15) / 1.25 + 0.02);
-  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const ease = (t: number) => t * t * (3 - 2 * t);
   let lo = 0;
   let hi = 1;
   for (let i = 0; i < 24; i++) {

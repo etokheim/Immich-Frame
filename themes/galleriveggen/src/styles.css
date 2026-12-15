@@ -492,7 +492,7 @@
 [data-theme="galleriveggen"] .gv-cue-fade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(226, 217, 202, 0), rgba(226, 217, 202, 0.55) 40%, rgba(222, 212, 196, 0.97) 82%);
+  background: linear-gradient(90deg, rgba(226, 217, 202, 0), rgba(226, 217, 202, 0.4) 45%, rgba(222, 212, 196, 0.85) 100%);
 }
 [data-theme="galleriveggen"] .gv-cue-label {
   position: absolute;
