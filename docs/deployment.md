@@ -46,6 +46,7 @@ onboarding or permissive SSO policies.
 | `SYNC_MINUTES` | `5`; automatic sync interval per configured frame |
 | `ACTIVITY_POLL_MS` | `60000`; Immich activity poll interval per frame |
 | `IMAGE_CACHE_MB` | `512`; on-disk preview cache limit |
+| `VINTAGE_BEFORE_YEAR` | `2000`; photos taken before this year are eligible for vintage chapters |
 | `ADMIN_DIST`, `KIOSK_DIST` | `apps/admin/dist` and `apps/kiosk/dist`; overrides for custom build locations |
 | `BUILD_ID` | Optional immutable build identifier; generated per process when unset |
 | `NODE_ENV` | `production` in the image; production settings require an explicit `APP_SECRET` |

@@ -1,16 +1,18 @@
 import { join } from 'node:path';
 import type { components } from '@frame/immich-types';
-import type { FrameActivity, FrameEvent, FramePhoto, ProgrammePage } from '@frame/shared';
+import type { Birthday, FrameActivity, FrameEvent, FramePhoto, ProgrammePage } from '@frame/shared';
+import type { CollectionAlbum } from './collections.js';
 import { PreviewCache } from './cache.js';
-import { isNew, localClock, seededFirstSeen } from './collections.js';
+import { isNew, localClock } from './collections.js';
 import { decrypt, token } from './crypto.js';
 import { Store, settingsOf } from './db.js';
 import type { Frame, SyncAsset } from './db.js';
 import { ImmichClient, ImmichError } from './immich.js';
-import { RECENT_SHOWN, schedule, type NewCadence } from './scheduler.js';
+import { RECENT_SHOWN, schedule, type ScheduleState } from './scheduler.js';
 import type { Config } from './config.js';
 
 type S = components['schemas'];
+const albumUpdatedAt = (a: S['AlbumResponseDto']) => Math.max(0,...[a.createdAt,a.updatedAt,a.lastModifiedAssetTimestamp].map(x => Date.parse(x ?? '') || 0));
 export const photoSrc = (frame: Frame, id: string) => `/api/f/${frame.display_token}/photo/${encodeURIComponent(id)}`;
 export function toActivity(f: Frame, albumId: string, a: S['ActivityResponseDto']): FrameActivity {
   return { id: a.id, type: a.type, assetId: a.assetId, albumId, comment: a.comment ?? null, createdAt: a.createdAt,
@@ -27,7 +29,7 @@ export class FrameService {
   private readonly syncs = new Map<string, Promise<{assets: number; added: number}>>();
   private readonly polls = new Map<string, Promise<void>>();
   private readonly listeners = new Map<string, Set<{event: (ev: FrameEvent) => void; close: () => void}>>();
-  private readonly pageHistory = new Map<string, Map<string, {recent: string[]; cadence: NewCadence}>>();
+  private readonly pageHistory = new Map<string, Map<string, {recent: string[]; state: ScheduleState; generation: number}>>();
   private readonly timers: ReturnType<typeof setInterval>[] = [];
   constructor(readonly config: Config, readonly now: () => number, private readonly allowedAlbums?: readonly string[], buildId?: string) {
     this.store = new Store(config.dataDir);
@@ -116,12 +118,14 @@ export class FrameService {
     const result = db.transaction(() => {
       if (db.frame(id)?.generation !== frame.generation) throw new ApiError(409, 'frame_changed');
       db.run('UPDATE frame_albums SET visible=0 WHERE frame_id=?', id);
-      for (const a of albums) db.run(`INSERT INTO frame_albums(frame_id,id,name,activity_enabled) VALUES (?,?,?,?)
-        ON CONFLICT(frame_id,id) DO UPDATE SET name=excluded.name, activity_enabled=excluded.activity_enabled, visible=1`, id, a.id, a.albumName, Number(a.isActivityEnabled));
+      for (const a of albums) db.run(`INSERT INTO frame_albums(frame_id,id,name,activity_enabled,description,updated_at) VALUES (?,?,?,?,?,?)
+        ON CONFLICT(frame_id,id) DO UPDATE SET name=excluded.name, activity_enabled=excluded.activity_enabled,
+        description=excluded.description, updated_at=excluded.updated_at, visible=1`, id, a.id, a.albumName, Number(a.isActivityEnabled), a.description ?? '', albumUpdatedAt(a));
       db.run('DELETE FROM album_assets WHERE frame_id=?', id);
       db.run('UPDATE assets SET gone_at=? WHERE frame_id=? AND gone_at IS NULL', now, id);
       for (const {asset, uploaderName} of assets.values()) {
-        const result = db.run('INSERT OR IGNORE INTO assets(frame_id,id,first_seen_at,data,uploader_name) VALUES(?,?,?,?,?)', id, asset.id, seededFirstSeen(now, initial), JSON.stringify(asset), uploaderName);
+        const result = db.run('INSERT OR IGNORE INTO assets(frame_id,id,first_seen_at,initial_import,data,uploader_name) VALUES(?,?,?,?,?,?)',
+          id, asset.id, now, Number(initial), JSON.stringify(asset), uploaderName);
         if (!result.changes) db.run('UPDATE assets SET gone_at=NULL,data=?,uploader_name=? WHERE frame_id=? AND id=?', JSON.stringify(asset), uploaderName, id, asset.id);
         else if (!initial) added.set(uploaderName, (added.get(uploaderName) ?? 0) + 1);
       }
@@ -172,29 +176,49 @@ export class FrameService {
       });
     }
   }
-  programme(f: Frame, count: number, after?: string): ProgrammePage {
-    const now = this.now(), zone = settingsOf(f).timeZone;
+  private buildProgramme(f: Frame, count: number, now: number, history?: NonNullable<ReturnType<typeof this.pageHistory.get>>, after?: string): ProgrammePage {
+    const zone = settingsOf(f).timeZone;
+    const albums = new Map(this.store.albums(f.id).filter(a => !a.excluded).map(a => [a.id,{
+      id:a.id, name:a.name, description:a.description, updatedAt:a.updated_at, theme:a.theme,
+    }]));
+    const memberships = new Map<string, CollectionAlbum[]>();
+    for (const {asset_id,album_id} of this.store.memberships(f.id)) {
+      const list = memberships.get(asset_id) ?? [];
+      list.push(albums.get(album_id)!); memberships.set(asset_id,list);
+    }
     const photos = this.store.assets(f.id).map(row => {
       const x = JSON.parse(row.data) as S['AssetResponseDto'];
       const photo: FramePhoto = {id: x.id, src: photoSrc(f, x.id), width: x.width ?? 1, height: x.height ?? 1, takenAt: x.localDateTime?.replace(/(?:Z|[+-]\d\d:\d\d)$/i, '') ?? null,
         thumbhash: x.thumbhash, albumId: row.album_id, albumName: row.album_name, activityEnabled: !!row.activity_enabled,
         uploader: row.uploader_name ? {id: x.ownerId, name: row.uploader_name} : null, people: (x.people ?? []).map(({id,name}) => ({id,name})),
         place: x.exifInfo?.city || x.exifInfo?.country ? { city: x.exifInfo.city ?? null, country: x.exifInfo.country ?? null } : null,
-        isNew: isNew(row.first_seen_at, now), focus: null};
-      return {photo, theme: row.theme, favorite: x.isFavorite};
+        isNew: isNew(row.first_seen_at, now, !!row.initial_import), focus: null};
+      const latitude = x.exifInfo?.latitude, longitude = x.exifInfo?.longitude;
+      return {photo, theme: row.theme, favorite: x.isFavorite, albums: memberships.get(x.id),
+        gps: typeof latitude === 'number' && typeof longitude === 'number' ? {latitude,longitude} : undefined};
     });
-    const reported = this.store.all<{asset_id:string}>('SELECT asset_id FROM shown WHERE frame_id=? GROUP BY asset_id ORDER BY max(at) DESC,max(id) DESC LIMIT ?', f.id, RECENT_SHOWN).map(x => x.asset_id);
-    let history = this.pageHistory.get(f.id);
-    if (!history) { history = new Map(); this.pageHistory.set(f.id, history); }
-    const queued = after ? history.get(after) : undefined;
+    const reported = this.store.all<{asset_id:string}>('SELECT asset_id FROM shown WHERE frame_id=? AND at BETWEEN ? AND ? GROUP BY asset_id ORDER BY max(at) DESC,max(id) DESC LIMIT ?',
+      f.id, now - 7 * 86_400_000, now, RECENT_SHOWN).map(x => x.asset_id);
+    const birthdays = this.store.all<Birthday>('SELECT id,name,date FROM birthdays WHERE frame_id=?',f.id);
+    const cursor = after ? history?.get(after) : undefined;
+    const queued = cursor?.generation === f.generation ? cursor : undefined;
     const recent = [...new Set([...(queued?.recent ?? []), ...reported])].slice(0, RECENT_SHOWN);
     let prev = recent;
-    const page = schedule(photos, {now, zone, seed: `${f.id}:${f.generation}:${localClock(now, zone).day}`, count, after, recent, cadence: queued?.cadence,
-      onChapter(chapter, cadence) {
+    const page = schedule(photos, {now, zone, seed: `${f.id}:${f.generation}:${localClock(now, zone).day}`, count, after, recent, state:queued?.state,
+      birthdays, vintageBeforeYear:this.config.vintageBeforeYear,
+      onChapter: history ? (chapter,state) => {
         prev = [...new Set([...chapter.photos.map(p => p.id), ...prev])].slice(0, RECENT_SHOWN);
-        history.set(chapter.id, {recent: prev, cadence});
-      }});
-    while (history.size > 120) history.delete(history.keys().next().value!);
+        history.set(chapter.id,{recent:prev,state,generation:f.generation});
+      } : undefined});
+    if (history) while (history.size > 120) history.delete(history.keys().next().value!);
     return page;
+  }
+  programme(f: Frame, count: number, after?: string): ProgrammePage {
+    let history = this.pageHistory.get(f.id);
+    if (!history) { history = new Map(); this.pageHistory.set(f.id, history); }
+    return this.buildProgramme(f,count,this.now(),history,after);
+  }
+  previewProgramme(f: Frame, count: number, now: number): ProgrammePage {
+    return this.buildProgramme(f,count,now);
   }
 }

@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { DEFAULT_VINTAGE_YEAR } from './collections.js';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const origin = z.url({protocol: /^https?$/});
@@ -20,6 +21,7 @@ const envSchema = z.object({
   OIDC_ALLOWED_EMAILS: csv, OIDC_ALLOWED_GROUPS: csv, OIDC_ADMIN_GROUPS: csv,
   FRAME_ANCESTORS: z.string().optional(), HA_ORIGIN: origin.optional(),
   IMAGE_CACHE_MB: z.coerce.number().finite().min(0).default(512), SYNC_MINUTES: z.coerce.number().min(0.1).max(1440).default(5),
+  VINTAGE_BEFORE_YEAR: z.coerce.number().int().min(1).max(9999).default(DEFAULT_VINTAGE_YEAR),
   ACTIVITY_POLL_MS: z.coerce.number().int().min(100).max(2_147_483_647).default(60_000),
   PORT: z.coerce.number().int().min(0).max(65535).default(3000), HOST: z.string().default('127.0.0.1'),
   BUILD_ID: z.string().optional(), NODE_ENV: z.string().optional(), KIOSK_DIST: z.string().default(resolve(root, 'apps/kiosk/dist')),
@@ -45,6 +47,6 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     authMode:x.AUTH_MODE, breakGlass:x.AUTH_ALLOW_LOCAL_BREAK_GLASS, trustProxy:x.TRUST_PROXY, oidc, adminDist:resolve(x.ADMIN_DIST),
     ...(x.IMMICH_ALBUM_IDS ? {allowedAlbums: x.IMMICH_ALBUM_IDS} : {}),
     ancestors: ancestors.join(' '), cacheBytes: Math.floor(x.IMAGE_CACHE_MB * 1024 ** 2), syncMs: x.SYNC_MINUTES * 60_000,
-    pollMs: x.ACTIVITY_POLL_MS, heartbeatMs: 25_000, port: x.PORT, host: x.HOST, buildId: x.BUILD_ID, kioskDist: resolve(x.KIOSK_DIST) };
+    pollMs: x.ACTIVITY_POLL_MS, vintageBeforeYear: x.VINTAGE_BEFORE_YEAR, heartbeatMs: 25_000, port: x.PORT, host: x.HOST, buildId: x.BUILD_ID, kioskDist: resolve(x.KIOSK_DIST) };
 }
 export type Config = ReturnType<typeof readConfig>;

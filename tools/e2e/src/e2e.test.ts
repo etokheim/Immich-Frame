@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
-import type { FrameActivity, ProgrammePage } from '@frame/shared';
+import type { FrameActivity, ProgrammePage, ProgrammePreview } from '@frame/shared';
 import { MARIT } from '@frame/fake-immich';
 import { activityPollMs, provision, type Fixture } from './fixture.js';
 
@@ -14,7 +14,7 @@ let browser: Browser;
 
 before(async () => {
   fixture = await provision(live);
-  browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  browser = await chromium.launch(live ? {args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {args:['--disable-gpu']});
 }, {timeout:120_000});
 after(async () => {
   try { await browser?.close(); } finally { await fixture?.close(); }
@@ -36,7 +36,16 @@ async function withKiosk(width: number, height: number, run?: (page: Page) => Pr
         img.naturalWidth > 0 && img.getBoundingClientRect().width > 0 && getComputedStyle(img).visibility === 'visible');
       return new Set(loaded.map(img => img.closest<HTMLElement>('.gv-print')?.dataset.id)).size >= 2 &&
         !document.querySelector('.k-state:not([hidden])');
-    },photoSelector,{timeout:Math.max(deadline - Date.now(),1)});
+    },photoSelector,{timeout:Math.max(deadline - Date.now(),1)}).catch(async error => {
+      const state = await page.evaluate(selector => ({
+        message:document.querySelector('.k-state:not([hidden])')?.textContent,
+        prints:Array.from(document.querySelectorAll<HTMLImageElement>(selector), img => ({
+          width:img.naturalWidth, bounds:img.getBoundingClientRect().width,
+          visibility:getComputedStyle(img).visibility, scene:img.closest('[class*="gv-k-"]')?.className,
+        })),
+      }),photoSelector);
+      throw new Error(`Kiosk did not reach a multi-photo wall: ${JSON.stringify(state)}`,{cause:error});
+    });
     await run?.(page);
   } finally {
     await context.close();
@@ -53,20 +62,20 @@ async function interactions(page: Page) {
   const isMineLike = (a: {type:string;id:string}) => a.type === 'like' && !beforeIds.has(a.id);
   const isTestComment = (a: {type:string;comment?:string|null}) => a.type === 'comment' && a.comment === comment;
   try {
-    const added = await pageMutation<FrameActivity>(page,'POST',`${fixture.kiosk}/activity`,201,() => like.tap());
+    const added = await pageMutation<FrameActivity>(page,'POST',`${fixture.kiosk}/activity`,201,() => like.click());
     assert.equal(added.type,'like');
     assert.ok((await mine()).some(a => a.id === added.id && isMineLike(a)), 'Direct Immich readback: frame-user like exists');
     await page.locator('.k-like[aria-pressed="true"]').waitFor();
 
-    await pageMutation(page,'DELETE',`${fixture.kiosk}/activity/${added.id}`,204,() => like.tap());
+    await pageMutation(page,'DELETE',`${fixture.kiosk}/activity/${added.id}`,204,() => like.click());
     assert.ok(!(await mine()).some(isMineLike), 'Direct Immich readback: frame-user like removed');
 
     await dialog.getByRole('textbox').fill(comment);
-    const posted = await pageMutation<FrameActivity>(page,'POST',`${fixture.kiosk}/activity`,201,() => dialog.getByRole('button',{name:'Send',exact:true}).tap());
+    const posted = await pageMutation<FrameActivity>(page,'POST',`${fixture.kiosk}/activity`,201,() => dialog.getByRole('button',{name:'Send',exact:true}).click());
     assert.equal(posted.type,'comment');
     await dialog.getByText(comment,{exact:true}).waitFor();
     assert.ok((await mine()).some(a => a.id === posted.id && isTestComment(a)), 'Direct Immich readback: frame-user comment exists');
-    await dialog.getByRole('button',{name:'Lukk',exact:true}).tap();
+    await dialog.getByRole('button',{name:'Lukk',exact:true}).click();
     await dialog.waitFor({state:'hidden'});
   } finally {
     if (live) {
@@ -93,17 +102,20 @@ async function selectPhoto(page: Page) {
       page.waitForResponse(res => res.url().endsWith(activityPath) && res.ok()),
       photo.tap(),
     ]);
-    await page.getByRole('dialog').waitFor();
-    await page.locator('.k-like[aria-pressed="false"]:enabled').waitFor();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    // The button is enabled before the activity JSON has been consumed by the kiosk.
+    await dialog.locator('.k-liketext').filter({hasText:/\S/}).waitFor();
+    await dialog.locator('.k-like[aria-pressed="false"]:enabled').waitFor();
     return {fixtureId, beforeIds:new Set(baseline.map(a => a.id))};
   }
   throw new Error('No visible test photo without a pre-existing frame-user like');
 }
 
-async function pageMutation<T = void>(page: Page, method: string, path: string, status: number, tap: () => Promise<void>) {
+async function pageMutation<T = void>(page: Page, method: string, path: string, status: number, click: () => Promise<void>) {
   const [response] = await Promise.all([
     page.waitForResponse(res => new URL(res.url()).pathname === path && res.request().method() === method),
-    tap(),
+    click(),
   ]);
   assert.equal(response.status(),status,`${method} kiosk activity`);
   return status === 204 ? undefined as T : await response.json() as T;
@@ -157,4 +169,24 @@ test(`${backend}: 1480x1040 boot and ${live ? 'scoped live activity with cleanup
 
 test(`${backend}: 560x560 boot`,{timeout:30_000},async () => {
   await withKiosk(560,560);
+});
+
+if (!live) test('fake Immich: previews birthdays and holidays through the built server', async () => {
+  const previewFixture = await provision(false);
+  try {
+    const admin = `/api/frames/${previewFixture.frame.id}`;
+    const birthday = await previewFixture.call(`${admin}/birthdays`,201,'POST',{name:'Sigrid',date:'2015-01-02'});
+    assert.deepEqual(await previewFixture.call(`${admin}/birthdays`,200),[birthday]);
+    for (const [at,kind,title] of [
+      ['2027-01-01T12:00:00+01:00','birthday','Sigrid fyller 12'],
+      ['2026-12-24T12:00:00+01:00','occasion','God jul'],
+      ['2027-05-17T12:00:00+02:00','occasion','Gratulerer med dagen'],
+    ] as const) {
+      const chapters = await previewFixture.call<ProgrammePreview>(`${admin}/programme-preview?${new URLSearchParams({at,count:'6'})}`,200);
+      assert.equal(chapters.length,6);
+      assert.equal(chapters[0]?.kind,kind);
+      assert.equal(chapters[0]?.title,title);
+      assert.ok(chapters[0]!.photoCount > 0);
+    }
+  } finally { await previewFixture.close(); }
 });

@@ -97,3 +97,7 @@ server source at tag `v3.4.2`. Each fact is marked ✅ verified, or 🔎 not yet
 - Frame test user `Hermes Test` (hermes-test@example.org, id `00000000-……`) is a **viewer** on the
   test album. Keys: env `IMMICH_FRAME_TEST_API_KEY` (full permissions; for fixture admin), plus a
   scoped e2e key with exactly the minimum permission set (kept outside the repo).
+- The read-only Phase 3 smoke on 2026-12-15 saw 60 photos in this album. Neither `localDateTime` nor
+  `exifInfo.dateTimeOriginal` exposed a 20–31 December or 17 May capture date, and the album name
+  did not match a holiday. Both holiday previews therefore fell back to album stories and mix;
+  holiday selection is covered by fake-Immich integration and end-to-end tests.
