@@ -97,6 +97,10 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
   control merged; PR #2 merged to `master` (5eead91) with CI green. Fixed along the way: stuck ink
   transitions (superseded effect runs, animation watchdog), admin preview counted as a live screen,
   OIDC error redirects. Kino (GL backend + evening theme) in progress on `p4-kino`.
+- 2026-12-15 (branch `feat/admin-round2`): admin round 2 — dark mode, saved/reused Immich keys,
+  folded sections on configured frames, album mode «Alle album» with exclusions and new-album discovery
+  rule, evening modes (system / Home Assistant scheme), hidden photos (admin + display endpoint), live
+  preview with unsaved settings and viewport sizes; login gallery wall redrawn. Migrations 5–8.
 - Known open theme items: on-this-day edge cut at 600×800/560×560, small 560×560 focus photo, companion
   prints in pairs sometimes undersized, near-duplicate photos can repeat within a few minutes.
 
