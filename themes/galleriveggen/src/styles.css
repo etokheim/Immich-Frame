@@ -360,6 +360,8 @@
   background: rgba(41, 36, 30, 0.55);
   transform-origin: 0 50%;
   transform: scaleX(0);
+  /* own compositor layer, so the dwell-long fill never repaints the wall */
+  will-change: transform;
 }
 .k-root[data-motion="ingen"] [data-theme="galleriveggen"] .gv-progress {
   visibility: hidden;
