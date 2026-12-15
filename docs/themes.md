@@ -44,7 +44,8 @@ themes/<id>/
     screen until the next run or `release()` (call it in your transition's `finally`).
   - **Slow devices:** the overlay measures every run; below ~24 fps (or when `probe(fragment, resolution)`,
     a few blocking frames timed while the wall is idle, is too slow) it sets `effects.slow` for the rest of
-    the session. Check it when choosing a transition and use a DOM-only one instead.
+    the session. The probe times your pass on 1/16 of the pixels (forced to finish, so it blocks briefly) and
+    extrapolates. Check `slow` when choosing a transition and use a DOM-only one instead.
   - The effect canvas sits at `z-index: 5` in the stage. Theme elements with `z-index` ≥ 6 (and no
     stacking context on the way up) render above it, e.g. a chapter title printed on a wash.
   - Keep no more than about 12 photos on screen.

@@ -149,7 +149,7 @@ for (const vp of viewports) {
     // adaptive guard: did the effect overlay mark this device slow (idle probe or a < 24 fps run)?
     rec.fx = await page.evaluate(() => {
       const f = window.H.kiosk.debug.effects;
-      return f ? { slow: f.slow, lastFps: f.lastFps } : null;
+      return f ? { slow: f.slow, lastFps: f.lastFps, probeFps: f.probeFps } : null;
     });
   }
 
@@ -248,7 +248,7 @@ for (const vp of viewports) {
   await ctx.close();
   const fpsTxt = rec.fps.map((f) => `${f.hint}:${f.fps}`).join(" ");
   const bad = Object.entries(rec.checks).filter(([, v]) => v !== "ok").length;
-  const fxTxt = rec.fx ? ` (blekk run ${rec.fx.lastFps} fps, guard ${rec.fx.slow ? "on → lyssveip" : "off"})` : "";
+  const fxTxt = rec.fx ? ` (probe ${rec.fx.probeFps} fps, last blekk pass ${rec.fx.lastFps} fps, guard ${rec.fx.slow ? "on → lyssveip" : "off"})` : "";
   console.log(`${vp.name}: ${rec.shots.length} shots, ${bad} with check findings, ${rec.errors.length} console errors, fps ${fpsTxt}${fxTxt}, e2e ${rec.e2e.steps?.filter((s) => s.ok).length}/${rec.e2e.steps?.length}`);
   // keep partial results if a long run is interrupted
   await writeFile(join(outRoot, "summary.json"), JSON.stringify(summary, null, 2));

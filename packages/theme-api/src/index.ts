@@ -144,10 +144,11 @@ export interface EffectOverlay {
   /** Frames per second measured over the last completed run (null before the first run). */
   readonly lastFps?: number | null;
   /**
-   * Time a few frames of `fragment` at the resolution a run would use (blocking; call it while the wall
-   * is idle). Returns the measured ms per frame and marks the overlay `slow` when it is too slow.
+   * Time `fragment` once on a small backing store (call it while the wall is idle; it blocks briefly) and
+   * extrapolate to the resolution a run would use. Resolves with the estimated frames per second (shader
+   * cost only) and marks the overlay `slow` when it is too slow.
    */
-  probe?(fragment: string, resolution?: number): number | null;
+  probe?(fragment: string, resolution?: number): Promise<number | null>;
   /** Hide a canvas kept on screen by `hold` (no-op while a run is in progress). */
   release?(): void;
 }

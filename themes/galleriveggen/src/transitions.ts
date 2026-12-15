@@ -253,6 +253,17 @@ export const INK_RES = 0.6;
  * prints hung. Faces are never half-covered.
  */
 export async function trInk(env: TrEnv, old: GvScene | null, nx: GvScene, swap: () => void): Promise<void> {
+  try {
+    await trInkInner(env, old, nx, swap);
+  } finally {
+    // never leave the new scene hidden (abort, early return or exception mid-wash)
+    nx.el.style.visibility = "";
+    for (const { el } of nx.prints.values()) if (el.style.opacity === "0") el.style.opacity = "";
+    for (const t of nx.texts) if (t.style.opacity === "0") t.style.opacity = "";
+  }
+}
+
+async function trInkInner(env: TrEnv, old: GvScene | null, nx: GvScene, swap: () => void): Promise<void> {
   const fx = env.engine.effects;
   nx.el.style.visibility = "hidden";
   let lifted: Promise<unknown> = Promise.resolve();

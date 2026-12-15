@@ -317,6 +317,10 @@ function create(ctx: ThemeContext): ThemeInstance {
         else await trCrossfade(env, from, nx);
       } finally {
         tctx.signal.removeEventListener("abort", finishAll);
+        // whatever happened above (abort, early return, exception), the new scene must end up visible
+        nx.el.style.visibility = "";
+        for (const { el } of nx.prints.values()) if (el.style.opacity === "0") el.style.opacity = "";
+        for (const t of nx.texts) if (t.style.opacity === "0") t.style.opacity = "";
         card.hidden = true;
         engine.effects?.release?.();
         root.classList.remove("gv-carding");
@@ -333,12 +337,12 @@ function create(ctx: ThemeContext): ThemeInstance {
       currentChapter = tctx.chapter;
       currentDwell = tctx.dwellMs;
       startAmbient(nx, tctx.dwellMs);
-      // one-off speed probe of the wash while the first wall is idle (a few blocking frames, ~10–50 ms on
-      // a real GPU): a slow device never gets a juddering blekk, not even once
+      // one-off speed probe of the wash while the first wall is idle (a few small off-screen frames):
+      // a slow device never gets a juddering blekk, not even once
       if (!probed && engine.effects?.probe) {
         probed = true;
         probeTimer = setTimeout(() => {
-          if (!disposed && !root.dataset.tr) engine.effects?.probe?.(INK_COVER, INK_RES);
+          if (!disposed && !root.dataset.tr) void engine.effects?.probe?.(INK_COVER, INK_RES);
         }, 2500);
       }
       return nx;

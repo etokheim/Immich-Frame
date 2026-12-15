@@ -26,7 +26,9 @@ export interface EffectHost extends EffectOverlay {
   readonly running: boolean;
   readonly slow: boolean;
   readonly lastFps: number | null;
-  probe(fragment: string, resolution?: number): number | null;
+  /** Result of the idle probe (fps; null before it ran). */
+  readonly probeFps: number | null;
+  probe(fragment: string, resolution?: number): Promise<number | null>;
   release(): void;
   /** Progress (0..1) of the current/last run and the number of runs started (harness sync). */
   readonly progress: number;
@@ -112,6 +114,7 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
   const SLOW_FPS = 24;
   let slow = false;
   let lastFps: number | null = null;
+  let probeFps: number | null = null;
 
   function size(resolution = 1) {
     const w = canvas.clientWidth || window.innerWidth;
@@ -151,28 +154,50 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
     g.clear(g.COLOR_BUFFER_BIT);
   }
 
-  /** Blocking timing of a few frames (readPixels forces the GPU to finish each one). */
-  function probe(fragment: string, resolution?: number): number | null {
-    if (lost || running) return null;
+  /**
+   * Speed probe: times `fragment` on a small backing store (1/16 of the pixels a run would use) with
+   * readPixels forcing each frame to finish, and extrapolates to the run's size. rAF cadence cannot
+   * measure this (GL work is queued asynchronously), and timing at full size blocked software GL for
+   * tens of seconds; at 1/16 the block is a few ms on a real GPU and bounded on a slow one.
+   * Records frames per second (shader cost only) and marks the overlay slow below SLOW_FPS (with a
+   * third of the frame left for compositing).
+   */
+  function probe(fragment: string, resolution?: number): Promise<number | null> {
+    if (lost || running) return Promise.resolve(null);
     const p = compile(fragment);
-    if (!p) return null;
-    setup(p, resolution, 1, undefined);
+    if (!p) return Promise.resolve(null);
+    size(resolution);
+    const fullPx = canvas.width * canvas.height;
+    const w = Math.max(16, Math.round(canvas.width / 4));
+    const h = Math.max(16, Math.round(canvas.height / 4));
+    canvas.width = w;
+    canvas.height = h;
+    g.viewport(0, 0, w, h);
+    g.useProgram(p.prog);
+    g.enableVertexAttribArray(0);
+    g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+    g.uniform2f(p.u.u_res!, w, h);
+    g.uniform1f(p.u.u_seed!, 1);
+    g.uniform1f(p.u.u_t!, 0);
     const px = new Uint8Array(4);
-    const draw = (t: number) => {
-      g.uniform1f(p.u.u_t!, t);
+    const draw = () => {
       g.drawArrays(g.TRIANGLES, 0, 3);
       g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
     };
-    draw(0.5); // warm-up: shader compile/link and allocation
-    const t0 = performance.now();
-    const N = 3;
-    for (let i = 0; i < N; i++) draw(0.3 + i * 0.2);
-    const ms = (performance.now() - t0) / N;
-    g.clearColor(0, 0, 0, 0);
-    g.clear(g.COLOR_BUFFER_BIT);
-    // a frame also has to composite the page; leave a third of the budget for that
-    if (ms > (1000 / SLOW_FPS) * 0.66) slow = true;
-    return Math.round(ms * 10) / 10;
+    let t0 = performance.now();
+    draw(); // warm-up (compile, allocation; software GL JIT-compiles the shader here)
+    let ms = performance.now() - t0;
+    if (ms < 1500) {
+      t0 = performance.now();
+      draw();
+      ms = performance.now() - t0;
+    }
+    hide();
+    const full = (ms * fullPx) / (w * h);
+    const fps = Math.round(10000 / Math.max(0.1, full)) / 10;
+    probeFps = fps;
+    if (full > (1000 / SLOW_FPS) * 0.66) slow = true;
+    return Promise.resolve(fps);
   }
 
   async function run(spec: EffectSpec, signal?: AbortSignal): Promise<void> {
@@ -262,6 +287,9 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
     },
     get lastFps() {
       return lastFps;
+    },
+    get probeFps() {
+      return probeFps;
     },
     setFrozen(f: boolean) {
       frozen = f;
