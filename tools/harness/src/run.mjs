@@ -104,23 +104,34 @@ for (const vp of viewports) {
   // SwiftShader renders it far slower than real time.
   info = await boot();
   await sleep(800);
-  const MIDS = {
-    omheng: [{ label: "950ms", ms: 950 }],
-    lyssveip: [{ label: "1050ms", ms: 1050 }],
-    blekk: [
-      { label: "cover", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 1 && f.progress >= 0.45; })()" },
-      // no card when the next chapter is a generic mix or opens with its own title scene: the mark is
-      // skipped (not an error) once the reveal pass has started without a card
-      {
-        label: "card",
-        fn: "(() => { const c = document.querySelector('.gv-card'); if (c && !c.hidden && Number(getComputedStyle(c).opacity) > 0.97) return 'shot'; const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 >= 2 ? 'skip' : false; })()",
-      },
-      { label: "reveal", fn: "(() => { const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 === 2 && f.progress >= 0.75; })()" },
-    ],
-    krossfade: [{ label: "330ms", ms: 330 }],
-  };
-  for (const tr of ["omheng", "lyssveip", "blekk", "krossfade"]) {
-    await page.evaluate(() => (window.__runs0 = window.H.kiosk.debug.effects?.runs ?? 0));
+  const fxDbg = theme === "kino" ? "gl" : "effects";
+  const prog = (min, run = 1) => `(() => { const f = window.H.kiosk.debug.${fxDbg}; return f && f.runs - window.__runs0 === ${run} && f.progress >= ${min}; })()`;
+  const MIDS =
+    theme === "kino"
+      ? {
+          lyslekkasje: [{ label: "early", fn: prog(0.3) }, { label: "peak", fn: prog(0.5) }],
+          flytande: [{ label: "mid", fn: prog(0.45) }],
+          zoom: [{ label: "mid", fn: prog(0.45) }],
+          morf: [{ label: "mid", fn: prog(0.45) }],
+          krossfade: [{ label: "mid", fn: prog(0.45) }],
+        }
+      : {
+          omheng: [{ label: "950ms", ms: 950 }],
+          lyssveip: [{ label: "1050ms", ms: 1050 }],
+          blekk: [
+            { label: "cover", fn: prog(0.45) },
+            // no card when the next chapter is a generic mix or opens with its own title scene: the mark is
+            // skipped (not an error) once the reveal pass has started without a card
+            {
+              label: "card",
+              fn: "(() => { const c = document.querySelector('.gv-card'); if (c && !c.hidden && Number(getComputedStyle(c).opacity) > 0.97) return 'shot'; const f = window.H.kiosk.debug.effects; return f && f.runs - window.__runs0 >= 2 ? 'skip' : false; })()",
+            },
+            { label: "reveal", fn: prog(0.75, 2) },
+          ],
+          krossfade: [{ label: "330ms", ms: 330 }],
+        };
+  for (const tr of Object.keys(MIDS)) {
+    await page.evaluate((k) => (window.__runs0 = window.H.kiosk.debug[k]?.runs ?? 0), fxDbg);
     await page.evaluate((h) => window.H.startAdvance(h), tr);
     const t0 = Date.now();
     await page.waitForFunction(() => window.H.kiosk.director.transitioning, null, { timeout: 15000 });
@@ -150,16 +161,17 @@ for (const vp of viewports) {
   if (!flag("skip-fps")) {
     await boot();
     await sleep(800);
-    for (const tr of ["omheng", "lyssveip", "blekk", "omheng", "lyssveip"]) {
+    const FPS_RUN = theme === "kino" ? ["lyslekkasje", "flytande", "zoom", "morf", "flytande"] : ["omheng", "lyssveip", "blekk", "omheng", "lyssveip"];
+    for (const tr of FPS_RUN) {
       const m = await page.evaluate((h) => window.H.measure(h), tr);
       rec.fps.push(m);
       await sleep(600);
     }
     // adaptive guard: did the effect overlay mark this device slow (idle probe or a < 24 fps run)?
-    rec.fx = await page.evaluate(() => {
-      const f = window.H.kiosk.debug.effects;
+    rec.fx = await page.evaluate((k) => {
+      const f = window.H.kiosk.debug[k];
       return f ? { slow: f.slow, lastFps: f.lastFps, probeFps: f.probeFps } : null;
-    });
+    }, fxDbg);
   }
 
   // 4) focus mode e2e against the mocked API
@@ -253,11 +265,79 @@ for (const vp of viewports) {
   await shot("resized");
   await page.setViewportSize({ width: vp.width, height: vp.height });
 
+  // 9) GL backend: context loss → DOM, restore → GL again; no WebGL at all → DOM fallback (GL themes only)
+  if (theme === "kino" && vp === viewports[0]) {
+    const gl = (rec.gl = {});
+    await boot({ order: ["c-mix"] });
+    await sleep(500);
+    gl.before = await page.evaluate(() => window.H.render());
+    gl.loseOk = await page.evaluate(() => window.H.loseContext(true));
+    await sleep(600);
+    gl.lost = await page.evaluate(() => window.H.render());
+    await shot("gl-lost-dom");
+    gl.advLost = await page.evaluate(() => window.H.advance());
+    await sleep(400);
+    gl.lostAfter = await page.evaluate(() => window.H.render());
+    await shot("gl-lost-advanced");
+    await page.evaluate(() => window.H.loseContext(false));
+    await sleep(1200);
+    gl.restored = await page.evaluate(() => window.H.render());
+    await page.evaluate(() => window.H.advance());
+    await sleep(600);
+    gl.restoredAfter = await page.evaluate(() => window.H.render());
+    await shot("gl-restored-advanced");
+    await boot({ noGL: true, order: ["c-size-8"] });
+    await sleep(600);
+    gl.noGL = await page.evaluate(() => window.H.render());
+    await shot("nogl-dom-fallback");
+    await page.evaluate(() => window.H.advance());
+    await sleep(400);
+    await shot("nogl-dom-advanced");
+    gl.ok =
+      gl.before.backend === "gl" && gl.before.canvas && gl.lost.lost && gl.lost.domImages > 0 && gl.lostAfter.domImages > 0 &&
+      !gl.restored.lost && gl.restored.domImages === 0 && !gl.restoredAfter.lost && gl.restoredAfter.canvas && gl.restoredAfter.gl && gl.noGL.domImages > 0 && !gl.noGL.canvas;
+    if (!gl.ok) failures++;
+    console.log(`  gl: ${JSON.stringify(gl)} → ${gl.ok ? "ok" : "FAIL"}`);
+  }
+
+  // 8) evening switch Galleriveggen → Kino at a chapter boundary (once, on the first viewport)
+  if (vp === viewports[0] && !flag("skip-evening")) {
+    const walk = async () => {
+      const seq = [];
+      let i0 = await page.evaluate(() => window.H.info());
+      seq.push(`${i0.theme}:${i0.chapterId}#${i0.index}`);
+      for (let k = 0; k < 12; k++) {
+        const i = await page.evaluate(() => window.H.advance("cut"));
+        seq.push(`${i.theme}:${i.chapterId}#${i.index}`);
+        if (i.chapterId !== i0.chapterId) break;
+      }
+      return seq;
+    };
+    const ev = (rec.evening = {});
+    // a) schedule: 19:59:45 local, evening from 20:00; the 30 s schedule tick lands mid-chapter
+    await boot({ theme: "galleriveggen", at: "2026-12-14T19:59:45+01:00", evening: { start: "20:00", end: "06:00" }, order: ["c-size-8", "c-mix"] });
+    await sleep(31000);
+    ev.schedule = await walk();
+    await shot("evening-schedule-kino");
+    // b) HA override at noon: evening=true command mid-chapter
+    await boot({ theme: "galleriveggen", evening: { start: "20:00", end: "06:00" }, order: ["c-size-8", "c-mix"] });
+    await page.evaluate(() => window.H.kiosk.handleEvent({ type: "control", command: { cmd: "evening", value: true } }));
+    ev.override = await walk();
+    const ok = (seq) => {
+      const last = seq[seq.length - 1];
+      const before = seq.slice(0, -1);
+      return last.startsWith("kino:c-mix#0") && before.length > 1 && before.every((x) => x.startsWith("galleriveggen:c-size-8"));
+    };
+    ev.ok = ok(ev.schedule) && ok(ev.override);
+    if (!ev.ok) failures++;
+    console.log(`  evening: schedule ${ev.schedule.join(" → ")} | override ${ev.override.join(" → ")} → ${ev.ok ? "ok" : "FAIL"}`);
+  }
+
   rec.errors = [...new Set(rec.errors)];
   await ctx.close();
   const fpsTxt = rec.fps.map((f) => `${f.hint}:${f.fps}`).join(" ");
   const bad = Object.entries(rec.checks).filter(([, v]) => v !== "ok").length;
-  const fxTxt = rec.fx ? ` (probe ${rec.fx.probeFps} fps, last blekk pass ${rec.fx.lastFps} fps, guard ${rec.fx.slow ? "on → lyssveip" : "off"})` : "";
+  const fxTxt = rec.fx ? ` (probe ${rec.fx.probeFps} fps, last pass ${rec.fx.lastFps} fps, guard ${rec.fx.slow ? "on → cheap" : "off"})` : "";
   console.log(`${vp.name}: ${rec.shots.length} shots, ${bad} with check findings, ${rec.errors.length} console errors, fps ${fpsTxt}${fxTxt}, e2e ${rec.e2e.steps?.filter((s) => s.ok).length}/${rec.e2e.steps?.length}`);
   // keep partial results if a long run is interrupted
   await writeFile(join(outRoot, "summary.json"), JSON.stringify(summary, null, 2));

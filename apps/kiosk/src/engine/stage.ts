@@ -11,6 +11,7 @@ import type {
 } from "@frame/theme-api";
 import type { ThemeHost } from "./director.js";
 import type { EffectHost } from "./effects.js";
+import type { GLHost } from "./gl.js";
 import type { ImageCache } from "./images.js";
 import type { Motion } from "./motion.js";
 import { thumbHashDataUrl } from "./thumbhash.js";
@@ -23,6 +24,11 @@ export interface Stage {
   chrome: HTMLElement;
   dim: HTMLElement;
   viewport(): Viewport;
+  /**
+   * The stage's single WebGL context (decision 0006: at most one canvas), shared by the DOM backend's effect
+   * overlay and the GL backend. WebGL2 when available, else WebGL1; null without WebGL.
+   */
+  context(): WebGLRenderingContext | null;
 }
 
 /** Builds the engine's DOM layers (bottom → top): themes, effect canvas, chrome, dim. */
@@ -30,10 +36,12 @@ export function createStage(host: HTMLElement): Stage {
   host.classList.add("k-root");
   host.innerHTML = `<div class="k-themes"></div><canvas class="k-fx" aria-hidden="true"></canvas><div class="k-chrome"></div><div class="k-dim" aria-hidden="true"></div>`;
   const q = <T extends Element>(s: string) => host.querySelector(s) as T;
+  const fx = q<HTMLCanvasElement>(".k-fx");
+  let ctx: WebGLRenderingContext | null | undefined;
   return {
     root: host,
     themes: q<HTMLElement>(".k-themes"),
-    fx: q<HTMLCanvasElement>(".k-fx"),
+    fx,
     chrome: q<HTMLElement>(".k-chrome"),
     dim: q<HTMLElement>(".k-dim"),
     viewport: () => ({
@@ -41,6 +49,24 @@ export function createStage(host: HTMLElement): Stage {
       height: host.clientHeight || window.innerHeight,
       dpr: window.devicePixelRatio || 1,
     }),
+    context() {
+      if (ctx !== undefined) return ctx;
+      const attrs: WebGLContextAttributes = {
+        alpha: true,
+        premultipliedAlpha: true,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: false,
+        powerPreference: "low-power",
+      };
+      try {
+        ctx = (fx.getContext("webgl2", attrs) as WebGLRenderingContext | null) ?? fx.getContext("webgl", attrs);
+      } catch {
+        ctx = null;
+      }
+      return ctx;
+    },
   };
 }
 
@@ -48,6 +74,7 @@ export interface ServicesDeps {
   images: ImageCache;
   motion: Motion;
   effects: () => EffectHost | null;
+  gl: () => GLHost | null;
   random: () => number;
   now: () => Date;
   activity: (photo: FramePhoto) => Promise<ActivitySummary | null>;
@@ -61,6 +88,10 @@ export function createServices(d: ServicesDeps): EngineServices {
     flip: (el, from, o) => d.motion.flip(el, from, o),
     get effects() {
       return d.motion.level() === "full" ? d.effects() : null;
+    },
+    get gl() {
+      const g = d.gl();
+      return g && g.available ? g : null;
     },
     colorOf: (photo) => d.images.color(photo),
     interestOf: (photo) => d.images.interest(photo),
@@ -100,6 +131,8 @@ export interface ThemeRuntimeOptions {
   /** Override from HA (`theme` command); null = settings. */
   forcedTheme: () => string | null;
   eveningTheme: () => string | null;
+  /** GL backend (created lazily unless `create` is false; null without WebGL). */
+  gl?: (create?: boolean) => GLHost | null;
   fallbackId?: string;
 }
 
@@ -157,6 +190,11 @@ export class ThemeRuntime implements ThemeHost {
     }
     const mod = this.o.modules[id]!;
     injectCss(id, mod.css);
+    // GL backend: the shared canvas moves under the theme layer while a gl theme is active
+    const gl = mod.manifest.backend === "gl" ? (this.o.gl?.() ?? null) : null;
+    if (gl) gl.activate();
+    else this.o.gl?.(false)?.deactivate();
+    this.o.stage.root.dataset.backend = gl ? "gl" : "dom";
     const root = document.createElement("div");
     root.className = "k-theme";
     root.dataset.theme = id;
@@ -183,5 +221,8 @@ export class ThemeRuntime implements ThemeHost {
 
   async preload(photos: FramePhoto[], budgetMs = 10000): Promise<void> {
     await timeout(Promise.all(photos.map((p) => this.o.images.preload(p))), budgetMs, []);
+    // GL backend: upload textures while the previous scene holds, never during a transition
+    const gl = this.o.stage.root.dataset.backend === "gl" ? this.o.gl?.() : null;
+    if (gl?.available) await timeout(gl.prepare(photos), 4000, undefined);
   }
 }

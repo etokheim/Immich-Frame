@@ -5,7 +5,9 @@ import type { KioskApi } from "./api.js";
 import { ApiError } from "./api.js";
 import { StateHost, ToastHost } from "./engine/chrome.js";
 import { Director, type DirectorState } from "./engine/director.js";
+import { ControlState, statusReport } from "./engine/control.js";
 import { createEffectHost, type EffectHost } from "./engine/effects.js";
+import { createGLHost, type GLHost } from "./engine/gl.js";
 import { FocusHost } from "./engine/focus.js";
 import { ImageCache, type ImageLoader } from "./engine/images.js";
 import { createMotion } from "./engine/motion.js";
@@ -41,23 +43,11 @@ export interface Kiosk {
   /** Average fps measured during the last transitions (null until one ran). */
   fps(): number | null;
   handleEvent(e: FrameEvent): void;
-  debug: { freeze(): void; unfreeze(): void; effects: EffectHost | null };
+  debug: { freeze(): void; unfreeze(): void; effects: EffectHost | null; gl: GLHost | null };
   destroy(): void;
 }
 
-/** Local "HH:MM" in an IANA zone. */
-export function localHM(date: Date, timeZone: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
-  } catch {
-    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-  }
-}
-
-export function inWindow(hm: string, start: string, end: string): boolean {
-  if (start === end) return false;
-  return start < end ? hm >= start && hm < end : hm >= start || hm < end;
-}
+export { localHM, inWindow } from "./engine/control.js";
 
 /** Boots the engine inside `root`. Shared by the production entry and the harness. */
 export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
@@ -87,8 +77,23 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   const images = new ImageCache(o.imageCacheSize ?? 36, o.imageLoader);
   let fxHost: EffectHost | null | undefined;
   const effects = () => {
-    if (fxHost === undefined) fxHost = createEffectHost(stage.fx);
+    if (fxHost === undefined) fxHost = createEffectHost(stage.fx, () => stage.context());
     return fxHost;
+  };
+  let glHost: GLHost | null | undefined;
+  const gl = (create = true) => {
+    if (glHost === undefined && create)
+      glHost = createGLHost(stage.fx, () => stage.context(), {
+        decoded: (p) => images.decoded(p),
+        motion: () => settings.motion,
+        onLost: (lost) => {
+          if (lost) stage.root.dataset.glLost = "";
+          else delete stage.root.dataset.glLost;
+          // the theme re-renders the current scene with (or without) GL
+          void director.resize(stage.viewport());
+        },
+      });
+    return glHost ?? null;
   };
 
   // reaction counts cache
@@ -112,16 +117,11 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     return p;
   };
 
-  const services = createServices({ images, motion, effects, random, now, activity: activitySummary });
+  const services = createServices({ images, motion, effects, gl, random, now, activity: activitySummary });
 
-  let forcedTheme: string | null = null;
-  let eveningOverride: boolean | null = null;
-  let controlDim: number | null = null;
-  const isEvening = () => {
-    if (eveningOverride !== null) return eveningOverride;
-    const ev = config.settings.evening;
-    return ev.enabled && inWindow(localHM(now(), config.settings.timeZone), ev.start, ev.end);
-  };
+  // persisted HA overrides (pause, evening, theme, dim) apply from the first scene
+  const ctl = new ControlState(config.overrides, () => config.settings, now);
+  const isEvening = () => ctl.isEvening();
   let evening = isEvening();
 
   const runtime = new ThemeRuntime({
@@ -131,8 +131,9 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     settings,
     images,
     config: () => config,
-    forcedTheme: () => forcedTheme,
+    forcedTheme: () => ctl.forcedTheme,
     eveningTheme: () => (evening ? config.settings.evening.themeId : null),
+    gl,
   });
 
   const toasts = new ToastHost(stage.chrome, stage.root, motion);
@@ -172,6 +173,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     autoplay: o.autoplay !== false,
     wallClock: now,
     onTransition,
+    onPause: (p) => glHost?.setPaused(p),
     onState: (s) => {
       lastState = s;
       if (s === "empty") states.set("empty", { user: config.frameUser.name });
@@ -218,7 +220,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   });
 
   const applyDim = () => {
-    const level = controlDim ?? (evening ? config.settings.evening.dim : 1);
+    const level = ctl.brightness(evening);
     stage.dim.style.opacity = String(Math.max(0, Math.min(0.9, 1 - level)));
   };
   applyDim();
@@ -236,9 +238,11 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   const control = (c: ControlCommand) => {
     switch (c.cmd) {
       case "pause":
+        ctl.apply(c);
         director.pause("control");
         break;
       case "resume":
+        ctl.apply(c);
         director.resume("control");
         break;
       case "next":
@@ -249,16 +253,17 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
         director.showNew();
         break;
       case "evening":
-        eveningOverride = c.value;
+        // the evening theme takes over at the next chapter boundary (ThemeRuntime.select)
+        ctl.apply(c);
         evening = isEvening();
         applyDim();
         break;
       case "theme":
-        forcedTheme = c.value;
+        ctl.apply(c);
         director.replanAtNextScene();
         break;
       case "dim":
-        controlDim = Math.max(0, Math.min(1, c.value));
+        ctl.apply(c);
         applyDim();
         break;
       case "reload":
@@ -341,15 +346,17 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   const fps = () => (fpsSamples.length ? Math.round((fpsSamples.reduce((a, b) => a + b, 0) / fpsSamples.length) * 10) / 10 : null);
   const report = () =>
     o.api
-      .status({
-        viewport: stage.viewport(),
-        themeId: runtime.currentId ?? config.settings.themeId,
-        chapterId: director.current?.step.chapter.id ?? null,
-        visibleAssetIds: director.visibleAssetIds(),
-        fps: fps(),
-        userAgent: navigator.userAgent,
-        evening,
-      })
+      .status(
+        statusReport({
+          viewport: stage.viewport(),
+          themeId: runtime.currentId ?? config.settings.themeId,
+          chapter: director.current?.step.chapter ?? null,
+          visibleAssetIds: director.visibleAssetIds(),
+          fps: fps(),
+          userAgent: navigator.userAgent,
+          evening,
+        }),
+      )
       .catch(() => {});
   const statusEvery = o.statusIntervalMs ?? 60000;
   const statusTimer = statusEvery ? setInterval(report, statusEvery) : null;
@@ -364,20 +371,27 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       frozenAnims = document.getAnimations().filter((a) => a.playState === "running");
       frozenAnims.forEach((a) => a.pause());
       fxHost?.setFrozen(true);
+      glHost?.setFrozen(true);
     },
     unfreeze() {
       frozenAnims.forEach((a) => a.playState === "paused" && a.play());
       frozenAnims = [];
       fxHost?.setFrozen(false);
+      glHost?.setFrozen(false);
       frozen = false;
     },
     get effects() {
       return effects();
     },
+    get gl() {
+      return glHost ?? null;
+    },
   };
 
   if (o.dev) mountDev(stage.chrome, director, runtime);
 
+  // a persisted HA pause still shows the first scene, then holds it
+  if (ctl.paused) director.pause("control");
   director.start();
 
   return {
@@ -400,6 +414,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       if (statusTimer) clearInterval(statusTimer);
       document.removeEventListener("visibilitychange", onVis);
       fxHost?.dispose();
+      glHost?.dispose();
     },
   };
 }

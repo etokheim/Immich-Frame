@@ -49,6 +49,31 @@ themes/<id>/
   - The effect canvas sits at `z-index: 5` in the stage. Theme elements with `z-index` ≥ 6 (and no
     stacking context on the way up) render above it, e.g. a chapter title printed on a wash.
   - Keep no more than about 12 photos on screen.
+- **GL backend (decision 0007, additive in API v1):** a theme whose manifest says `backend: "gl"` gets the
+  stage's single WebGL canvas *under* its layer and draws photos through `engine.gl` (`GLStage`):
+  - Describe a frame as data: `GLFrame { clear, ambient?, tiles: GLTile[], grain?, vignette?, grade? }`,
+    where a tile is a photo quad (`rect` in CSS px, `uv` source crop, optional `mix` second photo for a tile
+    morph, `opacity`, `radius`, `shadow`, `inner` falloff, `brightness`). `gl.cover(photo, w, h, zoom,
+    focus)` gives face-safe cover-crop UVs (never outside the image).
+  - `draw(frame)` once; `play(elapsedMs => frame, { fps })` for ambient motion (Ken Burns, default 30 fps);
+    `animate(t => frame, ms)` for tile-pass animations (morphs, fades); `transition({ fragment, durationMs,
+    from, to, p0, p1, seed, onFrame })` composites two offscreen frames in your shader. The fragment is a
+    GLSL ES 1.0 body defining `vec3 transition(vec2 uv)`; the engine provides `u_t`, `u_res`, `u_seed`,
+    `u_p0`/`u_p1`, `u_noise` (256² tileable fBm) and `fromColor`/`toColor`/`hash12`. WebGL1 is the
+    baseline even when the context is WebGL2. Keep shaders cheap (target: Intel HD 4400).
+  - Textures are engine-owned: uploaded from the decoded-image cache, downscaled to ≤ 1440 px, while the
+    previous scene holds (`prepare(photos)`, also done on preload). `ambient(canvas)` makes a small
+    backdrop texture (≤ 256 px; dispose it with the scene).
+  - No rAF runs while nothing moves (after `draw`), while the director is paused, the page is hidden, the
+    harness froze time or the context is lost. Under motion `ingen`, `play` draws one frame and
+    `transition` becomes a 400 ms crossfade.
+  - Adaptive guard: every `transition`/`animate` is measured; below ~24 fps `gl.slow` turns on for the
+    session (`probe(fragment)` estimates it up front on 1/16 of the pixels). Choose a cheap crossfade then.
+  - `engine.gl` is `null` without WebGL or while the context is lost (the stage root then carries
+    `data-gl-lost`); the engine re-initialises and redraws the last frame on restore. A GL theme must keep a
+    plain DOM rendering of every scene (`img` in its tiles) for those cases. Captions, titles and hit boxes
+    are always DOM above the canvas.
+  - `tone: "dark"` in the manifest gives the stage a dark background behind the theme.
 - **Motion levels:** animate through `engine.animate` and `engine.flip` so that `redusert` and `ingen`
   are honoured automatically. With `motion: "ingen"` a theme should use plain crossfades.
 - **Text:** use `engine.t()` and the formatting helpers. Nynorsk only. Respect `settings.captions`
@@ -96,6 +121,10 @@ captures, for each decision 0006 viewport:
 - mid-transition frames for each named transition (the WebGL wash is sampled on its own progress);
 - focus mode, the like animation, a live reply in the thread, and toasts;
 - motion `ingen` + captions off, and a runtime resize;
+- on the first viewport: the evening switch Galleriveggen → Kino at a chapter boundary, once from the
+  schedule (clock started at 19:59:45, evening from 20:00) and once from an HA `evening` command at noon;
+- GL themes only: WebGL context loss (DOM takes over, playback continues), restore (GL again), and a
+  browser without WebGL (DOM fallback);
 - a focus-mode e2e against the mock (like/unlike only our own like, typed comment, quick reply, live
   comment, Lukk/Esc/tap-outside, pause/resume);
 - console errors, overflow/overlap/text-size checks and transition fps (indicative only).

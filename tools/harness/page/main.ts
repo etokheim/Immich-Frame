@@ -12,6 +12,12 @@ interface BootOptions {
   autoplay?: boolean;
   /** Chapter ids in programme order (default: all fixtures). */
   order?: string[];
+  /** Wall clock start (ISO); default TODAY. */
+  at?: string;
+  /** Evening schedule on (start/end "HH:MM", evening theme kino). */
+  evening?: { start: string; end: string };
+  /** Simulate a browser without WebGL (the GL backend must fall back to DOM). */
+  noGL?: boolean;
 }
 
 interface CheckResult {
@@ -42,13 +48,22 @@ const H = {
 
   async boot(o: BootOptions = {}) {
     const order = o.order ? o.order.map((id) => chapters.find((c) => c.id === id)!).filter(Boolean) : chapters;
-    api = new MockApi(config({ themeId: o.theme ?? "galleriveggen", motion: o.motion ?? "full", captions: o.captions ?? true }), order);
+    const cfg = config({ themeId: o.theme ?? "galleriveggen", motion: o.motion ?? "full", captions: o.captions ?? true });
+    if (o.evening) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, enabled: true, themeId: "kino", ...o.evening } };
+    api = new MockApi(cfg, order);
+    if (o.noGL) {
+      const orig = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+        if (type === "webgl" || type === "webgl2" || type === "experimental-webgl") return null;
+        return (orig as (...a: unknown[]) => unknown).call(this, type, ...rest);
+      } as typeof orig;
+    }
     const root = document.getElementById("kiosk")!;
     kiosk = await createKiosk({
       root,
       api,
       themes: builtinThemes,
-      clock: fixedClock(TODAY),
+      clock: fixedClock(o.at ?? TODAY),
       seed: o.seed ?? 7,
       autoplay: o.autoplay ?? false,
       statusIntervalMs: 0,
@@ -67,6 +82,7 @@ const H = {
           chapterKind: c.step.chapter.info.kind,
           kind: c.step.plan.kind,
           index: c.step.index,
+          theme: kiosk!.runtime.currentId,
           photos: c.step.plan.photos.map((p) => p.id),
           transitioning: kiosk!.director.transitioning,
         }
@@ -102,6 +118,26 @@ const H = {
     cancelAnimationFrame(raf);
     const dt = performance.now() - t0;
     return { hint, ms: Math.round(dt), fps: Math.round((frames * 10000) / dt) / 10, info: H.info() };
+  },
+
+  /** Lose (true) or restore (false) the stage's WebGL context. */
+  loseContext(lose: boolean) {
+    const c = document.querySelector<HTMLCanvasElement>(".k-fx")!;
+    const g = (c.getContext("webgl2") ?? c.getContext("webgl")) as WebGLRenderingContext | null;
+    const ext = (H as unknown as { __ext?: WEBGL_lose_context | null }).__ext ?? g?.getExtension("WEBGL_lose_context") ?? null;
+    (H as unknown as { __ext?: WEBGL_lose_context | null }).__ext = ext;
+    if (!ext) return false;
+    if (lose) ext.loseContext();
+    else ext.restoreContext();
+    return true;
+  },
+
+  /** Rendering state of the stage: backend, lost flag, canvas shown, visible DOM images of the theme. */
+  render() {
+    const r = document.querySelector<HTMLElement>(".k-root")!;
+    const c = document.querySelector<HTMLCanvasElement>(".k-fx")!;
+    const imgs = [...document.querySelectorAll<HTMLImageElement>(".k-theme img")].filter((i) => getComputedStyle(i).visibility === "visible" && i.getBoundingClientRect().width > 0);
+    return { backend: r.dataset.backend ?? null, lost: "glLost" in r.dataset, canvas: getComputedStyle(c).display !== "none", domImages: imgs.length, gl: !!kiosk!.debug.gl?.available };
   },
 
   freeze() {
@@ -156,14 +192,14 @@ const H = {
     };
     const theme = document.querySelector(".k-theme");
     if (theme) {
-      const prints = [...theme.querySelectorAll<HTMLElement>(".gv-print")];
+      const prints = [...theme.querySelectorAll<HTMLElement>(".gv-print, .kn-tile")];
       const rects = prints.map((p) => ({ p, r: p.getBoundingClientRect(), panned: !!p.closest(".gv-pan") && !!document.querySelector(".gv-cue") }));
       for (const { p, r, panned } of rects) {
         if (panned) continue;
         if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > Hh + 1) res.printsOutside.push(p.dataset.id ?? "?");
       }
       // overlapping prints (intro pile overlaps on purpose)
-      if (!theme.querySelector(".gv-k-nye-bilete")) {
+      if (!theme.querySelector(".gv-k-nye-bilete, .kn-scene[data-overlap]")) {
         for (let i = 0; i < rects.length; i++)
           for (let j = i + 1; j < rects.length; j++) {
             const a = rects[i]!.r;
@@ -174,7 +210,7 @@ const H = {
           }
       }
       // text: overflow and minimum size
-      const texts = [...theme.querySelectorAll<HTMLElement>(".gv-txt, .gv-txt *, .gv-ins span, .gv-mast *, .gv-cue-label")];
+      const texts = [...theme.querySelectorAll<HTMLElement>(".gv-txt, .gv-txt *, .gv-ins span, .gv-mast *, .gv-cue-label, .kn-txt:not([hidden]), .kn-txt:not([hidden]) *")];
       for (const t of texts) {
         if (!t.childNodes.length || ![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
         const cs = getComputedStyle(t);
@@ -189,7 +225,8 @@ const H = {
         if (!panned && (r.right > W + 1 || r.bottom > Hh + 1 || r.left < -1 || r.top < -1)) res.textOverflow.push(`out:${visibleText(t)}`);
       }
       // text blocks vs prints overlap
-      for (const tb of theme.querySelectorAll<HTMLElement>(".gv-txt")) {
+      // Kino captions marked kn-over sit on a photo on purpose (with a scrim)
+      for (const tb of theme.querySelectorAll<HTMLElement>(".gv-txt, .kn-txt:not([hidden]):not(.kn-over)")) {
         const tr = tb.getBoundingClientRect();
         const inner = [...tb.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width && r.height);
         for (const { p, r } of rects) {
