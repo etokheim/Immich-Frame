@@ -1,0 +1,193 @@
+# Architecture
+
+```
+ Family members ──share albums──▶ Immich ◀──x-api-key (frame user)── server (Hono + SQLite)
+                                                                       │  sync worker / collections / scheduler
+                                                                       │  image proxy + disk cache
+                                                                       │  activity proxy + live poller
+ HA dashboard ─ iframe ─▶ kiosk  /f/{token}  ◀── JSON + SSE ───────────┤
+ Admin browser ──────────▶ admin /           ◀── JSON (session cookie) ┘
+ Home Assistant ── control webhook / (later) MQTT ──▶ server ──SSE──▶ kiosk
+```
+
+## Server (`apps/server`)
+- **Config:** env vars (`APP_URL`, `APP_SECRET`, `DATA_DIR`, `IMMICH_URL` default, `AUTH_MODE`, `OIDC_*`,
+  `FRAME_ANCESTORS`, `IMAGE_CACHE_MB`, `ACTIVITY_POLL_MS`). `IMMICH_ALBUM_IDS` optionally limits the
+  server to a comma-separated list of album UUIDs, used to isolate the live test fixture. See
+  [deployment](deployment.md) for the complete env reference.
+- **DB** (`node:sqlite`, WAL, migrations in code): `users`, `sessions`, `oidc_pending`, `frames`,
+  `frame_albums`, `assets`, `album_assets`, `people`, `birthdays`, `shown`, `frame_status`, `activity_seen`.
+  - `frames` holds `immich_url`, `api_key_enc` (AES-GCM) and `settings` (JSON validated by zod, matching
+    `FrameSettings` in `packages/shared`).
+- **Immich client:** typed from the spec snapshot. Pagination follows `docs/immich-api.md`. Has timeouts,
+  retries with backoff, and a concurrency limit.
+- **Sync worker:** per frame, every `SYNC_MINUTES` (default 5) and on demand.
+  1. List albums visible to the frame user.
+  2. Apply exclusions and overrides.
+  3. Page through each album's assets (`withExif`, `withPeople`).
+  4. Upsert assets and album membership, recording `first_seen_at`. The first sync of a frame seeds
+     everything as old.
+  5. Mark disappeared assets `gone_at`.
+  6. Resolve uploader names from `albumUsers`.
+- **Collections** (`collections.ts`, pure functions over synced assets, eligible album memberships,
+  registered birthdays, and the frame clock): `new`, `on_this_day`, `birthday`, `album_story`,
+  `occasion`, `trip`, `vintage`, `mix`. See [decision 0004](decisions/0004-collections.md).
+- **Scheduler:** builds a rolling **programme**, a queue of chapters, per frame. Prioritizes due new,
+  birthday, occasion and on-this-day chapters, then rotates album stories, trips, vintage and mix.
+  It excludes recent `shown` and queued assets when possible and carries cooldowns and rotation across
+  known cursors. Selection is deterministic for the frame's seed and the current inputs.
+- **Image proxy:** `GET /api/f/{token}/photo/{assetId}` streams Immich `preview` (≤1440 px). It refuses
+  assets outside the frame's set and keeps an on-disk LRU cache. Headers: `Cache-Control: private,
+  max-age=86400`, `ETag` = thumbhash.
+- **Activity:** proxies list/create/delete as the frame user, choosing an album that contains the asset
+  and has activity enabled. A **live poller** (per frame, `ACTIVITY_POLL_MS`, default 60 s) diffs album
+  activity and pushes new likes and comments by others to kiosks over SSE.
+- **Control and status:** `POST /api/control/{frameId}` authenticates with a per-frame bearer token,
+  stores sticky overrides, and fans out over SSE to displays of that frame. The kiosk reports status
+  every minute; the same bearer token authorizes the compact HA state endpoint. See [Home Assistant](home-assistant.md).
+- **Auth:** decision 0003.
+
+## Kiosk HTTP API (contract between server and kiosk; types in `packages/shared`)
+All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame"}`.
+
+| Method & path | Body / query | Returns |
+|---|---|---|
+| `GET /config` | – | `KioskConfig` |
+| `GET /programme` | `?after={chapterId}&count={n≤10}` | `ProgrammePage` |
+| `GET /photo/{assetId}` | – | JPEG/WebP preview (asset must be in the frame's set) |
+| `GET /activity` | `?assetId=` | `PhotoActivity` |
+| `POST /activity` | `CreateActivityRequest` | `FrameActivity` |
+| `DELETE /activity/{id}` | – | 204 (only `isMine`) |
+| `POST /shown` | `ShownReport` | 204 |
+| `POST /status` | `FrameStatusReport` | 204 |
+| `GET /events` | SSE | `FrameEvent` stream (event name = `type`); 25 s heartbeat comment |
+
+The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/index.html` for any token
+and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
+The admin iframe uses `?preview=1`: it skips wake lock and telemetry and marks API fetches with
+`X-Frame-Preview: 1`. The server accepts marked `/shown` and `/status` requests for a valid token
+but does not record them. `KioskConfig.overrides` is independent of the owner's settings: `evening`
+(`null` follows the schedule), `theme` (`null` follows automatic selection), `dim` (`null` uses the
+applicable day/evening default), and `paused` (initially `false`). A kiosk that understands this field
+should apply it at boot; its absence on an older server means defaults. Live commands arrive as
+`{type:"control", command: ControlCommand}`. `FrameStatusReport` can include `chapter: {kind, title}`;
+for older clients the server can resolve `chapterId` from recent programme pages.
+
+Dev: `npm run dev` runs the server on :3000 and the kiosk on Vite :5174, which proxies `/api` to :3000.
+The fake Immich runs on :3901.
+
+## Admin HTTP API
+
+JSON contracts are exported by `@frame/shared` and `@frame/shared/admin` (`packages/shared/src/admin.ts`).
+All routes in the table use the `/api` prefix. The authenticated routes use the same-origin
+`frame_session` cookie. JSON bodies require `Content-Type: application/json`. Errors use
+`AdminApiError` (`{error, detail?, missingPermissions?}`); successful 204s have no body. `401
+login_required` means the UI should show login. `403 admin_required` means the current session has no
+admin access. Frame routes return `404 unknown_frame` for both inaccessible and nonexistent frames.
+
+| Method & path | Body / query | Returns |
+|---|---|---|
+| `GET /health` | Public | `{ok: true, buildId}` |
+| `GET /auth/onboarding` | Public | `OnboardingStatus` (`required`, available login methods, SSO start URL and button label) |
+| `POST /auth/onboarding` | `Credentials`; local or both on an empty install | 201 `AdminUser` and session cookie |
+| `POST /auth/login` | `Credentials` | `AdminUser` and session cookie; 429 when rate limited |
+| `POST /auth/logout` | – | 204; clears this app session (not the IdP session) |
+| `GET /auth/me` | Session | `AdminUser` (`id`, `username`, `role`, `authProvider`) |
+| `PUT /auth/password` | `ChangePasswordRequest`; own local account | 204; rotates this session and revokes the others |
+| `GET /auth/oidc/start` | Public; top-level navigation from the SSO button | 302 to IdP with PKCE; sets short-lived callback cookie |
+| `GET /auth/oidc/callback` | IdP redirect with `code` and `state` | 302 to `/` with session cookie |
+| `GET /users` | Admin | `AdminUser[]` |
+| `POST /users` | `CreateUserRequest`; admin | 201 `AdminUser`; creates a local account |
+| `PATCH /users/{id}` | `UpdateUserRequest`; admin | `AdminUser`; 409 `last_admin` for forbidden demotion |
+| `DELETE /users/{id}` | Admin | 204; removes user, sessions and owned frames; 409 for last admin or self-delete |
+| `GET /instance` | Admin | `InstanceInfo`: app URL, auth mode, OIDC issuer and button label, frame ancestors, default Immich URL, build id (read-only, from env; no secrets) |
+| `GET /themes` | Session | `AdminTheme[]` (`id`, `name`, `role`, `tone`) |
+| `GET /frames` | Session | `AdminFrame[]`; all for admins, own for other users |
+| `POST /frames` | `CreateFrameRequest` | 201 `AdminFrame`, owned by the caller |
+| `GET /frames/{frameId}` | Frame access | `AdminFrame`, including settings, live status, sync, display and HA details |
+| `PATCH /frames/{frameId}` | `UpdateFrameRequest` (name and/or full `FrameSettings`) | `AdminFrame` |
+| `DELETE /frames/{frameId}` | Frame access | 204; invalidates display and control tokens |
+| `PUT /frames/{frameId}/immich` | `SetImmichRequest` (API key, optional URL override) | `SetImmichResponse` (`AdminFrame` plus `validation`); 403 `immich_missing_permissions` with `missingPermissions`; does not save rejected credentials |
+| `GET /frames/{frameId}/albums` | Frame access; key required | `AdminAlbum[]` visible to the Immich frame user; `sharedBy` is the owner if different from the frame user |
+| `PATCH /frames/{frameId}/albums/{albumId}` | `UpdateAlbumRequest` (`excluded`, `themeId`; `null` clears override) | Updated `AdminAlbum` |
+| `GET /frames/{frameId}/birthdays` | Frame access | `Birthday[]`, ordered by month/day then name |
+| `POST /frames/{frameId}/birthdays` | `BirthdayInput` (`name`, calendar `date` as `YYYY-MM-DD`) | 201 `Birthday` |
+| `PATCH /frames/{frameId}/birthdays/{id}` | `UpdateBirthdayRequest` (at least one field) | Updated `Birthday` |
+| `DELETE /frames/{frameId}/birthdays/{id}` | Frame access | 204 |
+| `GET /frames/{frameId}/programme-preview` | Frame access; optional `at` (ISO timestamp with zone, defaults to now) and `count` (1–100, default 10) | `ProgrammePreview`: array of `{kind, title, photoCount}` |
+| `POST /frames/{frameId}/rotate-display-token` | Frame access | `AdminFrame` with new `displayUrl` and `displayToken`; closes existing kiosk SSE |
+| `POST /frames/{frameId}/rotate-control-token` | Frame access | `AdminFrame` with new `controlToken` and `controlYaml` |
+| `GET /frames/{frameId}/status` | Frame access | `LiveFrameStatus` (`receivedAt`, viewport, theme, chapter, visible asset IDs, fps, user agent, evening) or `null` |
+| `GET /frames/{frameId}/sync` | Frame access | `SyncResult` (`at` and either `result` or `error`) or `null` before a recorded attempt |
+| `POST /frames/{frameId}/sync` | Frame access | `SyncCounts` (`assets`, `added`) once complete; concurrent requests join the same sync |
+| `POST /control/{frameId}` | `ControlCommand`, `Authorization: Bearer <controlToken>` | 204; no session cookie needed |
+| `GET /control/{frameId}/state` | `Authorization: Bearer <controlToken>` | [`ControlState`](home-assistant.md#http-contract); no session cookie needed |
+
+- Browser navigation errors on both OIDC routes redirect to `/login?error=<code>`; non-browser
+  clients receive the matching JSON error and HTTP status.
+- `AdminFrame.syncedAt` is the last **successful** sync; `lastSync.at` is the last recorded attempt,
+  including failures. Programme preview schedules a fresh stream at `at` using the current library,
+  settings and birthdays, plus shown reports from the prior seven days as of `at`. It does not
+  reconstruct past library state, contact Immich, update shown history, or consume a kiosk cursor.
+- The key is never returned. Use `REQUIRED_IMMICH_PERMISSIONS` for the checklist and
+  `{immichUrl}/user-settings?isOpen=api-keys` for the deep link. Omitting `url` uses the frame's existing
+  URL or the `IMMICH_URL` default. Only admins can set a different network destination. Treat display
+  and control tokens and the display URL as secrets. `controlYaml` contains the full HA command and
+  sensor configuration; it references a `!secret` instead of including the control token.
+- Built-in theme choices come from `BUILT_IN_THEMES`; the server test compares the list against all
+  built-in manifests. Add the new theme to the kiosk loader and this registry when shipping one.
+- The admin SPA shell comes from `apps/admin/dist/index.html` at `/` and client routes (e.g.
+  `/onboarding`, `/frames/{id}`); if not built, the server serves a minimal Nynorsk placeholder.
+  Set Vite `base: '/admin-assets/'` (default `build.assetsDir: 'assets'`); browser routes stay rooted at `/`,
+  and API fetches use absolute `/api/...` URLs. `/api`, `/f`, `/kiosk`, and `/admin-assets` are reserved;
+  unknown requests in those namespaces do not fall back to the SPA.
+
+## Kiosk (`apps/kiosk`)
+- Vanilla TS. It boots from `/f/{token}`:
+  1. Fetch `config` and the first `programme` page.
+  2. Load the theme(s).
+  3. Run the **director**.
+- **Director:** pulls chapters, asks the active theme to `planScenes`, preloads and decodes, then calls the
+  theme's `enter(scene, previous)`. Holds each scene for `dwell × tempo`.
+  - At chapter boundaries it may switch themes (content matching, the evening schedule, or an album
+    override) with an engine-level chapter transition.
+  - Handles pause, resume, next, hidden pages, and SSE commands.
+- **Stage and backends:** decision 0007. The DOM backend comes first, with an optional WebGL effect overlay.
+- **Engine services for themes:** image loader and LRU, FLIP and motion helpers (respecting the `motion`
+  setting), effect overlay, i18n and date formatting, a focus-mode host, a toast host, and a seeded RNG.
+  See `docs/themes.md`.
+- **Focus mode:** engine-owned flow (open, pause, like, comments, quick replies, send, close). It is skinned
+  by the theme via CSS custom properties and an optional theme renderer.
+- **Resilience:**
+  - on fetch errors, keep showing cached chapters;
+  - reload itself when the server's build id changes;
+  - Screen Wake Lock where available;
+  - pixel-shift protection: no static chrome stays put for hours.
+
+## Admin (`apps/admin`)
+React 19 + Vite, no UI kit; a tiny history router (`src/router.tsx`), typed fetch helper (`src/api.ts`,
+absolute `/api/...`), Nynorsk catalog `src/i18n.ts`, and the Galleriveggen palette and self-hosted fonts
+(`src/fonts`). Dev: `npm run dev` also starts Vite on :5175, proxying `/api`, `/f` and `/kiosk` to :3000
+and rewriting `Origin` to the server's `APP_URL` (override with `FRAME_APP_URL`). Screens: onboarding,
+login, frames, frame detail, users, my account, instance. Frame detail covers:
+- the Immich key with a deep link and permission checklist;
+- albums (auto-included, exclude toggle, theme override);
+- theme and settings;
+- the display URL and token rotation;
+- the HA control token and YAML snippet;
+- live status and a preview of the frame.
+
+## Testing
+- Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
+- Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
+- E2E (Playwright): `npm run e2e` runs the kiosk suite (boot at 1480×1040 and 560×560, like/comment
+  round-trips, an SSE activity toast, a newly synced chapter, birthday/holiday previews) and the admin suite
+  (`tools/e2e/src/admin.test.ts`: onboarding, login, frame creation, a limited key's missing permissions,
+  the valid key, albums, theme settings reaching the kiosk config, the copied display URL playing photos,
+  users, account and instance, screenshots at 1280×800 and 390×844 in `tools/harness/out/admin/`, phone
+  overflow check), all against fake Immich. Opt-in `npm run e2e:live`
+  repeats browser boot and activity round-trips against the isolated real fixture album and verifies
+  cleanup directly against Immich. See [`tools/e2e`](../tools/e2e/README.md).
+- Harness: `tools/harness` renders every theme × scene × collection × viewport, then screenshots and checks
+  for console errors and layout overflow.
+- Soak: kiosk runs for 30 min accelerated. Heap and DOM-node growth are asserted.

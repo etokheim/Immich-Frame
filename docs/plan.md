@@ -1,0 +1,98 @@
+# Implementation plan (v2)
+
+Status legend: ☐ todo · ◐ in progress · ☑ done (verified, merged).
+Each phase is a branch and a PR to `master`, merged by the orchestrator after verification (decision 0011).
+Model split: **[O]** Opus (visual/design), **[C]** Codex (server, integration, tests, tooling).
+
+## Phase 0: Direction ☑
+Three mockups (`design/sketches/`), the decisions in `docs/decisions/`, the Immich facts verified in
+`docs/immich-api.md`, and the contracts (`packages/shared`, `packages/theme-api`).
+
+## Phase 1: Foundation ◐  (branch `redesign/v2`)
+Goal: a frame that shows real Immich photos from the test album in Galleriveggen, end to end, with tests.
+- [C] `apps/server`:
+  - config, `node:sqlite` DB + migrations, local auth and onboarding (first user = admin);
+  - frames CRUD with encrypted API keys;
+  - Immich client (typed, paginated per `docs/immich-api.md`);
+  - sync worker with first-seen tracking;
+  - collections `new`, `on_this_day` and `mix`, plus a scheduler producing `ProgrammePage`;
+  - photo proxy with disk cache;
+  - activity proxy (list/create/delete own);
+  - kiosk config, programme, shown and status endpoints;
+  - SSE events endpoint (activity poller, control endpoint);
+  - serves the built kiosk at `/f/:token`.
+- [C] `tools/fake-immich`: in-memory Immich serving the endpoints we use, with shapes matching the
+  v3.4.2 spec, including its quirks (e.g. `nextCursor: null` with `nextPage`). Seeded from
+  `design/sketches/assets`.
+- [C] Tests: Vitest unit and integration (server ↔ fake Immich); a live smoke script against
+  `immich.example.org` with the scoped key.
+- [O] `apps/kiosk`:
+  - engine: director, DOM stage, image LRU, motion/FLIP helpers honouring motion levels, WebGL effect
+    overlay;
+  - focus mode with like/comments/quick replies/send;
+  - toast host, SSE client, status/shown reporting, empty/offline/error states, wake lock.
+- [O] `themes/galleriveggen`: scenes `salong`, `diptyk`, `hovud`, `ein-dag-som-i-dag`, `nye-bilete`;
+  transitions re-hang (FLIP), light sweep, ink wash (overlay). Fixes the sketch's review issues:
+  - the comment panel at 860×560;
+  - date and caption legibility at distance;
+  - the ink transition must not cover faces mid-way.
+- [O] `tools/harness`: renders scenes from fixture chapters at the decision 0006 viewports and takes
+  screenshots.
+- Kiosk status (branch `p1-kiosk`): engine, Galleriveggen and harness implemented; harness green at all
+  five viewports (focus e2e vs mock 9/9); smoke-tested against the `p1` server + fake Immich (wall, like,
+  comment). Open: real-device check on the Surface Pro 2; content-matched theme switching (Phase 3).
+- [C] Playwright e2e against fake Immich: create a frame via the API, open the kiosk, see ≥ 2 photos on
+  screen, like and comment round-trip, SSE activity toast.
+- Exit criteria:
+  - typecheck, unit and integration tests green;
+  - e2e green;
+  - harness screenshots reviewed;
+  - live smoke against the test Immich (scoped key) shows the album in the kiosk;
+  - like and comment visible in Immich.
+
+## Phase 2: Admin UI and polish ☐
+- [O] `apps/admin`, React, Nynorsk:
+  - onboarding, login, frames, frame detail (key deep link and permission checklist, albums with
+    exclude/theme override, theme and settings, display URL/rotate, HA control snippet, live status,
+    preview);
+  - users management.
+  - Built on `p2-admin`: all screens above plus my account and read-only instance info (`GET /api/instance`).
+    Playwright `tools/e2e/src/admin.test.ts` covers the full setup flow against fake Immich, including the
+    missing-permission key path; screenshots in `tools/harness/out/admin/` (curated `review/`).
+- [C] OIDC (Authentik) per instance, login rate limiting, `FRAME_ANCESTORS`, CSP; Docker image (Node 24,
+  single image); GitHub Actions CI (typecheck, test, build, e2e, harness artifact).
+- [O] Galleriveggen polish from a real-device check on the Surface Pro 2 (needs the owner to open the URL;
+  fps reported via status).
+
+## Phase 3: Collections and content-matched themes ☐
+- [C] Collections `birthday` (per-frame registrations; Immich people are optional), `album_story`,
+  `occasion` (date + album-name keywords), `trip` (time/place clustering), `vintage`; deterministic
+  scheduling and repeat avoidance, admin programme preview, and tests with synthetic libraries.
+- [O] Director: theme matching by affinities at chapter boundaries, rate-limited, with chapter transitions;
+  album theme overrides.
+
+## Phase 4: Kino and evening mode ☐
+- [O] GL backend (tiles as quads, full-frame shader transitions: light leak, liquid glass, noise wipe,
+  zoom-through, tile morph) and the `kino` theme from sketch B, with the review fixes (light leak must not
+  burn out faces; the comment panel must not clip).
+- [C] Evening schedule and dimming, the HA control endpoint documented with HA YAML (rest_command), and
+  status sensors. MQTT discovery is optional and later.
+
+## Phase 5: More themes ☐
+- [O] `kjokkenbordet` (sketch C, with review fixes: calmer wood, larger photos, chrome kept clear of prints),
+  `lysbilete` (slide projector, vintage affinity), `stille` (calm single photo), occasion themes (bursdag, jul).
+
+## Phase 6: Operations ☐  (deployment on hold per owner)
+- Offline cache (Service Worker, last N chapters), soak test in CI, deployment to the homelab `workstation`
+  cluster via GitOps (only when the owner says go).
+
+## Phase 1 progress log
+- 2026-12-14: server + kiosk + Galleriveggen + harness merged into `redesign/v2` (tests: server 17, kiosk 29,
+  theme 10; harness clean at 5 viewports; live smoke vs real Immich passed). Live observation found:
+  bare-wall mid-transition frame, meaningless mix title cards, inconsistent per-print dates, narrow hero
+  caption column, `new` chapters padded with old photos and repeated too often. Fixes in progress (1b),
+  plus full-stack Playwright e2e and live e2e.
+
+## Open questions / to verify
+- ~~`people` for non-owner frame user~~ — verified: owner-only (docs/immich-api.md).
+- Real Surface Pro 2 frame rates (needs the owner).

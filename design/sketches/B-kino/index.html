@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kino · Familieramma</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --u:7.2px;
+  --serif:'Cormorant Garamond','Cormorant',Georgia,'Times New Roman',serif;
+  --sans:Inter,'Segoe UI',system-ui,-apple-system,sans-serif;
+  --ink:#f6efe6; --muted:rgba(246,239,230,.7); --amber:#f3b77b; --heart:#ff4f6a;
+  --panel:rgba(22,19,17,.95);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#070709;overflow:hidden;color:var(--ink);font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,input{font-family:inherit;-webkit-tap-highlight-color:transparent}
+button{cursor:pointer}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity 1.4s ease}
+#gl.on{opacity:1}
+#fallback{position:fixed;inset:0;display:none}
+#hit{position:fixed;inset:0;z-index:2}
+#overlay{position:fixed;inset:0;pointer-events:none;z-index:3;transition:opacity .5s ease}
+body.focusing #overlay{opacity:0}
+
+/* ---------- scene overlays (DOM over the single canvas) ---------- */
+.ov{position:absolute;inset:0;opacity:0;transition:opacity .7s ease}
+.ov.in{opacity:1}
+.cap{position:absolute;font:500 max(14px,calc(var(--u)*2.35))/1.2 var(--sans);letter-spacing:.015em;color:rgba(255,255,255,.95);
+  text-shadow:0 1px 2px rgba(0,0,0,.55),0 0 22px rgba(0,0,0,.6);white-space:nowrap;transition:opacity 1.4s ease,transform 1.4s ease}
+.ov.quiet .cap,.ov.quiet .herocap,.ov.quiet .scrim{opacity:0;transform:translateY(4px)}
+.badge{position:absolute;display:flex;align-items:center;gap:.55em;padding:.45em .85em .45em .7em;border-radius:99px;
+  background:rgba(14,12,10,.66);border:1px solid rgba(255,220,180,.2);font:600 max(12px,calc(var(--u)*1.95))/1 var(--sans);
+  letter-spacing:.03em;color:#ffe9d2;white-space:nowrap;transition:opacity 1s}
+.badge i{width:.55em;height:.55em;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber);animation:glow 2.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 2px var(--amber);opacity:.7}}
+.scrim{position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(to top,rgba(0,0,0,.55),rgba(0,0,0,.18) 55%,transparent);transition:opacity 1.6s}
+.herocap{position:absolute;transition:opacity 1.4s ease,transform 1.4s ease;text-shadow:0 1px 18px rgba(0,0,0,.6)}
+.hdate{font:italic 500 calc(var(--u)*5.4)/1 var(--serif);color:var(--ink)}
+.hby{margin-top:.55em;font:500 max(14px,calc(var(--u)*2.15))/1 var(--sans);letter-spacing:.06em;color:rgba(255,240,225,.78)}
+.tblock{position:absolute;display:flex;flex-direction:column;justify-content:center}
+.tblock>*{opacity:0;transform:translateY(12px);transition:opacity 1s ease,transform 1.2s cubic-bezier(.2,.8,.2,1)}
+.ov.in .tblock>*{opacity:1;transform:none}
+.ov.in .tblock>*:nth-child(2){transition-delay:.15s}
+.ov.in .tblock>*:nth-child(3){transition-delay:.3s}
+.ov.in .tblock>*:nth-child(4){transition-delay:.45s}
+.kicker{font:600 max(12px,calc(var(--u)*1.85))/1 var(--sans);letter-spacing:.32em;text-transform:uppercase;color:rgba(255,222,190,.82)}
+.kicker::after{content:'';display:block;width:2.6em;height:1px;background:linear-gradient(90deg,rgba(255,222,190,.7),transparent);margin-top:1.15em}
+.title{font-family:var(--serif);font-weight:500;line-height:.98;letter-spacing:-.005em;margin:.3em 0 .28em;color:var(--ink);text-wrap:balance;
+  text-shadow:0 2px 30px rgba(0,0,0,.35)}
+.title em{font-style:italic;color:#ffd7b0}
+.sub{font:400 max(14px,calc(var(--u)*2.4))/1.5 var(--sans);color:rgba(246,239,230,.74)}
+.sub b{font-weight:500;color:rgba(255,240,225,.85)}
+.avbig{width:calc(var(--u)*8);height:calc(var(--u)*8);min-width:44px;min-height:44px;border-radius:50%;display:grid;place-items:center;
+  font:italic 500 calc(var(--u)*4.4)/1 var(--serif);color:#3a1a0f;background:linear-gradient(135deg,#ffd2a8,#e07f6a);
+  box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 10px 40px rgba(224,127,106,.35);margin-bottom:calc(var(--u)*2.6)}
+.tpulse{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;display:grid;place-items:center;border-radius:50%;
+  background:rgba(255,79,106,.92);color:#fff;font-size:20px;box-shadow:0 8px 30px rgba(255,79,106,.5);animation:tpulse 2.6s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes tpulse{0%{transform:scale(0);opacity:0}15%{transform:scale(1.15);opacity:1}25%{transform:scale(1)}80%{opacity:1}100%{transform:scale(.8) translateY(-14px);opacity:0}}
+
+/* ---------- focus panel ---------- */
+#focus{position:fixed;z-index:6;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(30,26,23,.96),rgba(17,15,14,.97));
+  border:1px solid rgba(255,235,215,.09);border-radius:22px;box-shadow:0 30px 90px rgba(0,0,0,.55);opacity:0;transform:translateX(28px);
+  pointer-events:none;transition:opacity .45s ease,transform .6s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+#focus.sheet{transform:translateY(40px)}
+#focus.open{opacity:1;transform:none;pointer-events:auto}
+.fhead{display:flex;align-items:center;gap:12px;padding:14px 12px 10px 18px}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;font:italic 600 20px/1 var(--serif);color:#3a1a0f;
+  background:linear-gradient(135deg,#ffd2a8,#e07f6a)}
+.av.e{background:linear-gradient(135deg,#bcd6f0,#7392c4);color:#13233b}
+.av.s{background:linear-gradient(135deg,#e9c9f0,#a77cc0);color:#2b1236}
+.av.b{background:linear-gradient(135deg,#dbe8bd,#8db07a);color:#1d2d14}
+.who{flex:1;min-width:0}
+.who b{display:flex;align-items:center;gap:8px;font:600 17px/1.2 var(--sans)}
+.who b small{white-space:nowrap;font:600 11px/1 var(--sans);letter-spacing:.05em;color:#2a1609;background:var(--amber);padding:4px 7px;border-radius:99px}
+.fmeta{padding:0 18px 12px 72px;margin-top:-6px;font-size:14px;line-height:1.35;color:rgba(246,239,230,.72)}
+.close{height:48px;min-width:48px;padding:0 16px 0 18px;border-radius:24px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);
+  color:var(--ink);font:500 15px var(--sans);display:flex;align-items:center;gap:8px;flex:none}
+.close:active{background:rgba(255,255,255,.14)}
+.likerow{display:flex;align-items:center;gap:14px;padding:4px 18px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
+.likebtn{height:56px;padding:0 24px 0 16px;border-radius:28px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.07);color:var(--ink);
+  display:flex;align-items:center;gap:10px;font:600 17px var(--sans);flex:none;transition:background .3s,color .3s,border-color .3s}
+.likebtn svg{width:28px;height:28px;overflow:visible}
+.likebtn svg path{fill:none;stroke:currentColor;stroke-width:1.8;transition:fill .25s,stroke .25s}
+.likebtn.on{background:rgba(255,79,106,.16);border-color:rgba(255,79,106,.35);color:#ffd0d8}
+.likebtn.on svg path{fill:var(--heart);stroke:var(--heart)}
+.likebtn.pop svg{animation:pop .7s cubic-bezier(.3,1.8,.5,1)}
+@keyframes pop{0%{transform:scale(1)}20%{transform:scale(.6)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+.likers{font-size:14.5px;line-height:1.35;color:var(--muted)}
+.likers b{color:rgba(255,240,225,.9);font-weight:500}
+.comments{flex:1;overflow-y:auto;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22px);mask-image:linear-gradient(to bottom,transparent 0,#000 22px);padding:14px 18px 8px;display:flex;flex-direction:column;gap:14px;min-height:56px;scrollbar-width:none}
+.comments::-webkit-scrollbar{display:none}
+.cm{display:flex;gap:10px;align-items:flex-start}
+.cm .av{width:36px;height:36px;font-size:17px}
+.bub{background:rgba(255,255,255,.065);border-radius:4px 16px 16px 16px;padding:9px 14px 10px;font-size:15.5px;line-height:1.4;color:#f3ebe2}
+.bub b{display:block;font-weight:600;font-size:14px;color:#ffd8b8;margin-bottom:1px}
+.cm .t{font-size:13.5px;color:var(--muted);margin:4px 0 0 6px}
+.cm.mine{flex-direction:row-reverse}
+.cm.mine>div:last-child{display:flex;flex-direction:column;align-items:flex-end}
+.cm.mine .bub{background:rgba(243,183,123,.16);border-radius:16px 4px 16px 16px}
+.cm.mine .t{margin:4px 6px 0 0}
+.cm.fresh .bub{animation:fresh 1.6s ease}
+@keyframes fresh{0%{transform:translateY(10px);opacity:0;box-shadow:0 0 0 2px rgba(243,183,123,.6)}25%{transform:none;opacity:1}100%{box-shadow:0 0 0 0 rgba(243,183,123,0)}}
+.empty{color:var(--muted);font-size:14.5px;padding:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px 2px;border-top:1px solid rgba(255,255,255,.06)}
+.chip{height:48px;padding:0 17px;border-radius:24px;border:1px solid rgba(255,225,195,.2);background:rgba(255,225,195,.06);color:var(--ink);
+  font:500 16px var(--sans);white-space:nowrap;flex:none;transition:transform .15s,background .2s}
+.chip:active{transform:scale(.95);background:rgba(255,225,195,.16)}
+.compose{display:flex;gap:8px;padding:10px 14px 14px}
+.compose input{flex:1;min-width:0;height:52px;border-radius:26px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.32);color:var(--ink);
+  padding:0 18px;font:400 16px var(--sans);outline:none;user-select:text;-webkit-user-select:text}
+.compose input::placeholder{color:rgba(246,239,230,.45)}
+.compose input:focus{border-color:rgba(243,183,123,.6)}
+.compose button{height:52px;padding:0 clamp(14px,2vw,22px);border-radius:26px;border:0;background:linear-gradient(135deg,#ffcfa2,#e58d6e);color:#2a140b;font:600 16px var(--sans);flex:none}
+@media (max-height:620px){
+  .chips{gap:6px;padding-top:8px}
+  .fhead{padding:10px 10px 6px 14px}
+  .likerow{padding:2px 14px 10px}
+  .likebtn{height:50px}
+  .compose{padding:8px 12px 12px}
+  .compose input{padding:0 14px;font-size:15px}
+  .fmeta{padding:0 14px 8px 68px}
+  .comments{padding:10px 14px 6px;gap:10px}
+}
+@media (max-height:520px){
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(to right,#000 78%,transparent);mask-image:linear-gradient(to right,#000 78%,transparent);padding-right:40px}
+  .chips::-webkit-scrollbar{display:none}
+  .likers{font-size:13.5px}
+}
+
+/* ---------- heart burst ---------- */
+.burst{position:fixed;z-index:9;pointer-events:none;width:0;height:0}
+.burst .big{position:absolute;left:-64px;top:-64px;width:128px;height:128px;animation:bigheart 1.15s cubic-bezier(.2,1.3,.4,1) forwards;
+  filter:drop-shadow(0 10px 34px rgba(255,60,90,.65)) drop-shadow(0 0 2px rgba(255,255,255,.4))}
+@keyframes bigheart{0%{transform:scale(0);opacity:0}22%{transform:scale(1.18);opacity:1}40%{transform:scale(.94)}62%{transform:scale(1.02);opacity:1}100%{transform:scale(1.2) translateY(-36px);opacity:0}}
+.burst .ring{position:absolute;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:3px solid rgba(255,120,140,.9);animation:ring .9s ease-out forwards}
+@keyframes ring{0%{transform:scale(.3);opacity:1}100%{transform:scale(2.3);opacity:0;border-width:1px}}
+.burst .pt{position:absolute;left:-9px;top:-9px;width:18px;height:18px;font-size:18px;line-height:18px;text-shadow:0 0 10px rgba(255,90,120,.7);text-align:center;color:var(--c);
+  animation:pt 1s cubic-bezier(.1,.7,.3,1) forwards}
+@keyframes pt{0%{transform:translate(0,0) scale(.3);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1.1) rotate(var(--r));opacity:0}}
+
+/* ---------- toasts ---------- */
+#toasts{position:fixed;top:14px;right:14px;z-index:8;display:flex;flex-direction:column;gap:10px;align-items:flex-end;pointer-events:none;transition:right .5s}
+.toast{display:flex;align-items:center;gap:12px;padding:9px 9px 9px 11px;border-radius:20px;background:rgba(20,17,15,.88);border:1px solid rgba(255,235,215,.1);
+  box-shadow:0 18px 44px rgba(0,0,0,.45);max-width:min(380px,86vw);transform:translateX(30px);opacity:0;transition:transform .7s cubic-bezier(.2,.8,.2,1),opacity .5s}
+.toast.in{transform:none;opacity:1}
+.toast .av{width:38px;height:38px;font-size:18px}
+.toast .txt{font-size:15px;line-height:1.3;min-width:0}
+.toast .txt b{font-weight:600}
+.toast .txt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast img{width:46px;height:46px;border-radius:11px;object-fit:cover;flex:none}
+
+/* ---------- review controls (auto-hide) ---------- */
+#dev{position:fixed;left:50%;bottom:12px;transform:translate(-50%,12px);z-index:7;display:flex;align-items:center;gap:6px;padding:6px;border-radius:32px;
+  background:rgba(16,14,13,.8);border:1px solid rgba(255,255,255,.09);opacity:0;pointer-events:none;transition:opacity .45s,transform .45s;max-width:96vw}
+#dev.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#dev button{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:var(--ink);font-size:18px;display:grid;place-items:center;flex:none}
+#dev button:active{background:rgba(255,255,255,.18)}
+#dev .lbl{padding:0 8px;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#dev .lbl b{color:var(--ink);font-weight:600}
+body.focusing #dev{opacity:0;pointer-events:none}
+
+/* ---------- DOM fallback (no WebGL2) ---------- */
+.dscene{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease}
+.dscene.in{opacity:1}
+.dtile{position:absolute;background-size:cover;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.fimg{position:fixed;z-index:5;border-radius:12px;object-fit:cover;box-shadow:0 30px 80px rgba(0,0,0,.6);transition:all .5s cubic-bezier(.2,.8,.2,1)}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="fallback"></div>
+<div id="hit" aria-label="Biletramme"></div>
+<div id="overlay"></div>
+
+<div id="focus" role="dialog" aria-hidden="true">
+  <div class="fhead">
+    <div class="av" id="fAv">A</div>
+    <div class="who"><b id="fWho">Marit</b></div>
+    <button class="close" id="fClose" aria-label="Lukk">Lukk
+      <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="fmeta" id="fMeta"></div>
+  <div class="likerow">
+    <button class="likebtn" id="fLike"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.8-4.7-9.6-9.6C1.2 7.4 3.4 4.5 6.7 4.5c2.1 0 3.9 1.2 5.3 3 1.4-1.8 3.2-3 5.3-3 3.3 0 5.5 2.9 4.3 6.4-1.8 4.9-9.6 9.6-9.6 9.6z"/></svg><span>Lik</span></button>
+    <div class="likers" id="fLikers"></div>
+  </div>
+  <div class="comments" id="fComments"></div>
+  <div class="chips" id="fChips"></div>
+  <form class="compose" id="fForm" autocomplete="off">
+    <input id="fInput" placeholder="Skriv ein kommentar …" enterkeyhint="send" aria-label="Skriv ein kommentar">
+    <button type="submit">Send</button>
+  </form>
+</div>
+
+<div id="toasts"></div>
+<div id="dev">
+  <button id="dPrev" aria-label="Førre">‹</button>
+  <div class="lbl" id="dLbl"></div>
+  <button id="dPause" aria-label="Pause">❚❚</button>
+  <button id="dNext" aria-label="Neste">›</button>
+</div>
+
+<script src="../assets/fixture.js"></script>
+<script>
+(() => {
+'use strict';
+/* =====================================================================
+   KINO — direction B. One WebGL2 canvas renders the whole stage.
+   Scenes are composed of tiles (JS-side rects = hit-test source of truth).
+   Transitions render both full scenes into 2 FBOs and composite them with
+   a per-transition shader; "morph" interpolates tile rects directly.
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeOutExpo = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+const sstep = t => t * t * (3 - 2 * t);
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const Q = new URLSearchParams(location.search);
+const INTERVAL = (+Q.get('interval') || 7) * 1000;   // sketch: 7 s per scene
+const LITE = Q.has('lite');                           // no Ken Burns / static grain → render only on change
+const DEVPIN = Q.has('dev');
+
+/* ---------------- Nynorsk data ---------------- */
+const MONTHS = ['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
+const WDAYS = ['sundag','måndag','tysdag','onsdag','torsdag','fredag','laurdag'];
+const NUM = ['null','eitt','to','tre','fire','fem','seks','sju','åtte','ni','ti','elleve','tolv','tretten'];
+const TODAY_Y = 2026;
+const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+const VIEWER = 'Bestemor';
+const POOL = [
+  ['Ola','Så kjekt å sjå dette igjen.'], ['Marit','Dette var ein fin dag ❄️'], ['Ola','Nydeleg lys!'],
+  ['Marit','Ungane snakkar framleis om denne turen.'], ['Ola','Kor er dette teke?'], ['Marit','Hugsar de denne?'],
+  ['Ola','Den må vi ramme inn 😄'], ['Marit','Eg fekk ikkje nok av utsikta her.']];
+const TIMES = ['i går', 'for 2 timar sidan', 'for 3 dagar sidan', 'i dag kl. 08.14', 'for ei veke sidan'];
+const avClass = n => n === 'Ola' ? 'e' : n === 'Siri' ? 's' : n === VIEWER ? 'b' : '';
+
+const PH = (window.FIXTURE_PHOTOS || []).map((f, i) => {
+  const d = new Date(f.taken);
+  const p = { id: i, src: f.src, w: f.width, h: f.height, a: f.width / f.height, people: !!f.people, date: d,
+    dateText: `${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`,
+    isNew: i < 5, owner: i < 5 ? 'Marit' : ['Ola', 'Marit', 'Siri'][i % 3],
+    focal: f.people ? [0.5, 0.36] : [0.36 + hash(i) * 0.28, 0.38 + hash(i + 9) * 0.22],
+    kbIn: hash(i + 3) > 0.38, liked: false, likers: [], comments: [] };
+  const h = hash(i + 17);
+  p.likers = h < .33 ? ['Marit'] : h < .66 ? ['Ola'] : ['Ola', 'Marit'];
+  if (p.isNew) { p.likers = ['Ola']; p.comments.push({ who: 'Marit', text: 'Nye bilete frå helga – kos dykk! 💛', t: 'i dag kl. 07.52' }); }
+  const nc = 1 + Math.floor(hash(i + 5) * 2.6);
+  for (let k = 0; k < nc; k++) { const c = POOL[(i * 3 + k * 5) % POOL.length]; p.comments.push({ who: c[0], text: c[1], t: TIMES[(i + k) % TIMES.length] }); }
+  return p;
+});
+
+/* ---------------- playlist ---------------- */
+const PLAY = [
+  { k: 'marit', ids: [0, 1, 3, 2, 4] },
+  { k: 'mosaic', ids: [5, 8, 6, 52] },
+  { k: 'hero', ids: [29] },
+  { k: 'split', ids: [16, 25] },
+  { k: 'otd', year: 2021, ids: [0, 49] },
+  { k: 'mosaic', ids: [36, 10, 12] },
+  { k: 'split', ids: [1, 3] },
+  { k: 'hero', ids: [9] },
+  { k: 'otd', year: 2018, ids: [35, 28] },
+  { k: 'mosaic', ids: [52, 43, 38, 55] },
+  { k: 'hero', ids: [2] },
+  { k: 'otd', year: 2025, ids: [7, 21] },
+  { k: 'mosaic', ids: [45, 54, 60] },
+  { k: 'split', ids: [34, 57] },
+  { k: 'otd', year: 2017, ids: [14, 42] },
+  { k: 'hero', ids: [62] },
+];
+const SCENE_NAME = { hero: 'Heilskjerm', split: 'Kinosplitt', mosaic: 'Mosaikk', otd: 'Ein dag som i dag', marit: 'Nye bilete frå Marit' };
+const TR = [
+  { id: 'leak',   name: 'Lyslekkasje',   dur: 1900 },
+  { id: 'morph',  name: 'Mosaikk-morf',  dur: 1700 },
+  { id: 'liquid', name: 'Flytande glas', dur: 2100 },
+  { id: 'wipe',   name: 'Støysveip',     dur: 1500 },
+  { id: 'zoom',   name: 'Zoom gjennom',  dur: 1350 },
+];
+const scenes = PLAY.map((d, i) => ({ ...d, i, ps: d.ids.map(id => PH[id]).filter(Boolean), tiles: [], text: null, amb: null, ov: null, ready: false, t0: 0, shownAt: 0 }));
+
+/* ---------------- layout (CSS px, relative to the iframe box) ---------------- */
+let W = innerWidth, H = innerHeight;
+function M() { const mn = Math.min(W, H); return { g: Math.max(4, Math.round(mn * 0.0105)), m: Math.max(12, Math.round(mn * 0.045)), r: Math.max(6, Math.min(16, Math.round(mn * 0.016))), port: W / H < 1.0, u: mn / 100 }; }
+const sum = a => a.reduce((s, v) => s + v, 0);
+function justify(box, ps, g, mode, maxS) {
+  const A = ps.map(p => clamp(p.a, 0.62, 1.9)), n = A.length;
+  const rowH = Math.min(box.h, (box.w - g * (n - 1)) / sum(A));
+  const colW = Math.min(box.w, (box.h - g * (n - 1)) / sum(A.map(a => 1 / a)));
+  const useRow = mode === 'row' || (mode !== 'col' && rowH * rowH * sum(A) >= colW * colW * sum(A.map(a => 1 / a)));
+  const R = [];
+  if (useRow) {
+    let h = rowH, ws = A.map(a => a * h);
+    const sy = Math.min(maxS, box.h / h), sx = Math.min(maxS, (box.w - g * (n - 1)) / sum(ws));
+    h *= sy; ws = ws.map(w => w * sx);
+    let x = box.x + (box.w - sum(ws) - g * (n - 1)) / 2; const y = box.y + (box.h - h) / 2;
+    ws.forEach(w => { R.push({ x, y, w, h }); x += w + g; });
+  } else {
+    let w = colW, hs = A.map(a => w / a);
+    const sx = Math.min(maxS, box.w / w), sy = Math.min(maxS, (box.h - g * (n - 1)) / sum(hs));
+    w *= sx; hs = hs.map(h => h * sy);
+    let y = box.y + (box.h - sum(hs) - g * (n - 1)) / 2; const x = box.x + (box.w - w) / 2;
+    hs.forEach(h => { R.push({ x, y, w, h }); y += h + g; });
+  }
+  return R;
+}
+function mosaic(box, ps, g, port) {
+  const n = ps.length, big = ps[0], R = [];
+  if (!port) {
+    const bw = Math.round(clamp(box.h * big.a * 0.95, box.w * 0.42, box.w * 0.62));
+    R.push({ x: box.x, y: box.y, w: bw, h: box.h });
+    const rx = box.x + bw + g, rw = box.w - bw - g;
+    if (n === 2) R.push({ x: rx, y: box.y, w: rw, h: box.h });
+    if (n === 3) { const h1 = Math.round((box.h - g) / 2); R.push({ x: rx, y: box.y, w: rw, h: h1 }, { x: rx, y: box.y + h1 + g, w: rw, h: box.h - h1 - g }); }
+    if (n >= 4) {
+      const h1 = Math.round((box.h - g) * 0.56), w2 = Math.round((rw - g) / 2), y2 = box.y + h1 + g;
+      R.push({ x: rx, y: box.y, w: rw, h: h1 }, { x: rx, y: y2, w: w2, h: box.h - h1 - g }, { x: rx + w2 + g, y: y2, w: rw - w2 - g, h: box.h - h1 - g });
+    }
+  } else {
+    const bh = Math.round(clamp(box.w / big.a, box.h * 0.45, box.h * 0.6));
+    R.push({ x: box.x, y: box.y, w: box.w, h: bh });
+    const k = n - 1, ry = box.y + bh + g, rh = box.h - bh - g, w = (box.w - g * (k - 1)) / k;
+    for (let i = 0; i < k; i++) R.push({ x: box.x + i * (w + g), y: ry, w, h: rh });
+  }
+  return R;
+}
+function pairEditorial(box, ps) {            // two memories, layered like prints on a table
+  const A1 = clamp(ps[0].a, 0.8, 1.6), A2 = clamp(ps[1].a, 0.72, 1.45);
+  let w1 = box.w * 0.8, h1 = w1 / A1; if (h1 > box.h * 0.76) { h1 = box.h * 0.76; w1 = h1 * A1; }
+  let h2 = box.h * 0.45, w2 = h2 * A2; if (w2 > box.w * 0.44) { w2 = box.w * 0.44; h2 = w2 / A2; }
+  const x1 = box.x + box.w - w1, x2 = Math.min(box.x, x1 - w2 * 0.72);
+  return [{ x: x1, y: box.y, w: w1, h: h1 }, { x: Math.max(box.x - 4, x2), y: box.y + box.h - h2, w: w2, h: h2 }];
+}
+function textSplit(mm) {
+  if (!mm.port) {
+    const tw = Math.round(clamp(W * 0.36, 210, 540));
+    const tx = Math.round(mm.m * 1.5);
+    return { text: { x: tx, y: mm.m, w: tw - tx, h: H - 2 * mm.m }, photos: { x: tw + mm.m, y: mm.m, w: W - tw - 2 * mm.m, h: H - 2 * mm.m } };
+  }
+  const th = Math.round(H * 0.3);
+  return { text: { x: Math.round(mm.m * 1.3), y: mm.m, w: W - mm.m * 2.6, h: th - mm.m * 0.5 }, photos: { x: mm.m, y: th + mm.m * 0.5, w: W - 2 * mm.m, h: H - th - mm.m * 1.5 } };
+}
+function layoutScene(sc) {
+  const mm = M(), g = mm.g, inset = { x: mm.m, y: mm.m, w: W - 2 * mm.m, h: H - 2 * mm.m };
+  let R = [], r = mm.r; sc.text = null;
+  if (sc.k === 'hero') { R = [{ x: 0, y: 0, w: W, h: H }]; r = 0; }
+  else if (sc.k === 'split') R = justify(inset, sc.ps, g * 2, mm.port ? 'col' : 'row', mm.port ? 1.6 : 1.2);
+  else if (sc.k === 'mosaic') R = mosaic(inset, sc.ps, g, mm.port);
+  else if (sc.k === 'otd') { const s = textSplit(mm); sc.text = s.text; R = sc.ps.length === 2 ? pairEditorial(s.photos, sc.ps) : justify(s.photos, sc.ps, g * 2, 'auto', 1.25); }
+  else if (sc.k === 'marit') {
+    const s = textSplit(mm); sc.text = s.text; const b = s.photos;
+    const bh = Math.round((b.h - g) * 0.64); R.push({ x: b.x, y: b.y, w: b.w, h: bh });
+    const k = sc.ps.length - 1, w = (b.w - g * (k - 1)) / k;
+    for (let i = 0; i < k; i++) R.push({ x: b.x + i * (w + g), y: b.y + bh + g, w, h: b.h - bh - g });
+  }
+  sc.tiles = R.map((q, i) => ({ ...q, p: sc.ps[i], r }));
+}
+
+/* ---------------- Ken Burns + cover-fit UVs ---------------- */
+function coverUV(p, w, h, z, cx, cy) {
+  const ra = w / h; let uw = 1, uh = 1;
+  if (p.a > ra) uw = ra / p.a; else uh = p.a / ra;
+  uw /= z; uh /= z;
+  cx = clamp(cx, uw / 2, 1 - uw / 2); cy = clamp(cy, uh / 2, 1 - uh / 2);
+  return [cx - uw / 2, cy - uh / 2, uw, uh];
+}
+function kbParams(p, t) {
+  if (LITE) t = 0.5;
+  const e = sstep(clamp(t, 0, 1)) * 0.6 + clamp(t, 0, 1) * 0.4;       // nearly linear, soft ends
+  const fIn = [lerp(0.5, p.focal[0], 0.25), lerp(0.5, p.focal[1], 0.25)];
+  const s = p.kbIn ? e : 1 - e;                                        // zoom in toward subject, or slowly out of it
+  return { z: lerp(1.03, 1.15, s), cx: lerp(fIn[0], p.focal[0], s), cy: lerp(fIn[1], p.focal[1], s) };
+}
+const KB_DUR = INTERVAL + 3600;
+let kbClock = 0, clock = 0;
+const kbT = sc => (kbClock - sc.t0) / KB_DUR;
+function tileUV(t, sc, rect) { const k = kbParams(t.p, kbT(sc)); rect = rect || t; return coverUV(t.p, rect.w, rect.h, k.z, k.cx, k.cy); }
+
+/* =====================================================================
+   WebGL2
+   ===================================================================== */
+const canvas = $('#gl');
+let gl = null;
+if (!Q.has('nogl')) { try { gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, premultipliedAlpha: false, preserveDrawingBuffer: false }); } catch (e) { gl = null; } }
+
+const VS = `#version 300 es
+layout(location=0) in vec2 aPos;
+uniform vec4 uRect; uniform vec2 uRes; uniform float uPad;
+out vec2 vL;
+void main(){ vec2 p=uRect.xy-uPad+aPos*(uRect.zw+2.0*uPad); vL=p-uRect.xy;
+  vec2 c=p/uRes*2.0-1.0; gl_Position=vec4(c.x,-c.y,0.0,1.0); }`;
+const HEAD = `#version 300 es
+precision highp float;
+in vec2 vL; out vec4 o;
+uniform vec2 uRes; uniform float uTime, uGrain;
+float h12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+vec3 addGrain(vec3 c){ float g=h12(gl_FragCoord.xy+floor(uTime*24.0)*vec2(37.0,17.0))-0.5;
+  float l=dot(c,vec3(.299,.587,.114)); return c+g*uGrain*(0.55+1.6*l*(1.0-l)); }
+float sdR(vec2 p,vec2 b,float r){ vec2 q=abs(p)-b+r; return length(max(q,0.0))+min(max(q.x,q.y),0.0)-r; }
+`;
+const FS_TILE = HEAD + `
+uniform vec4 uRect; uniform sampler2D uTA,uTB; uniform vec4 uUA,uUB; uniform float uMix,uR,uAlpha,uDim,uScrim;
+vec3 grade(vec3 c){ c=mix(c,c*c*(3.0-2.0*c),0.22); return c*vec3(1.025,1.0,0.965)+vec3(0.010,0.008,0.012); }
+void main(){
+  vec2 s=uRect.zw; vec2 t=clamp(vL/s,0.0,1.0);
+  float m=1.0;
+  if(uR>0.5){ float d=sdR(vL-s*0.5,s*0.5,uR); float aa=max(fwidth(d),0.5); m=1.0-smoothstep(-aa,aa,d); }
+  vec3 c=texture(uTA,uUA.xy+t*uUA.zw).rgb;
+  if(uMix>0.002){ c=mix(c,texture(uTB,uUB.xy+t*uUB.zw).rgb,uMix); }
+  c=grade(c); vec2 q=t-0.5; c*=1.0-dot(q,q)*0.3; c*=uDim*(1.0-uScrim*smoothstep(0.55,1.0,t.y)*(1.0-0.6*t.x));
+  o=vec4(addGrain(c),m*uAlpha);
+}`;
+const FS_SHADOW = HEAD + `
+uniform vec4 uRect; uniform float uR,uAlpha,uSpread;
+void main(){ vec2 s=uRect.zw; float d=sdR(vL-s*0.5,s*0.5,max(uR,2.0)); float a=1.0-smoothstep(-uSpread*0.35,uSpread,d); o=vec4(0.0,0.0,0.0,a*a*uAlpha*0.62); }`;
+const FS_BG = HEAD + `
+uniform sampler2D uAmb; uniform float uAlpha;
+void main(){
+  vec2 uv=vL/uRes; vec2 dr=vec2(sin(uTime*0.07),cos(uTime*0.053))*0.018;
+  vec3 a=texture(uAmb,(uv-0.5)*0.92+0.5+dr).rgb;
+  a=pow(a,vec3(1.12))*0.78;
+  vec2 q=(uv-0.5)*vec2(1.0,1.2); float v=1.0-smoothstep(0.12,1.0,length(q));
+  vec3 c=vec3(0.028,0.026,0.03)+a*(0.38+0.62*v);
+  o=vec4(addGrain(c),uAlpha);
+}`;
+const FS_COLOR = HEAD + `uniform vec4 uCol; void main(){ o=uCol; }`;
+const COMP = HEAD + `
+uniform sampler2D uA,uB,uN; uniform float uP; uniform vec2 uC, uDir;
+#define PI 3.14159265
+vec3 sA(vec2 u){ return texture(uA,vec2(u.x,1.0-u.y)).rgb; }
+vec3 sB(vec2 u){ return texture(uB,vec2(u.x,1.0-u.y)).rgb; }
+`;
+const COMP_MAIN = `void main(){ vec2 uv=vL/uRes; o=vec4(addGrain(T(uv)),1.0); }`;
+const TRANS = {
+/* 1. light-leak burn: an organic front sweeps across; warm overexposed film burn rides the edge */
+leak: `vec3 T(vec2 uv){
+  float p=uP, asp=uRes.x/uRes.y; vec2 q=vec2(uv.x*asp,uv.y);
+  float n=texture(uN,q*0.35+vec2(p*0.08,0.0)).r, n2=texture(uN,q*0.9+vec2(0.0,p*0.2)).g;
+  float s=uv.x*0.72+uv.y*0.28+0.22*(uv.y-0.5)*(uv.y-0.5)+(n-0.5)*0.38;
+  float d=s-mix(-0.35,1.35,p);
+  float m=1.0-smoothstep(-0.15,0.15,d);
+  vec3 c=mix(sA(uv),sB(uv),m);
+  float bell=pow(sin(p*PI),1.4);
+  vec2 src=vec2(mix(-0.15,1.15,p),-0.12); vec2 e=(uv-src)*vec2(asp*0.55,1.0);
+  float L=(exp(-d*d*30.0)*(0.45+0.8*n2)+exp(-d*d*5.0)*0.2+exp(-dot(e,e)*7.0)*0.75)*bell;
+  vec3 ramp=mix(vec3(0.70,0.10,0.04),vec3(1.0,0.46,0.12),smoothstep(0.0,0.55,L));
+  ramp=mix(ramp,vec3(1.0,0.80,0.55),smoothstep(0.6,1.4,L));
+  c=c*(1.0-0.25*L)+ramp*L*0.85;
+  vec3 over=max(c-0.78,0.0); return min(c,0.78)+over/(1.0+over*1.9);
+}`,
+/* 2. liquid glass: noise-field dissolve; the moving boundary refracts both frames with chromatic split */
+liquid: `float fld(vec2 uv,float asp){ vec2 q=vec2(uv.x*asp,uv.y);
+  return texture(uN,q*0.16+vec2(0.31,0.17)).g*0.75+texture(uN,q*0.34+vec2(0.6,0.2)).r*0.25; }
+vec3 T(vec2 uv){
+  float p=uP, asp=uRes.x/uRes.y, ep=0.03, bell=sin(p*PI);
+  vec2 dr=vec2(p*0.08,-p*0.05);
+  float f=fld(uv+dr,asp);
+  vec2 gr=vec2(fld(uv+dr+vec2(ep,0.0),asp)-f, fld(uv+dr+vec2(0.0,ep),asp)-f)/ep;
+  vec2 off=gr*0.015*bell;
+  float mv=f*0.55+uv.x*0.45, t=mix(-0.3,1.3,p);
+  float m=1.0-smoothstep(t-0.15,t+0.15,mv);
+  vec3 a=vec3(sA(uv+off).r,sA(uv+off*0.94).g,sA(uv+off*0.88).b);
+  vec3 b=vec3(sB(uv-off*0.8).r,sB(uv-off*0.75).g,sB(uv-off*0.7).b);
+  vec3 c=mix(a,b,m);
+  float edge=clamp(1.0-abs(mv-t)/0.15,0.0,1.0);
+  float sheen=clamp(dot(normalize(gr+vec2(1e-4)),vec2(-0.6,-0.8)),0.0,1.0);
+  return c+vec3(1.0,0.97,0.93)*edge*edge*sheen*0.16*bell;
+}`,
+/* 3. directional noise wipe with parallax push and a hair-line light edge */
+wipe: `vec3 T(vec2 uv){
+  float p=uP, asp=uRes.x/uRes.y;
+  vec2 dir=normalize(uDir); vec2 q=(uv-0.5)*vec2(asp,1.0);
+  float s=dot(q,dir); float span=0.5*asp+0.5;
+  float n=(texture(uN,vec2(dot(q,vec2(-dir.y,dir.x))*0.9,p*0.15)).r-0.5)*0.3+(texture(uN,uv*vec2(asp,1.0)*3.5).g-0.5)*0.07;
+  float d=s+n-mix(-span,span,p);
+  vec2 du=dir/vec2(asp,1.0);
+  vec3 a=sA(uv-du*p*0.06);
+  vec3 b=sB(uv+du*(1.0-p)*0.06);
+  float m=1.0-smoothstep(-0.01,0.01,d);
+  b*=1.0-0.38*exp(min(d,0.0)*11.0)*m;
+  vec3 c=mix(a,b,m);
+  return c+vec3(1.0,0.9,0.8)*exp(-d*d*1800.0)*0.12;
+}`,
+/* 4. zoom-blur through: dive into A with radial streaks, emerge out of B */
+zoom: `vec3 T(vec2 uv){
+  float p=uP; vec2 c=uC; vec2 d=uv-c;
+  float k1=smoothstep(0.0,0.5,p), k2=1.0-smoothstep(0.5,1.0,p);
+  float m=smoothstep(0.42,0.58,p); float j=h12(gl_FragCoord.xy+fract(uTime)*91.0);
+  vec3 col=vec3(0.0);
+  if(m<0.999){ vec3 acc=vec3(0.0); float za=1.0+k1*k1*0.9;
+    for(int i=0;i<12;i++){ float f=(float(i)+j)/12.0; acc+=sA(c+d/(za*(1.0+k1*0.22*f))); } col+=acc/12.0*(1.0-m); }
+  if(m>0.001){ vec3 acc=vec3(0.0); float zb=1.0+k2*k2*0.9;
+    for(int i=0;i<12;i++){ float f=(float(i)+j)/12.0; acc+=sB(c+d/(zb*(1.0+k2*0.22*f))); } col+=acc/12.0*m; }
+  return col+vec3(1.0,0.95,0.88)*exp(-pow((p-0.5)*6.5,2.0))*0.26;
+}`,
+};
+
+let P = {}, quad, fbo = [], noiseTex, blackTex;
+function compile(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function program(fs, samplers = {}) {
+  const p = gl.createProgram(); gl.attachShader(p, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
+  gl.useProgram(p); for (const k in samplers) if (u[k]) gl.uniform1i(u[k], samplers[k]);
+  return { p, u };
+}
+function U(pr, name, ...v) { const l = pr.u[name]; if (!l) return; if (v.length === 1) gl.uniform1f(l, v[0]); else if (v.length === 2) gl.uniform2f(l, v[0], v[1]); else gl.uniform4f(l, v[0], v[1], v[2], v[3]); }
+function makeNoise() {
+  const N = 256, d = new Uint8Array(N * N * 4);
+  const vn = (freq, seed) => { const g = new Float32Array(freq * freq); for (let i = 0; i < g.length; i++) g[i] = hash(i * 1.37 + seed * 91.1);
+    return (x, y) => { const fx = x * freq / N, fy = y * freq / N, ix = Math.floor(fx), iy = Math.floor(fy), tx = sstep(fx - ix), ty = sstep(fy - iy);
+      const at = (a, b) => g[(b % freq) * freq + (a % freq)];
+      return lerp(lerp(at(ix, iy), at(ix + 1, iy), tx), lerp(at(ix, iy + 1), at(ix + 1, iy + 1), tx), ty); }; };
+  const o1 = [vn(4, 1), vn(8, 2), vn(16, 3), vn(32, 4)], o2 = [vn(6, 5), vn(12, 6), vn(24, 7)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = (y * N + x) * 4;
+    const r = .5 * o1[0](x, y) + .25 * o1[1](x, y) + .15 * o1[2](x, y) + .1 * o1[3](x, y);
+    const g = .55 * o2[0](x, y) + .3 * o2[1](x, y) + .15 * o2[2](x, y);
+    d[i] = clamp((r - .5) * 1.9 + .5, 0, 1) * 255; d[i + 1] = clamp((g - .5) * 1.9 + .5, 0, 1) * 255; d[i + 2] = hash(i) * 255; d[i + 3] = 255;
+  }
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  return t;
+}
+function texParams(mip) {
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+function texFromSource(src, mip, reuse) {
+  const t = reuse || gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  if (mip) gl.generateMipmap(gl.TEXTURE_2D); texParams(mip); return t;
+}
+function makeFBOs(cw, ch) {
+  fbo.forEach(f => { gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.tex); });
+  fbo = [0, 1].map(() => { const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cw, ch, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); texParams(false);
+    const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    return { fb, tex }; });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+function initGL() {
+  P.tile = program(FS_TILE, { uTA: 0, uTB: 1 });
+  P.shadow = program(FS_SHADOW); P.bg = program(FS_BG, { uAmb: 0 }); P.color = program(FS_COLOR);
+  for (const k in TRANS) P[k] = program(COMP + TRANS[k] + COMP_MAIN, { uA: 0, uB: 1, uN: 2 });
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  noiseTex = makeNoise();
+  blackTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, blackTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([8, 8, 10, 255])); texParams(false);
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); console.warn('webgl context lost'); });
+}
+
+/* ---------------- photo loading, texture cache, ambient ---------------- */
+const loading = new Map();
+function loadPhoto(p) {
+  if (!loading.has(p.id)) loading.set(p.id, new Promise((res, rej) => {
+    const im = new Image(); im.decoding = 'async';
+    im.onload = () => { const t = document.createElement('canvas'); t.width = 48; t.height = Math.max(8, Math.round(48 / p.a));
+      t.getContext('2d').drawImage(im, 0, 0, t.width, t.height); p.img = im; p.thumb = t; res(p); };
+    im.onerror = () => rej(new Error('kunne ikkje laste ' + p.src)); im.src = p.src; }));
+  return loading.get(p.id);
+}
+function ensureTex(p) { if (gl && !p.tex && p.img) p.tex = texFromSource(p.img, true); p.lastUse = clock; return p.tex; }
+const ambA = document.createElement('canvas'), ambB = document.createElement('canvas');
+ambA.width = ambB.width = 112; ambA.height = ambB.height = 64;
+function buildAmbient(sc) {
+  if (!sc.ps.every(p => p.thumb)) return;
+  const w = ambA.width, h = ambA.height, c = ambA.getContext('2d'), sx = w / W, sy = h / H;
+  c.filter = 'none'; c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
+  c.globalAlpha = 0.5; c.drawImage(sc.ps[0].thumb, 0, 0, w, h);                       // overall colour wash
+  sc.tiles.forEach(t => { const cx = (t.x + t.w / 2) * sx, cy = (t.y + t.h / 2) * sy, ww = t.w * sx * 1.55, hh = t.h * sy * 1.55;
+    c.globalAlpha = 0.9; c.drawImage(t.p.thumb, cx - ww / 2, cy - hh / 2, ww, hh); });   // colours bleed out from where each photo sits
+  const d = ambB.getContext('2d'); d.globalAlpha = 1; d.filter = 'none'; d.fillStyle = '#000'; d.fillRect(0, 0, w, h);
+  d.filter = 'blur(7px) saturate(1.3)'; d.drawImage(ambA, -10, -10, w + 20, h + 20); d.filter = 'none';
+  if (gl) sc.amb = texFromSource(ambB, false, sc.amb);
+  else { const px = d.getImageData(w / 2, h / 2, 1, 1).data; sc.ambCss = `rgb(${px[0] * .5 | 0},${px[1] * .5 | 0},${px[2] * .5 | 0})`; }
+}
+async function prepare(sc) {
+  if (sc.ready) return sc;
+  if (!sc._prep) sc._prep = (async () => {
+    await Promise.all(sc.ps.map(loadPhoto));
+    layoutScene(sc); sc.ps.forEach(ensureTex); buildAmbient(sc); sc.ready = true; return sc;
+  })();
+  return sc._prep;
+}
+function evict() {
+  const keep = new Set(); [cur, tr && tr.to, scenes[(cur.i + 1) % scenes.length], scenes[(cur.i + scenes.length - 1) % scenes.length]].forEach(s => s && s.ps.forEach(p => keep.add(p.id)));
+  if (focus.p) keep.add(focus.p.id);
+  const live = PH.filter(p => p.tex && !keep.has(p.id)).sort((a, b) => a.lastUse - b.lastUse);
+  while (live.length > 10) { const p = live.shift(); gl.deleteTexture(p.tex); p.tex = null; }    // ≤ ~22 photo textures resident
+  scenes.forEach(s => { if (s.ready && !s.ps.every(p => p.tex || !gl)) { s.ready = false; s._prep = null; } });
+}
+
+/* ---------------- drawing ---------------- */
+let cw = 1, ch = 1, dpr = 1;
+function bindTex(unit, t) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
+function common(pr, grain) { U(pr, 'uRes', W, H); U(pr, 'uTime', clock / 1000); U(pr, 'uGrain', grain); }
+function drawRect(pr, x, y, w, h, pad = 0) { U(pr, 'uRect', x, y, w, h); U(pr, 'uPad', pad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+function drawBg(sc, alpha, grain) {
+  const pr = P.bg; gl.useProgram(pr.p); common(pr, grain); U(pr, 'uAlpha', alpha); bindTex(0, (sc && sc.amb) || blackTex); drawRect(pr, 0, 0, W, H);
+}
+function drawShadow(r, rad, alpha) {
+  if (alpha <= 0.01) return; const pr = P.shadow, sp = Math.max(10, Math.min(W, H) * 0.035);
+  gl.useProgram(pr.p); common(pr, 0); U(pr, 'uR', rad); U(pr, 'uAlpha', alpha); U(pr, 'uSpread', sp); drawRect(pr, r.x, r.y + sp * 0.3, r.w, r.h, sp);
+}
+function drawTile(r, texA, uvA, texB, uvB, mix, rad, alpha, dim, grain, scrim = 0) {
+  const pr = P.tile; gl.useProgram(pr.p); common(pr, grain);
+  bindTex(0, texA || blackTex); bindTex(1, texB || texA || blackTex);
+  U(pr, 'uUA', ...uvA); U(pr, 'uUB', ...(uvB || uvA)); U(pr, 'uMix', mix); U(pr, 'uR', rad); U(pr, 'uAlpha', alpha); U(pr, 'uDim', dim); U(pr, 'uScrim', scrim);
+  drawRect(pr, r.x, r.y, r.w, r.h);
+}
+function drawColor(r, g, b, a) { const pr = P.color; gl.useProgram(pr.p); common(pr, 0); gl.uniform4f(pr.u.uCol, r, g, b, a); drawRect(pr, 0, 0, W, H); }
+const GRAIN = 0.05;
+function drawScene(sc, grain) {
+  drawBg(sc, 1, grain);
+  for (const t of sc.tiles) { if (t.r > 0) drawShadow(t, t.r, 1); drawTile(t, ensureTex(t.p), tileUV(t, sc), null, null, 0, t.r, 1, 1, grain, (sc.k === 'mosaic' || sc.k === 'split') && t.w >= 128 ? 0.45 : 0); }
+}
+function pairTiles(A, B) {                    // greedy nearest-centre matching keeps travel short
+  const used = new Set(), pairs = [], c = t => [t.x + t.w / 2, t.y + t.h / 2];
+  const order = B.tiles.map((t, i) => i).sort((i, j) => B.tiles[j].w * B.tiles[j].h - B.tiles[i].w * B.tiles[i].h);
+  for (const bi of order) { const tb = B.tiles[bi], cb = c(tb); let best = -1, bd = 1e18;
+    A.tiles.forEach((ta, ai) => { if (used.has(ai)) return; const ca = c(ta), d = (ca[0] - cb[0]) ** 2 + (ca[1] - cb[1]) ** 2; if (d < bd) { bd = d; best = ai; } });
+    if (best >= 0) { used.add(best); pairs.push([A.tiles[best], tb]); } else pairs.push([null, tb]); }
+  A.tiles.forEach((t, ai) => { if (!used.has(ai)) pairs.push([t, null]); });
+  return pairs;
+}
+function drawMorph(A, B, p) {
+  drawBg(A, 1, GRAIN); drawBg(B, sstep(p), GRAIN);
+  const pairs = pairTiles(A, B), n = pairs.length, st = 0.07, span = 1 - st * (n - 1);
+  const shrink = t => ({ x: t.x + t.w * 0.2, y: t.y + t.h * 0.2, w: t.w * 0.6, h: t.h * 0.6, r: t.r, p: t.p });
+  const items = pairs.map(([ta, tb], i) => {
+    const pi = ease(clamp((p - i * st) / span, 0, 1)), lift = Math.sin(pi * Math.PI);
+    const ra = ta || shrink(tb), rb = tb || shrink(ta);
+    const sc = 1 - 0.07 * lift, w = lerp(ra.w, rb.w, pi) * sc, h = lerp(ra.h, rb.h, pi) * sc;
+    const rect = { x: lerp(ra.x + ra.w / 2, rb.x + rb.w / 2, pi) - w / 2, y: lerp(ra.y + ra.h / 2, rb.y + rb.h / 2, pi) - h / 2, w, h };
+    return { rect, ta, tb, pi, lift, alpha: ta && tb ? 1 : ta ? 1 - sstep(pi) : sstep(pi), rad: lerp(ra.r, rb.r, pi) + lift * 8 };
+  });
+  items.sort((a, b) => a.lift - b.lift);       // tiles in flight float above settled ones
+  for (const it of items) {
+    const { rect, ta, tb, pi } = it;
+    const uvA = ta ? tileUV(ta, A, rect) : null, uvB = tb ? tileUV(tb, B, rect) : null;
+    const mix = ta && tb ? sstep(clamp((pi - 0.15) / 0.7, 0, 1)) : 0;
+    if (it.rad > 0.5) drawShadow(rect, it.rad, it.alpha * (0.7 + 0.5 * it.lift));
+    drawTile(rect, ensureTex((ta || tb).p), uvA || uvB, tb ? ensureTex(tb.p) : null, uvB, ta ? mix : 0, it.rad, it.alpha, 1, GRAIN);
+  }
+}
+function render(p) {
+  gl.viewport(0, 0, cw, ch);
+  if (tr && tr.T.id !== 'morph') {
+    [tr.from, tr.to].forEach((sc, k) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[k].fb); drawScene(sc, 0); });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const pr = P[tr.T.id]; gl.useProgram(pr.p); common(pr, GRAIN);
+    bindTex(0, fbo[0].tex); bindTex(1, fbo[1].tex); bindTex(2, noiseTex);
+    U(pr, 'uP', tr.T.id === 'zoom' ? 0.5 - 0.5 * Math.cos(Math.PI * p) : ease(p)); U(pr, 'uC', tr.c[0], tr.c[1]); U(pr, 'uDir', tr.dir[0], tr.dir[1]);
+    gl.disable(gl.BLEND); drawRect(pr, 0, 0, W, H); gl.enable(gl.BLEND);
+  } else if (tr) drawMorph(tr.from, tr.to, p);
+  else if (cur) drawScene(cur, LITE ? 0.03 : GRAIN);
+  if (focus.e > 0.001 && focus.p) {
+    const e = focus.e, f = focus.from, t = focus.to;
+    drawColor(0.02, 0.018, 0.02, 0.86 * e);
+    const r = { x: lerp(f.x, t.x, e), y: lerp(f.y, t.y, e), w: lerp(f.w, t.w, e), h: lerp(f.h, t.h, e) };
+    const k = focus.kb, uv = coverUV(focus.p, r.w, r.h, lerp(k.z, 1, e), lerp(k.cx, 0.5, e), lerp(k.cy, 0.5, e));
+    const rad = lerp(focus.r0, Math.max(8, M().r + 2), e);
+    drawShadow(r, rad, e); drawTile(r, ensureTex(focus.p), uv, null, null, 0, rad, 1, 1, GRAIN * 0.8);
+  }
+}
+
+/* =====================================================================
+   DOM overlays per scene (captions, titles, badges)
+   ===================================================================== */
+const overlayRoot = $('#overlay');
+function setUnits() { document.documentElement.style.setProperty('--u', (Math.min(W, H) / 100).toFixed(2) + 'px'); }
+function buildOverlay(sc) {
+  if (sc.ov) sc.ov.remove();
+  const mm = M(), el = document.createElement('div'); el.className = 'ov';
+  let h = '';
+  const badge = (x, y) => `<div class="badge" style="left:${x}px;top:${y}px"><i></i>Ny i dag</div>`;
+  const pad = Math.max(10, Math.round(mm.u * 1.8));
+  if (sc.k === 'hero') {
+    const p = sc.tiles[0].p;
+    h += `<div class="scrim"></div><div class="herocap" style="left:${Math.round(mm.m * 1.3)}px;bottom:${Math.round(mm.m * 1.1)}px">
+      <div class="hdate">${p.dateText}</div><div class="hby">Delt av ${p.owner}</div></div>`;
+    if (p.isNew) h += badge(Math.round(mm.m * 1.3), Math.round(mm.m));
+  } else if (sc.k === 'split' || sc.k === 'mosaic') {
+    sc.tiles.forEach(t => {
+      if (t.w >= 128 && t.h >= 80) h += `<div class="cap" style="left:${Math.round(t.x + pad)}px;bottom:${Math.round(H - t.y - t.h + pad)}px;max-width:${Math.round(t.w - pad * 2)}px">${t.p.dateText}</div>`;
+      if (t.p.isNew && t.w >= 110) h += badge(Math.round(t.x + pad * 0.8), Math.round(t.y + pad * 0.8));
+    });
+  } else if (sc.text) {
+    const tb = sc.text, big = sc.k === 'marit' ? 1.3 : 1, fs = Math.round(Math.min(mm.u * 11.5 * big, tb.w * 0.24 * big, tb.h * 0.28));
+    let inner;
+    if (sc.k === 'otd') {
+      const p = sc.ps[0], n = TODAY_Y - sc.year, d = p.date;
+      inner = `<div class="kicker">Ein dag som i dag</div><div class="title" style="font-size:${fs}px">For <em>${NUM[n] || n}</em> år&nbsp;sidan</div>
+        <div class="sub">${cap1(WDAYS[d.getDay()])} ${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}<br><b>${sc.ps.length} bilete</b> frå denne dagen</div>`;
+    } else {
+      inner = (mm.port ? '' : `<div class="avbig">A</div>`) + `<div class="kicker">Nye bilete</div><div class="title" style="font-size:${fs}px">frå <em>Marit</em></div>
+        <div class="sub"><b>5 nye bilete</b> i albumet «Familien»<br>lagt til i dag kl. 07.52</div>`;
+    }
+    h += `<div class="tblock" style="left:${tb.x}px;top:${tb.y}px;width:${tb.w}px;height:${tb.h}px">${inner}</div>`;
+  }
+  el.innerHTML = h; overlayRoot.appendChild(el); sc.ov = el; return el;
+}
+let quietTimer = 0;
+function scheduleQuiet(ms = 4500) { clearTimeout(quietTimer); if (cur && cur.ov) { cur.ov.classList.remove('quiet'); quietTimer = setTimeout(() => cur && cur.ov && cur.ov.classList.add('quiet'), ms); } }
+
+/* =====================================================================
+   Scene machine
+   ===================================================================== */
+let cur = null, tr = null, trCount = 0, userPaused = false, pending = false, dirty = true;
+let HOLD = Q.has('hold') ? +Q.get('hold') : null;
+const stats = { runs: [] };
+function startTransition(toIdx, type) {
+  if (tr || pending || !cur) return;
+  const to = scenes[(toIdx + scenes.length) % scenes.length];
+  if (!to.ready) { pending = true; prepare(to).then(() => { pending = false; startTransition(toIdx, type); }); return; }
+  layoutScene(to); buildAmbient(to);
+  const T = type ? TR.find(x => x.id === type) : TR[trCount++ % TR.length];
+  const big = cur.tiles.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
+  const ang = [[-1, -0.35], [1, 0.25], [-0.3, 1], [0.9, -0.5]][trCount % 4];
+  to.t0 = kbClock;
+  tr = { from: cur, to, T, t0: clock, c: [(big.x + big.w / 2) / W, (big.y + big.h / 2) / H], dir: ang, shown: false, frames: 0, ts0: 0 };
+  if (cur.ov) cur.ov.classList.remove('in');
+  buildOverlay(to);
+  if (!gl) domShow(to);
+  updateDev();
+}
+function endTransition() {
+  const old = tr.from; if (tr.frames > 3) stats.runs.push({ id: tr.T.id, fps: +(tr.frames / ((tr.tsl - tr.ts0) / 1000)).toFixed(1), frames: tr.frames });
+  cur = tr.to; cur.shownAt = kbClock; tr = null;
+  if (old.ov && old !== cur) { old.ov.remove(); old.ov = null; }
+  if (cur.ov) cur.ov.classList.add('in');
+  scheduleQuiet(); updateDev(); dirty = true;
+  prepare(scenes[(cur.i + 1) % scenes.length]).then(() => gl && evict());
+}
+function go(dir = 1, type) { if (focus.open || tr) return; startTransition(cur.i + dir, type); }
+
+/* =====================================================================
+   Focus mode (tap a photo)
+   ===================================================================== */
+const focus = { open: false, p: null, e: 0, anim: null, from: null, to: null, kb: null, r0: 0, tile: null, idle: 0 };
+const fEl = $('#focus');
+function focusLayout(p) {
+  const mm = M(), wide = W / H >= 1.05;
+  let area, pane;
+  if (wide) { const pw = Math.round(clamp(W * 0.36, 304, 420)); pane = { right: mm.m, top: mm.m, bottom: mm.m, width: pw, left: 'auto', height: 'auto' };
+    area = { x: mm.m, y: mm.m, w: W - pw - mm.m * 3, h: H - mm.m * 2 }; }
+  else { const ph = Math.round(clamp(H * 0.56, 300, H - 150)); pane = { left: mm.m, right: mm.m, bottom: mm.m, height: ph, top: 'auto', width: 'auto' };
+    area = { x: mm.m, y: mm.m, w: W - mm.m * 2, h: H - ph - mm.m * 3 }; }
+  let w = area.w, h = w / p.a; if (h > area.h) { h = area.h; w = h * p.a; }
+  return { wide, pane, rect: { x: area.x + (area.w - w) / 2, y: area.y + (area.h - h) / 2, w, h } };
+}
+function applyPane(L) { for (const k in L.pane) fEl.style[k] = typeof L.pane[k] === 'number' ? L.pane[k] + 'px' : L.pane[k]; fEl.classList.toggle('sheet', !L.wide);
+  $('#toasts').style.right = (L.wide && focus.open ? L.pane.width + M().m * 2 : 14) + 'px'; }
+function openFocus(t) {
+  if (tr || focus.open) return;
+  focus.open = true; focus.p = t.p; focus.tile = t; focus.from = { x: t.x, y: t.y, w: t.w, h: t.h }; focus.r0 = t.r;
+  focus.kb = kbParams(t.p, kbT(cur));
+  const L = focusLayout(t.p); focus.to = L.rect; applyPane(L);
+  focus.anim = { a: focus.e, b: 1, t0: clock, dur: 700 };
+  fillPanel(t.p); fEl.classList.add('open'); fEl.setAttribute('aria-hidden', 'false'); document.body.classList.add('focusing');
+  focus.idle = clock; $('#dev').classList.remove('show');
+  if (!gl) domFocus(true);
+}
+function closeFocus() {
+  if (!focus.open) return;
+  focus.open = false; focus.anim = { a: focus.e, b: 0, t0: clock, dur: 520 };
+  fEl.classList.remove('open'); fEl.setAttribute('aria-hidden', 'true'); document.body.classList.remove('focusing');
+  $('#fInput').blur(); applyPane(focusLayout(focus.p)); scheduleQuiet(3500);
+  if (!gl) domFocus(false);
+}
+const HEART = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.8-4.7-9.6-9.6C1.2 7.4 3.4 4.5 6.7 4.5c2.1 0 3.9 1.2 5.3 3 1.4-1.8 3.2-3 5.3-3 3.3 0 5.5 2.9 4.3 6.4-1.8 4.9-9.6 9.6-9.6 9.6z"/></svg>';
+function likersText(p) {
+  const names = (p.liked ? ['Du'] : []).concat(p.likers);
+  if (!names.length) return 'Ver den første som likar dette';
+  const s = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' og ' + names[names.length - 1];
+  return `<b>${s}</b> likte dette`;
+}
+function commentHTML(c, fresh) {
+  return `<div class="cm${c.who === VIEWER ? ' mine' : ''}${fresh ? ' fresh' : ''}"><div class="av ${avClass(c.who)}">${c.who[0]}</div>
+    <div><div class="bub"><b>${c.who}</b>${c.text}</div><div class="t">${c.t}</div></div></div>`;
+}
+function fillPanel(p) {
+  $('#fAv').className = 'av ' + avClass(p.owner); $('#fAv').textContent = p.owner[0];
+  $('#fWho').innerHTML = p.owner + (p.isNew ? ' <small>Ny i dag</small>' : '');
+  $('#fMeta').textContent = (p.isNew ? 'Delt i dag' : 'Delt i albumet Familien') + ' · Teke ' + p.dateText;
+  renderLike(p, false);
+  const cl = $('#fComments');
+  cl.innerHTML = p.comments.length ? p.comments.map(c => commentHTML(c)).join('') : '<div class="empty">Ingen kommentarar enno. Skriv den første!</div>';
+  cl.scrollTop = cl.scrollHeight;
+  $('#fChips').innerHTML = ['❤️ Så fint!', '😍 Nydeleg!', 'Kva tid var dette?', '😂'].map(s => `<button class="chip" type="button">${s}</button>`).join('');
+  $('#fInput').value = '';
+}
+function renderLike(p, pop) {
+  const b = $('#fLike'); b.classList.toggle('on', p.liked); b.querySelector('span').textContent = p.liked ? 'Likt' : 'Lik';
+  if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+  $('#fLikers').innerHTML = likersText(p);
+}
+function toggleLike(forceOn) {
+  const p = focus.p; if (!p) return;
+  const on = forceOn ? true : !p.liked; const was = p.liked; p.liked = on; renderLike(p, on && !was);
+  if (on && !was) { const r = focus.to; burst(r.x + r.w / 2, r.y + r.h / 2); }
+}
+let burstN = 0;
+function burst(x, y) {
+  const b = document.createElement('div'); b.className = 'burst'; b.style.left = x + 'px'; b.style.top = y + 'px';
+  let h = '<div class="ring"></div><div class="big"><svg viewBox="0 0 24 24"><defs><linearGradient id="hg' + (++burstN) + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a9c"/><stop offset="1" stop-color="#e8264a"/></linearGradient></defs><path style="fill:url(#hg' + burstN + ')" d="M12 20.5s-7.8-4.7-9.6-9.6C1.2 7.4 3.4 4.5 6.7 4.5c2.1 0 3.9 1.2 5.3 3 1.4-1.8 3.2-3 5.3-3 3.3 0 5.5 2.9 4.3 6.4-1.8 4.9-9.6 9.6-9.6 9.6z"/><path d="M7.2 7.2c-1.4.2-2.4 1.4-2.4 2.9" stroke="rgba(255,255,255,.7)" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></div>';
+  const cols = ['#ff4f6a', '#ff8aa0', '#ffc38a', '#ffe3c4', '#ff6b81'];
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + Math.random() * 0.3, d = 80 + Math.random() * 70;
+    h += `<div class="pt" style="--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 20}px;--r:${(Math.random() * 80 - 40) | 0}deg;--c:${cols[i % 5]};animation-delay:${Math.random() * 0.08}s">${i % 3 ? '♥' : '●'}</div>`; }
+  b.innerHTML = h; document.body.appendChild(b); setTimeout(() => b.remove(), 1400);
+}
+function addComment(p, c, fresh = true) {
+  p.comments.push(c);
+  if (focus.open && focus.p === p) { const cl = $('#fComments'); const empty = cl.querySelector('.empty'); if (empty) empty.remove();
+    cl.insertAdjacentHTML('beforeend', commentHTML(c, fresh)); cl.scrollTo({ top: cl.scrollHeight, behavior: 'smooth' }); }
+}
+$('#fLike').addEventListener('click', () => { focus.idle = clock; toggleLike(); });
+$('#fClose').addEventListener('click', closeFocus);
+$('#fChips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c || !focus.p) return; focus.idle = clock;
+  addComment(focus.p, { who: VIEWER, text: c.textContent, t: 'no nettopp' });
+  if (c.textContent.startsWith('❤️')) toggleLike(true); });
+$('#fForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#fInput').value.trim(); if (!v || !focus.p) return; focus.idle = clock;
+  addComment(focus.p, { who: VIEWER, text: v.replace(/[<>&]/g, s => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[s])), t: 'no nettopp' }); $('#fInput').value = ''; });
+$('#fInput').addEventListener('input', () => focus.idle = clock);
+
+/* =====================================================================
+   Input: tap / swipe / keys. Hit-testing uses JS tile rects.
+   ===================================================================== */
+const hit = $('#hit'); let down = null, lastTap = 0;
+const inRect = (x, y, r) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+hit.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+hit.addEventListener('pointerup', e => {
+  if (!down) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; down = null;
+  if (!focus.open && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { go(dx < 0 ? 1 : -1); return; }
+  const x = e.clientX, y = e.clientY, now = performance.now();
+  if (focus.open) {
+    if (inRect(x, y, focus.to)) { if (now - lastTap < 320) toggleLike(true); lastTap = now; focus.idle = clock; return; }
+    closeFocus(); return;
+  }
+  if (tr) { HOLD = null; tr.t0 = -1e9; return; }   // tap during a transition: finish it
+  const t = cur && cur.tiles.slice().reverse().find(t => inRect(x, y, t));
+  if (t) openFocus(t); else { showDev(); scheduleQuiet(4000); }
+});
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') closeFocus(); return; }
+  if (e.key === 'ArrowRight') { go(1); showDev(); } else if (e.key === 'ArrowLeft') { go(-1); showDev(); }
+  else if (e.key === ' ') { togglePause(); e.preventDefault(); } else if (e.key === 'Escape') closeFocus();
+});
+let devTimer = 0;
+function showDev() { if (focus.open) return; $('#dev').classList.add('show'); clearTimeout(devTimer); if (!DEVPIN) devTimer = setTimeout(() => $('#dev').classList.remove('show'), 3800); }
+function updateDev() { const s = (tr ? tr.to : cur); if (!s) return; const nxt = TR[trCount % TR.length];
+  $('#dLbl').innerHTML = `<b>${SCENE_NAME[s.k]}</b> · ${s.i + 1}/${scenes.length} · ${tr ? tr.T.name : 'neste: ' + nxt.name}${userPaused ? ' · på pause' : ''}`; }
+function togglePause() { userPaused = !userPaused; $('#dPause').textContent = userPaused ? '▶' : '❚❚'; updateDev(); showDev(); dirty = true; }
+$('#dPrev').addEventListener('click', () => { go(-1); showDev(); });
+$('#dNext').addEventListener('click', () => { go(1); showDev(); });
+$('#dPause').addEventListener('click', togglePause);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !focus.open) showDev(); });
+
+/* =====================================================================
+   Live family activity (simulated)
+   ===================================================================== */
+function toast(who, html, sub, photo) {
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = `<div class="av ${avClass(who)}">${who[0]}</div><div class="txt">${html}<small>${sub}</small></div>${photo ? `<img alt="" src="${photo.src}">` : ''}`;
+  const box = $('#toasts'); box.prepend(el); while (box.children.length > 2) box.lastChild.remove();
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 700); }, 5200);
+}
+function pulseTile(p) {
+  const t = !tr && !focus.open && cur && cur.tiles.find(t => t.p === p); if (!t || !cur.ov) return;
+  const d = document.createElement('div'); d.className = 'tpulse'; d.textContent = '♥';
+  d.style.left = (t.x + t.w - 34) + 'px'; d.style.top = (t.y + 34) + 'px'; cur.ov.appendChild(d); setTimeout(() => d.remove(), 2700);
+}
+let evN = 0;
+function pickTarget() { if (focus.open) return focus.p; const s = cur || scenes[0]; return s.ps[evN % s.ps.length]; }
+const EVENTS = [
+  () => { const p = pickTarget(); if (!p.likers.includes('Marit')) p.likers.push('Marit'); if (focus.open && focus.p === p) renderLike(p, false);
+    if (!(focus.open && focus.p === p)) toast('Marit', '<b>Marit</b> likte eit bilete', 'no nettopp · ' + p.dateText, p); pulseTile(p); },
+  () => { const p = pickTarget(); addComment(p, { who: 'Ola', text: 'Kva tid var dette? Eg hugsar det ikkje 😊', t: 'no nettopp' });
+    if (!(focus.open && focus.p === p)) toast('Ola', '<b>Ola</b> kommenterte', '«Kva tid var dette? Eg hugsar det ikkje 😊»', p); },
+  () => toast('Marit', '<b>Marit</b> la til 5 nye bilete', 'i albumet Familien · i dag', PH[1]),
+  () => { const p = pickTarget(); if (!p.likers.includes('Ola')) p.likers.push('Ola'); if (focus.open && focus.p === p) renderLike(p, false);
+    if (!(focus.open && focus.p === p)) toast('Ola', '<b>Ola</b> likte eit bilete', 'no nettopp', p); pulseTile(p); },
+  () => { const p = pickTarget(); addComment(p, { who: 'Marit', text: 'Så fint! ❤️', t: 'no nettopp' }); if (!(focus.open && focus.p === p)) toast('Marit', '<b>Marit</b> kommenterte', '«Så fint! ❤️»', p); },
+];
+let evTimer = 0;
+function scheduleEvents(first) { clearTimeout(evTimer); evTimer = setTimeout(function tick() { if (!document.hidden && !Q.has('noevents')) { EVENTS[evN % EVENTS.length](); evN++; } evTimer = setTimeout(tick, 13000); }, first); }
+
+/* =====================================================================
+   DOM fallback (no WebGL2): same layouts, CSS crossfades, no shaders.
+   ===================================================================== */
+let domCur = null;
+function domShow(sc) {
+  const root = $('#fallback'); root.style.display = 'block';
+  const box = document.createElement('div'); box.className = 'dscene';
+  sc.tiles.forEach(t => { const d = document.createElement('div'); d.className = 'dtile';
+    Object.assign(d.style, { left: t.x + 'px', top: t.y + 'px', width: t.w + 'px', height: t.h + 'px', borderRadius: t.r + 'px', backgroundImage: `url("${t.p.src}")`,
+      backgroundPosition: `${t.p.focal[0] * 100}% ${t.p.focal[1] * 100}%`, boxShadow: t.r ? '' : 'none' }); box.appendChild(d); });
+  root.style.background = sc.ambCss || '#0b0b0d'; root.appendChild(box);
+  requestAnimationFrame(() => requestAnimationFrame(() => box.classList.add('in')));
+  const old = domCur; domCur = box; if (old) setTimeout(() => old.remove(), 1500);
+}
+let fimg = null;
+function domFocus(on) {
+  if (on) { fimg = document.createElement('img'); fimg.className = 'fimg'; fimg.src = focus.p.src; const f = focus.from;
+    Object.assign(fimg.style, { left: f.x + 'px', top: f.y + 'px', width: f.w + 'px', height: f.h + 'px' }); document.body.appendChild(fimg);
+    requestAnimationFrame(() => requestAnimationFrame(() => { const t = focus.to; Object.assign(fimg.style, { left: t.x + 'px', top: t.y + 'px', width: t.w + 'px', height: t.h + 'px' }); })); }
+  else if (fimg) { const el = fimg; fimg = null; el.style.opacity = 0; setTimeout(() => el.remove(), 500); }
+}
+
+/* =====================================================================
+   Resize / main loop
+   ===================================================================== */
+function resize() {
+  W = Math.max(1, innerWidth); H = Math.max(1, innerHeight); setUnits();
+  dpr = Math.min(devicePixelRatio || 1, 1.5);
+  const maxPx = 1.6e6; if (W * H * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (W * H));   // Surface Pro 2 @1280×720 css → ~1.3×
+  cw = Math.round(W * dpr); ch = Math.round(H * dpr);
+  if (gl) { canvas.width = cw; canvas.height = ch; makeFBOs(cw, ch); }
+  scenes.forEach(s => { if (s.ready) { layoutScene(s); buildAmbient(s); } });
+  if (cur) { buildOverlay(cur); cur.ov.classList.add('in'); scheduleQuiet(); if (!gl) domShow(cur); }
+  if (tr) { buildOverlay(tr.to); }
+  if (focus.p) { const t = cur && cur.tiles.find(t => t.p === focus.p); if (t) focus.from = { x: t.x, y: t.y, w: t.w, h: t.h };
+    const L = focusLayout(focus.p); focus.to = L.rect; applyPane(L); }
+  dirty = true;
+}
+let lastTs = 0, frameN = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(80, ts - (lastTs || ts)); lastTs = ts; clock += dt;
+  const focusAnimating = !!focus.anim;
+  if (!userPaused && !focus.open && !focusAnimating) kbClock += dt;
+  if (focus.anim) { const a = focus.anim, k = clamp((clock - a.t0) / a.dur, 0, 1); focus.e = lerp(a.a, a.b, a.b > a.a ? easeOutExpo(k) : ease(k));
+    if (k >= 1) { focus.anim = null; if (!focus.open) { focus.p = null; focus.e = 0; } dirty = true; } }
+  if (focus.open && clock - focus.idle > 45000 && document.activeElement !== $('#fInput')) closeFocus();     // auto-resume
+  if (cur && !tr && !focus.open && !focusAnimating && !userPaused && kbClock - cur.shownAt >= INTERVAL) go(1);
+  let p = 0;
+  if (tr) { p = HOLD != null ? HOLD : clamp((clock - tr.t0) / tr.T.dur, 0, 1);
+    if (!tr.shown && p > 0.55) { tr.shown = true; tr.to.ov && tr.to.ov.classList.add('in'); }
+    if (p >= 1) { endTransition(); p = 0; } }
+  if (!gl) return;
+  const moving = tr || focusAnimating || (!LITE && !userPaused && !focus.open);
+  if (!moving && !dirty) return;                           // idle: nothing changes → no GPU work at all
+  if (!tr && !focusAnimating && !dirty && (++frameN & 1)) return;   // Ken Burns only: 30 fps is plenty for a slow drift
+  dirty = false;
+  render(p);
+  if (tr) { tr.frames++; if (!tr.ts0) tr.ts0 = ts; tr.tsl = ts; }
+}
+document.addEventListener('visibilitychange', () => { lastTs = 0; dirty = true; });   // rAF stops when hidden; avoid a dt jump on return
+
+async function boot() {
+  if (!PH.length) { document.body.insertAdjacentHTML('beforeend', '<p style="position:fixed;inset:40%;text-align:center">Fann ingen bilete.</p>'); return; }
+  if (gl) { try { initGL(); } catch (err) { console.error(err); gl = null; } }
+  if (!gl) document.body.classList.add('nogl');
+  resize();
+  addEventListener('resize', resize);
+  const first = await prepare(scenes[0]);
+  cur = first; cur.t0 = kbClock; cur.shownAt = 0;
+  buildOverlay(cur); requestAnimationFrame(() => { cur.ov.classList.add('in'); canvas.classList.add('on'); });
+  if (!gl) domShow(cur);
+  scheduleQuiet(5500); updateDev(); if (DEVPIN) $('#dev').classList.add('show');
+  prepare(scenes[1]);
+  scheduleEvents(3500);
+  requestAnimationFrame(frame);
+}
+/* test / review hooks */
+window.__kino = {
+  go: (d = 1, type) => go(d, type), goto: (i, type) => { if (!tr && !focus.open) startTransition(i, type); },
+  hold: v => { HOLD = v; dirty = true; }, focusTile: i => cur && cur.tiles[i] && openFocus(cur.tiles[i]), close: closeFocus, like: () => toggleLike(),
+  event: i => EVENTS[i % EVENTS.length](), pause: on => { if (on !== userPaused) { togglePause(); $('#dev').classList.remove('show'); } },
+  state: () => ({ scene: cur && cur.k, idx: cur && cur.i, transition: tr && tr.T.id, focus: focus.open, ready: !!cur, gl: !!gl, canvas: [cw, ch], dpr }),
+  stats: () => stats.runs, prepareAll: () => Promise.all(scenes.map(prepare)),
+};
+boot();
+})();
+</script>
+</body>
+</html>

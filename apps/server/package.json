@@ -1,0 +1,26 @@
+{
+  "name": "@frame/server",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "dev": "NODE_ENV=development NODE_NO_WARNINGS=1 tsx watch src/cli.ts",
+    "test": "NODE_NO_WARNINGS=1 vitest run",
+    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --external:hono --external:@hono/node-server --external:zod --outfile=dist/server.mjs",
+    "start": "NODE_NO_WARNINGS=1 node dist/server.mjs"
+  },
+  "dependencies": {
+    "@frame/immich-types": "*",
+    "@frame/shared": "*",
+    "@hono/node-server": "^2.1.3",
+    "hono": "^4.12.0",
+    "openid-client": "^6.9.1",
+    "zod": "^4.3.0"
+  },
+  "devDependencies": {
+    "@frame/fake-immich": "*",
+    "esbuild": "^0.28.2",
+    "vitest": "^4.0.0"
+  }
+}

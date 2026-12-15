@@ -1,0 +1,15 @@
+node_modules
+dist
+data
+*.db
+*.db-*
+.env
+.env.local
+.DS_Store
+**/shots/
+test-results
+playwright-report
+tools/harness/out/*
+!tools/harness/out/*/
+tools/harness/out/*/*
+!tools/harness/out/*/review/

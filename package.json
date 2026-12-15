@@ -1,0 +1,34 @@
+{
+  "name": "immich-family-frame",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "themes/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "e2e": "npm run build && npm run e2e -w @frame/e2e",
+    "e2e:live": "npm run build && npm run e2e:live -w @frame/e2e",
+    "harness": "node tools/harness/src/run.mjs",
+    "dev": "node tools/dev.mjs",
+    "dev:seed": "NODE_NO_WARNINGS=1 tsx tools/live-smoke/src/seed.ts",
+    "live:smoke": "NODE_NO_WARNINGS=1 tsx tools/live-smoke/src/index.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.21.0",
+    "concurrently": "^9.2.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

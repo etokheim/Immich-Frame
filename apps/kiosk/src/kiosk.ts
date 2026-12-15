@@ -1,0 +1,447 @@
+import type { FrameEvent, FramePhoto, FrameSettings, KioskConfig, ControlCommand } from "@frame/shared";
+import { t } from "@frame/shared/i18n";
+import type { ActivitySummary, ThemeModule, ThemeSettings } from "@frame/theme-api";
+import type { KioskApi } from "./api.js";
+import { ApiError } from "./api.js";
+import { StateHost, ToastHost } from "./engine/chrome.js";
+import { Director, type DirectorState } from "./engine/director.js";
+import { createEffectHost, type EffectHost } from "./engine/effects.js";
+import { FocusHost } from "./engine/focus.js";
+import { ImageCache, type ImageLoader } from "./engine/images.js";
+import { createMotion } from "./engine/motion.js";
+import { createServices, createStage, ThemeRuntime } from "./engine/stage.js";
+import { escapeHtml, LRU, realClock, seededRandom, type Clock } from "./engine/util.js";
+
+export interface KioskOptions {
+  root: HTMLElement;
+  api: KioskApi;
+  themes: Record<string, ThemeModule>;
+  /** Wall clock (harness: fixed date). Default: real clock corrected by the server's time. */
+  clock?: Clock;
+  seed?: number;
+  autoplay?: boolean;
+  /** Subscribe to SSE (default true). */
+  events?: boolean;
+  /** Report /status every N ms (default 60000, 0 = off). */
+  statusIntervalMs?: number;
+  dev?: boolean;
+  reload?: () => void;
+  imageLoader?: ImageLoader;
+  imageCacheSize?: number;
+  inactivityMs?: number;
+}
+
+export interface Kiosk {
+  config: KioskConfig;
+  director: Director;
+  focus: FocusHost;
+  toasts: ToastHost;
+  runtime: ThemeRuntime;
+  images: ImageCache;
+  /** Average fps measured during the last transitions (null until one ran). */
+  fps(): number | null;
+  handleEvent(e: FrameEvent): void;
+  debug: { freeze(): void; unfreeze(): void; effects: EffectHost | null };
+  destroy(): void;
+}
+
+/** Local "HH:MM" in an IANA zone. */
+export function localHM(date: Date, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+  } catch {
+    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  }
+}
+
+export function inWindow(hm: string, start: string, end: string): boolean {
+  if (start === end) return false;
+  return start < end ? hm >= start && hm < end : hm >= start || hm < end;
+}
+
+/** Boots the engine inside `root`. Shared by the production entry and the harness. */
+export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
+  const stage = createStage(o.root);
+  const states = new StateHost(stage.chrome);
+  states.set("loading");
+
+  let config: KioskConfig;
+  try {
+    config = await o.api.config();
+  } catch (err) {
+    states.set(err instanceof ApiError && err.unknownFrame ? "unknown_frame" : "error");
+    throw err;
+  }
+  const clock: Clock = o.clock ?? realClock(new Date(config.now).getTime() - Date.now());
+  const now = () => new Date(clock.now());
+  const random = seededRandom(o.seed ?? (Date.now() & 0xffffffff));
+
+  const settings: ThemeSettings = {
+    tempo: config.settings.tempo,
+    motion: config.settings.motion,
+    captions: config.settings.captions,
+  };
+  stage.root.dataset.motion = settings.motion;
+
+  const motion = createMotion(() => settings.motion);
+  const images = new ImageCache(o.imageCacheSize ?? 36, o.imageLoader);
+  let fxHost: EffectHost | null | undefined;
+  const effects = () => {
+    if (fxHost === undefined) fxHost = createEffectHost(stage.fx);
+    return fxHost;
+  };
+
+  // reaction counts cache
+  const summaries = new LRU<string, { at: number; p: Promise<ActivitySummary | null> }>(120);
+  const activitySummary = (photo: FramePhoto) => {
+    if (!photo.activityEnabled) return Promise.resolve(null);
+    const hit = summaries.get(photo.id);
+    if (hit && performance.now() - hit.at < 120000) return hit.p;
+    const p = o.api.activity(photo.id).then(
+      (a) =>
+        a.activityEnabled
+          ? {
+              likes: a.items.filter((i) => i.type === "like").length,
+              comments: a.items.filter((i) => i.type === "comment").length,
+              likedByMe: a.items.some((i) => i.type === "like" && i.isMine),
+            }
+          : null,
+      () => null,
+    );
+    summaries.set(photo.id, { at: performance.now(), p });
+    return p;
+  };
+
+  const services = createServices({ images, motion, effects, random, now, activity: activitySummary });
+
+  let forcedTheme: string | null = null;
+  let eveningOverride: boolean | null = null;
+  let controlDim: number | null = null;
+  const isEvening = () => {
+    if (eveningOverride !== null) return eveningOverride;
+    const ev = config.settings.evening;
+    return ev.enabled && inWindow(localHM(now(), config.settings.timeZone), ev.start, ev.end);
+  };
+  let evening = isEvening();
+
+  const runtime = new ThemeRuntime({
+    stage,
+    modules: o.themes,
+    services,
+    settings,
+    images,
+    config: () => config,
+    forcedTheme: () => forcedTheme,
+    eveningTheme: () => (evening ? config.settings.evening.themeId : null),
+  });
+
+  const toasts = new ToastHost(stage.chrome, stage.root, motion);
+
+  // fps: sampled only while a transition runs (no rAF when idle)
+  const fpsSamples: number[] = [];
+  let fpsRaf = 0;
+  let fpsFrames = 0;
+  let fpsStart = 0;
+  const fpsLoop = () => {
+    fpsFrames++;
+    fpsRaf = requestAnimationFrame(fpsLoop);
+  };
+  const onTransition = (running: boolean) => {
+    if (running) {
+      // the first scene hangs under a fading loading screen rather than behind it
+      if (lastState === "loading") states.set(null);
+      fpsFrames = 0;
+      fpsStart = performance.now();
+      cancelAnimationFrame(fpsRaf);
+      fpsRaf = requestAnimationFrame(fpsLoop);
+    } else {
+      cancelAnimationFrame(fpsRaf);
+      const dt = performance.now() - fpsStart;
+      if (dt > 400 && !frozen) {
+        fpsSamples.push((fpsFrames * 1000) / dt);
+        if (fpsSamples.length > 8) fpsSamples.shift();
+      }
+    }
+  };
+
+  let lastState: DirectorState = "loading";
+  const director = new Director({
+    api: o.api,
+    host: runtime,
+    config,
+    autoplay: o.autoplay !== false,
+    wallClock: now,
+    onTransition,
+    onState: (s) => {
+      lastState = s;
+      if (s === "empty") states.set("empty", { user: config.frameUser.name });
+      else if (s === "unknown_frame") states.set("unknown_frame");
+      else if (s === "playing") states.set(null);
+      states.offline(s === "offline");
+    },
+    onEntered: () => {
+      states.set(null);
+      if (lastState !== "offline") states.offline(false);
+    },
+  });
+
+  const focus = new FocusHost({
+    chrome: stage.chrome,
+    api: o.api,
+    images,
+    motion,
+    now,
+    frameUser: () => config.frameUser,
+    inactivityMs: o.inactivityMs,
+    onOpen: async () => {
+      toasts.suspend(true);
+      director.pause("focus");
+      await director.settle();
+      stage.root.dataset.focus = "";
+    },
+    onClose: () => {
+      delete stage.root.dataset.focus;
+      director.resume("focus");
+      toasts.suspend(false);
+    },
+    elementFor: (id) => director.current?.scene.photoElements().find((p) => p.photo.id === id)?.el ?? null,
+    onActivityChanged: (id) => summaries.delete(id),
+    onError: (msg) => toasts.show({ html: escapeHtml(msg), durationMs: 4000 }),
+  });
+
+  // tap a photo -> focus mode
+  stage.themes.addEventListener("click", (e) => {
+    if (focus.isOpen) return;
+    const target = e.target as Node;
+    const hit = director.current?.scene.photoElements().find((p) => p.el.contains(target));
+    if (hit) void focus.open(hit.photo, hit.el);
+  });
+
+  const applyDim = () => {
+    const level = controlDim ?? (evening ? config.settings.evening.dim : 1);
+    stage.dim.style.opacity = String(Math.max(0, Math.min(0.9, 1 - level)));
+  };
+  applyDim();
+
+  const applySettings = (s: FrameSettings) => {
+    config = { ...config, settings: s };
+    settings.tempo = s.tempo;
+    settings.motion = s.motion;
+    settings.captions = s.captions;
+    stage.root.dataset.motion = s.motion;
+    director.updateSettings(s);
+    applyDim();
+  };
+
+  const control = (c: ControlCommand) => {
+    switch (c.cmd) {
+      case "pause":
+        director.pause("control");
+        break;
+      case "resume":
+        director.resume("control");
+        break;
+      case "next":
+        if (!focus.isOpen) director.next();
+        break;
+      case "show_new":
+        if (focus.isOpen) void focus.close();
+        director.showNew();
+        break;
+      case "evening":
+        eveningOverride = c.value;
+        evening = isEvening();
+        applyDim();
+        break;
+      case "theme":
+        forcedTheme = c.value;
+        director.replanAtNextScene();
+        break;
+      case "dim":
+        controlDim = Math.max(0, Math.min(1, c.value));
+        applyDim();
+        break;
+      case "reload":
+        (o.reload ?? (() => location.reload()))();
+        break;
+    }
+  };
+
+  const handleEvent = (e: FrameEvent) => {
+    switch (e.type) {
+      case "activity": {
+        const a = e.activity;
+        if (a.assetId) summaries.delete(a.assetId);
+        if (a.isMine) return;
+        const inPanel = focus.receive(a);
+        try {
+          runtime.instance?.onActivity?.(a, director.current?.scene ?? null);
+        } catch (err) {
+          console.error(err);
+        }
+        if (inPanel) return;
+        const name = `<b>${escapeHtml(a.user.name)}</b>`;
+        const html =
+          a.type === "like"
+            ? t("toast.liked", { name: "\u0000" }).replace("\u0000", name)
+            : escapeHtml(t("toast.commented", { name: "\u0000", comment: truncate(a.comment ?? "", 70) })).replace("\u0000", name);
+        toasts.show({ user: a.user, html: html.replace(/«(.*)»/, '<span class="k-q">«$1»</span>'), thumb: e.asset?.src ?? null });
+        break;
+      }
+      case "new_photos": {
+        const html = e.uploaderName
+          ? escapeHtml(t("toast.newPhotos", { name: "\u0000", count: e.count })).replace("\u0000", `<b>${escapeHtml(e.uploaderName)}</b>`)
+          : escapeHtml(t("toast.newPhotosAnon", { count: e.count }));
+        toasts.show({ user: e.uploaderName ? { id: e.uploaderName, name: e.uploaderName } : null, html });
+        break;
+      }
+      case "control":
+        control(e.command);
+        break;
+      case "settings":
+        applySettings(e.settings);
+        break;
+      case "build":
+        if (e.buildId && e.buildId !== config.buildId) (o.reload ?? (() => location.reload()))();
+        break;
+    }
+  };
+
+  // SSE
+  const stream = o.events === false ? null : o.api.events(handleEvent);
+
+  // page visibility -> pause (no GPU work while hidden)
+  const onVis = () => (document.hidden ? director.pause("hidden") : director.resume("hidden"));
+  document.addEventListener("visibilitychange", onVis);
+  onVis();
+
+  // resize -> instant re-layout
+  let lastW = 0;
+  let lastH = 0;
+  const ro = new ResizeObserver(() => {
+    const vp = stage.viewport();
+    if (vp.width === lastW && vp.height === lastH) return;
+    lastW = vp.width;
+    lastH = vp.height;
+    void director.resize(vp).then(() => runtime.applyChromeVars());
+    focus.layout();
+  });
+  ro.observe(stage.root);
+
+  // evening schedule
+  const eveningTimer = setInterval(() => {
+    const ev = isEvening();
+    if (ev !== evening) {
+      evening = ev;
+      applyDim();
+    }
+  }, 30000);
+
+  // status reporting
+  const fps = () => (fpsSamples.length ? Math.round((fpsSamples.reduce((a, b) => a + b, 0) / fpsSamples.length) * 10) / 10 : null);
+  const report = () =>
+    o.api
+      .status({
+        viewport: stage.viewport(),
+        themeId: runtime.currentId ?? config.settings.themeId,
+        chapterId: director.current?.step.chapter.id ?? null,
+        visibleAssetIds: director.visibleAssetIds(),
+        fps: fps(),
+        userAgent: navigator.userAgent,
+        evening,
+      })
+      .catch(() => {});
+  const statusEvery = o.statusIntervalMs ?? 60000;
+  const statusTimer = statusEvery ? setInterval(report, statusEvery) : null;
+  if (statusEvery) setTimeout(report, 5000);
+
+  // freeze (harness mid-transition captures)
+  let frozen = false;
+  let frozenAnims: Animation[] = [];
+  const debug = {
+    freeze() {
+      frozen = true;
+      frozenAnims = document.getAnimations().filter((a) => a.playState === "running");
+      frozenAnims.forEach((a) => a.pause());
+      fxHost?.setFrozen(true);
+    },
+    unfreeze() {
+      frozenAnims.forEach((a) => a.playState === "paused" && a.play());
+      frozenAnims = [];
+      fxHost?.setFrozen(false);
+      frozen = false;
+    },
+    get effects() {
+      return effects();
+    },
+  };
+
+  if (o.dev) mountDev(stage.chrome, director, runtime);
+
+  director.start();
+
+  return {
+    get config() {
+      return config;
+    },
+    director,
+    focus,
+    toasts,
+    runtime,
+    images,
+    fps,
+    handleEvent,
+    debug,
+    destroy() {
+      director.stop();
+      stream?.close();
+      ro.disconnect();
+      clearInterval(eveningTimer);
+      if (statusTimer) clearInterval(statusTimer);
+      document.removeEventListener("visibilitychange", onVis);
+      fxHost?.dispose();
+    },
+  };
+}
+
+function truncate(s: string, n: number): string {
+  return s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
+}
+
+/** Review controls, only with ?dev in the URL. */
+function mountDev(chrome: HTMLElement, director: Director, runtime: ThemeRuntime) {
+  const el = document.createElement("div");
+  el.className = "k-dev";
+  el.innerHTML = `<button data-a="pause" aria-label="Pause">❚❚</button><button data-a="next" aria-label="Neste">›</button><button data-a="tr" class="k-dev-tr">auto</button><span class="k-dev-lbl"></span>`;
+  chrome.appendChild(el);
+  let hint: string | undefined;
+  const trs = () => ["auto", "cut", ...(runtime.manifest()?.transitions ?? [])];
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const a = (e.target as HTMLElement).closest("button")?.dataset.a;
+    if (a === "next") director.next(hint);
+    if (a === "pause") {
+      if (director.pauseReasons.includes("user")) director.resume("user");
+      else director.pause("user");
+      el.querySelector('[data-a="pause"]')!.textContent = director.pauseReasons.includes("user") ? "▶" : "❚❚";
+    }
+    if (a === "tr") {
+      const list = trs();
+      const cur = list.indexOf(hint ?? "auto");
+      const nx = list[(cur + 1) % list.length]!;
+      hint = nx === "auto" ? undefined : nx;
+      el.querySelector(".k-dev-tr")!.textContent = nx;
+    }
+  });
+  window.addEventListener("keydown", (e) => {
+    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    if (e.key === "ArrowRight") director.next(hint);
+    if (e.key === " ") (el.querySelector('[data-a="pause"]') as HTMLButtonElement).click();
+    if (e.key === "d") el.hidden = !el.hidden;
+  });
+  const lbl = el.querySelector(".k-dev-lbl")!;
+  setInterval(() => {
+    const c = director.current;
+    lbl.textContent = c ? `${c.step.chapter.info.kind} · ${c.step.plan.kind} · ${c.step.index + 1}` : "";
+  }, 500);
+}

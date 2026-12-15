@@ -1,0 +1,14 @@
+{
+  "name": "@frame/immich-types",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "generate": "openapi-typescript spec/immich-v3.4.2.json -o src/index.ts"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "openapi-typescript": "^7.10.0"
+  }
+}
