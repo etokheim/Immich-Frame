@@ -66,7 +66,7 @@ export class FocusHost {
           <button class="k-like" type="button" aria-pressed="false" data-k="like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg><span></span></button>
           <span class="k-liketext" data-k="liketext"></span>
         </div>
-        <div class="k-thread" data-k="thread"><ul class="k-comments" data-k="comments"></ul></div>
+        <div class="k-thread" data-k="thread"><div class="k-thread-h">${escapeHtml(t("comments.title"))}</div><ul class="k-comments" data-k="comments"></ul></div>
         <div class="k-chips" data-k="chips">${QUICK.map((k) => `<button class="k-chip" type="button">${escapeHtml(t(k))}</button>`).join("")}</div>
         <form class="k-compose" data-k="form" autocomplete="off">
           <input data-k="input" type="text" enterkeyhint="send" maxlength="500" placeholder="${escapeHtml(t("comment.placeholder"))}" aria-label="${escapeHtml(t("comment.placeholder"))}">
@@ -254,7 +254,9 @@ export class FocusHost {
     let pr: { x: number; y: number; w: number; h: number };
     let pn: { x: number; y: number; w: number; h: number };
     if (land) {
-      const pw = Math.round(Math.min(560, Math.max(340, W * 0.38)));
+      // a theme can narrow the side panel (chrome var --chrome-panel-max, px; default 560)
+      const max = parseFloat(getComputedStyle(this.d.chrome).getPropertyValue("--chrome-panel-max")) || 560;
+      const pw = Math.round(Math.min(max, Math.max(340, W * 0.38)));
       pn = { x: W - pad - pw, y: pad, w: pw, h: H - 2 * pad };
       pr = { x: pad, y: pad, w: W - 3 * pad - pw, h: H - 2 * pad };
     } else {
@@ -286,26 +288,11 @@ export class FocusHost {
   }
 
   private renderHeader(photo: FramePhoto) {
-    const now = this.d.now();
-    const nb = (s: string) => s.replace(/ /g, "\u00a0");
-    let kicker = "";
-    if (photo.takenAt) {
-      const years = yearsBetween(photo.takenAt, now);
-      kicker = `${nb(formatTakenDate(photo.takenAt))} · ${nb(years > 0 ? yearsAgoLabel(years).toLowerCase() : t("time.thisYear").toLowerCase())}`;
-    }
-    this.q("kicker").textContent = kicker;
-    const people = photo.people.map((x) => x.name).filter(Boolean);
-    const city = photo.place?.city;
-    this.q("title").textContent = people.length
-      ? joinNames(people.slice(0, 3))
-      : city
-        ? city
-        : t("focus.from", { album: photo.albumName });
-    const meta: string[] = [];
-    if (photo.uploader) meta.push(t("photo.sharedBy", { name: photo.uploader.name }));
-    meta.push(`«${photo.albumName}»`);
+    const h = focusHeader(photo, this.d.now());
+    this.q("kicker").textContent = h.kicker;
+    this.q("title").textContent = h.title;
     this.q("meta").innerHTML =
-      escapeHtml(meta.join(" · ")) + (photo.isNew ? ` <span class="k-new">${escapeHtml(t("badge.newToday"))}</span>` : "");
+      escapeHtml(h.meta) + (photo.isNew ? ` <span class="k-new">${escapeHtml(t("badge.newToday"))}</span>` : "");
   }
 
   private renderActivity() {
@@ -519,4 +506,23 @@ export class FocusHost {
     else this.bigHeart();
     return true;
   }
+}
+
+/**
+ * Focus header texts. The title is the photo's own: its Immich description, else who is in it, where it was
+ * taken, or the day it was taken. The album is named once, in the attribution line; it is the title only
+ * when nothing else is known (and then the attribution leaves it out).
+ */
+export function focusHeader(photo: FramePhoto, now: Date): { kicker: string; title: string; meta: string } {
+  const nb = (s: string) => s.replace(/ /g, "\u00a0");
+  const people = photo.people.map((x) => x.name).filter(Boolean);
+  const years = photo.takenAt ? yearsBetween(photo.takenAt, now) : null;
+  const ago = years === null ? "" : years > 0 ? yearsAgoLabel(years) : t("time.thisYear");
+  const date = photo.takenAt ? formatTakenDate(photo.takenAt) : "";
+  const title = photo.description?.trim() || (people.length ? joinNames(people.slice(0, 3)) : photo.place?.city || date || t("focus.from", { album: photo.albumName }));
+  const kicker = !photo.takenAt ? "" : title === date ? nb(ago) : `${nb(date)} · ${nb(ago.toLowerCase())}`;
+  const meta: string[] = [];
+  if (photo.uploader) meta.push(t("photo.sharedBy", { name: photo.uploader.name }));
+  if (title !== t("focus.from", { album: photo.albumName })) meta.push(`«${photo.albumName}»`);
+  return { kicker, title, meta: meta.join(" · ") };
 }
