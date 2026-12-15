@@ -34,10 +34,28 @@ export function createMotion(getLevel: () => MotionLevel): Motion {
     const timing = adjustTiming(getLevel(), opts);
     if (typeof (el as HTMLElement).animate !== "function") return Promise.resolve();
     const a = el.animate(keyframes, timing);
-    return a.finished.then(
+    // Safety net: a transition must never wait forever (paused/detached targets, throttled timelines).
+    // If the animation has not finished well after its nominal end, force it to its end state.
+    const total = Number(timing.duration ?? 0) + Number(timing.delay ?? 0) + Number(timing.endDelay ?? 0);
+    const finite = Number.isFinite(total) && timing.iterations !== Infinity;
+    let guard: ReturnType<typeof setTimeout> | undefined;
+    const watchdog = finite
+      ? new Promise<void>((resolve) => {
+          guard = setTimeout(() => {
+            try {
+              if (a.playState !== "finished") a.finish();
+            } catch {
+              /* ignore */
+            }
+            resolve();
+          }, total + 1500);
+        })
+      : null;
+    const done = a.finished.then(
       () => undefined,
       () => undefined,
     );
+    return (watchdog ? Promise.race([done, watchdog]) : done).finally(() => clearTimeout(guard));
   }
 
   function flip(el: HTMLElement, from: DOMRect, opts: AnimateOptions): Promise<void> {

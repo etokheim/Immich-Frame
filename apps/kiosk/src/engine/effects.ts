@@ -66,6 +66,7 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
   const programs = new Map<string, Program | null>();
   let frozen = false;
   let running = false;
+  let cancelCurrent: (() => void) | null = null;
   let progress = 0;
   let runs = 0;
 
@@ -141,6 +142,10 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
       fireMid();
       return;
     }
+    // A new run supersedes any run still in flight (e.g. show_new during a wash): finish it first so
+    // the two frame loops never share the `running` flag (a superseded run used to stop the new one's
+    // loop, leaving its promise pending forever).
+    cancelCurrent?.();
     running = true;
     runs++;
     progress = 0;
@@ -163,7 +168,11 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
     await new Promise<void>((resolve) => {
       let elapsed = 0;
       let last = performance.now();
+      let active = true;
       const finish = () => {
+        if (!active) return;
+        active = false;
+        if (cancelCurrent === finish) cancelCurrent = null;
         fireMid();
         canvas.style.display = "none";
         g.clearColor(0, 0, 0, 0);
@@ -172,9 +181,10 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
         signal?.removeEventListener("abort", finish);
         resolve();
       };
+      cancelCurrent = finish;
       signal?.addEventListener("abort", finish, { once: true });
       const frame = (now: number) => {
-        if (!running) return;
+        if (!active) return;
         // cap the step so a stalled tab does not jump straight to the end
         if (!frozen) elapsed += Math.min(250, now - last);
         last = now;

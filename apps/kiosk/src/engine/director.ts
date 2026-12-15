@@ -256,6 +256,14 @@ export class Director {
         if (!page.empty && page.chapters.length === 0 && this.lastChapterId) {
           page = await this.opts.api.programme(null, this.opts.pageSize ?? 4);
         }
+        // show_new raced an in-flight continuation fetch: that page cannot hold the new chapter (the
+        // server paces `new` after a cursor), so ask again from the start, where it is featured first.
+        if (this.wantNew && !page.empty && !page.chapters.some((c) => c.info.kind === "new")) {
+          this.chapters = [];
+          this.steps = [];
+          this.lastChapterId = null;
+          page = await this.opts.api.programme(null, this.opts.pageSize ?? 4);
+        }
         if (page.empty) {
           this.setState("empty");
           return;

@@ -151,7 +151,19 @@ async function fakeUpdates(page: Page) {
   const appeared = await scene.waitFor({timeout:5_000}).then(() => true, () => false);
   if (!appeared) {
     await fixture.call(`/api/control/${fixture.frame.id}`,204,'POST',{cmd:'show_new'},{Authorization:`Bearer ${fixture.frame.controlToken}`});
-    await scene.waitFor({timeout:20_000});
+    await scene.waitFor({timeout:20_000}).catch(async error => {
+      const dom = await page.evaluate(() => ({
+        scenes: [...document.querySelectorAll('.k-themes [class*="gv-k-"]')].map(e => {
+          const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+          const prints = [...e.querySelectorAll('.gv-print')].map(p => { const b = p.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height), getComputedStyle(p).opacity]; });
+          return {cls: e.className, box: [r.width, r.height], vis: cs.visibility, display: cs.display, op: cs.opacity, prints};
+        }),
+        state: document.querySelector('.k-state:not([hidden])')?.getAttribute('data-state') ?? null,
+        focus: document.querySelector('[data-focus]') !== null,
+      }));
+      console.log('show_new debug', JSON.stringify(dom));
+      throw error;
+    });
   }
   const shown = await scene.locator('.gv-print').evaluateAll(prints => prints.map(el => (el as HTMLElement).dataset.id).sort());
   assert.deepEqual(shown,added);

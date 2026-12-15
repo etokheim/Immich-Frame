@@ -228,6 +228,17 @@ export const INK_REVEAL = INK_COVER.replace("float field=mix(f*1.1-.05,1.-d,.55)
  * prints hung. Faces are never half-covered.
  */
 export async function trInk(env: TrEnv, old: GvScene | null, nx: GvScene, swap: () => void): Promise<void> {
+  // Whatever happens (abort by show_new/next, effect failure), the new scene must end up visible:
+  // a hidden current scene leaves a bare wall on screen until the next transition.
+  try {
+    await trInkInner(env, old, nx, swap);
+  } finally {
+    nx.el.style.visibility = "";
+    for (const { el } of nx.prints.values()) if (el.style.opacity === "0") el.style.opacity = "";
+  }
+}
+
+async function trInkInner(env: TrEnv, old: GvScene | null, nx: GvScene, swap: () => void): Promise<void> {
   const fx = env.engine.effects;
   nx.el.style.visibility = "hidden";
   if (old) {
