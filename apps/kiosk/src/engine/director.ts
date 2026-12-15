@@ -196,6 +196,22 @@ export class Director {
     this.next();
   }
 
+  /**
+   * Hidden photos: drop them from queued chapters, planned scenes and the offline replay history; skip
+   * the current scene if it shows one. Returns whether the current scene was affected.
+   */
+  dropAssets(ids: Iterable<string>): boolean {
+    const gone = new Set(ids);
+    if (!gone.size) return false;
+    const keep = (c: Chapter): Chapter => ({ ...c, photos: c.photos.filter((p) => !gone.has(p.id)) });
+    if (this.steps.some((s) => s.plan.photos.some((p) => gone.has(p.id)))) this.replanAtNextScene();
+    this.chapters = this.chapters.map(keep).filter((c) => c.photos.length > 0);
+    this.history = this.history.map(keep).filter((c) => c.photos.length > 0);
+    const onScreen = this.visibleAssetIds().some((id) => gone.has(id));
+    if (onScreen) this.next();
+    return onScreen;
+  }
+
   updateSettings(s: FrameSettings): void {
     this.settings = s;
   }

@@ -1,6 +1,7 @@
 import "./styles.css";
 import { createKiosk } from "./kiosk.js";
 import { httpApi, tokenFromPath } from "./api.js";
+import { schemeParam } from "./engine/control.js";
 import { builtinThemes } from "./themes.js";
 import { t } from "@frame/shared/i18n";
 
@@ -18,7 +19,7 @@ async function boot() {
   const api = httpApi(token, undefined, undefined, preview);
   try {
     await createKiosk({ root, api, themes: builtinThemes, statusIntervalMs: preview ? 0 : undefined,
-      dev: params.has("dev") && params.get("dev") !== "0" });
+      dev: params.has("dev") && params.get("dev") !== "0", scheme: schemeParam(location.search), preview });
   } catch (err) {
     console.error(err);
     // config failed: retry in a minute unless the frame is unknown (state already shown)
