@@ -51,17 +51,20 @@ export function tokenFromPath(pathname: string): string | null {
   return m ? decodeURIComponent(m[1]!) : null;
 }
 
-export function httpApi(token: string, base = "/api", fetchImpl: typeof fetch = fetch.bind(globalThis)): KioskApi {
+export function httpApi(token: string, base = "/api", fetchImpl: typeof fetch = fetch.bind(globalThis), preview = false): KioskApi {
   const root = `${base}/f/${encodeURIComponent(token)}`;
 
   async function call<T>(method: string, path: string, body?: unknown, timeoutMs = 15000): Promise<T> {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), timeoutMs);
     let res: Response;
+    const headers = new Headers({ accept: "application/json" });
+    if (body !== undefined) headers.set("content-type", "application/json");
+    if (preview) headers.set("X-Frame-Preview", "1");
     try {
       res = await fetchImpl(root + path, {
         method,
-        headers: body === undefined ? { accept: "application/json" } : { "content-type": "application/json", accept: "application/json" },
+        headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: ctl.signal,
         cache: "no-store",
@@ -96,8 +99,8 @@ export function httpApi(token: string, base = "/api", fetchImpl: typeof fetch = 
     activity: (assetId) => call<PhotoActivity>("GET", `/activity?assetId=${encodeURIComponent(assetId)}`),
     createActivity: (req) => call<FrameActivity>("POST", "/activity", req),
     deleteActivity: (id) => call<void>("DELETE", `/activity/${encodeURIComponent(id)}`),
-    shown: (r) => call<void>("POST", "/shown", r),
-    status: (r) => call<void>("POST", "/status", r),
+    shown: async (r) => { if (!preview) await call<void>("POST", "/shown", r); },
+    status: async (r) => { if (!preview) await call<void>("POST", "/status", r); },
     events(onEvent, onOpen) {
       if (typeof EventSource === "undefined") return { close() {} };
       const es = new EventSource(`${root}/events`);

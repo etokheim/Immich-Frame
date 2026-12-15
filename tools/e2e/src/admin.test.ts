@@ -209,10 +209,25 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     // Sync now, then the embedded live preview shows photos.
     await page.locator('#synk').getByRole('button',{name:'Synk no'}).click();
     await page.locator('#synk').getByText(/Ferdig: \d+ bilete/).waitFor();
+    const previewConfig = page.waitForRequest(r => new URL(r.url()).pathname === `/api/f/${token}/config`);
+    const previewReports: string[] = [];
+    page.on('request', r => {
+      const path = new URL(r.url()).pathname;
+      if (path === `/api/f/${token}/status` || path === `/api/f/${token}/shown`) previewReports.push(path);
+    });
     await skjerm.getByRole('button',{name:'Førehandsvising'}).click();
+    const configRequest = await previewConfig;
+    assert.equal(new URL(configRequest.frame().url()).searchParams.get('preview'),'1');
+    assert.equal(configRequest.headers()['x-frame-preview'],'1');
     const preview = page.frameLocator('#skjerm iframe');
     await preview.locator('.gv-print img').first().waitFor({timeout:30_000});
-    await loadedPhotos(page.frames().find(f => f.url().includes('/f/'))!,1);
+    await loadedPhotos(configRequest.frame(),1);
+    // Wait past the kiosk's initial status report (5 s after boot) before checking the stored status.
+    await new Promise(resolve => setTimeout(resolve,5500));
+    const liveStatus = await page.request.get(`${origin}/api/frames/${config.frameId}/status`);
+    assert.equal(liveStatus.status(),200);
+    assert.equal(await liveStatus.json(),null);
+    assert.deepEqual(previewReports,[],'The preview must not send status or shown reports');
 
     // Home Assistant snippet is masked until revealed.
     const ha = page.locator('#home-assistant');

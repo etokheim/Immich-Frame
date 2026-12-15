@@ -63,6 +63,9 @@ All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame
 
 The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/index.html` for any token
 and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
+The admin iframe uses `?preview=1`: it skips wake lock and telemetry and marks API fetches with
+`X-Frame-Preview: 1`. The server accepts marked `/shown` and `/status` requests for a valid token
+but does not record them.
 
 Dev: `npm run dev` runs the server on :3000 and the kiosk on Vite :5174, which proxies `/api` to :3000.
 The fake Immich runs on :3901.
@@ -86,7 +89,7 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 | `GET /auth/me` | Session | `AdminUser` (`id`, `username`, `role`, `authProvider`) |
 | `PUT /auth/password` | `ChangePasswordRequest`; own local account | 204; rotates this session and revokes the others |
 | `GET /auth/oidc/start` | Public; top-level navigation from the SSO button | 302 to IdP with PKCE; sets short-lived callback cookie |
-| `GET /auth/oidc/callback` | IdP redirect with `code` and `state` | 302 to `/` with session cookie, 403 `oidc_access_denied`, or 400 `invalid_oidc_flow` |
+| `GET /auth/oidc/callback` | IdP redirect with `code` and `state` | 302 to `/` with session cookie |
 | `GET /users` | Admin | `AdminUser[]` |
 | `POST /users` | `CreateUserRequest`; admin | 201 `AdminUser`; creates a local account |
 | `PATCH /users/{id}` | `UpdateUserRequest`; admin | `AdminUser`; 409 `last_admin` for forbidden demotion |
@@ -113,6 +116,8 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 | `POST /frames/{frameId}/sync` | Frame access | `SyncCounts` (`assets`, `added`) once complete; concurrent requests join the same sync |
 | `POST /control/{frameId}` | `ControlCommand`, `Authorization: Bearer <controlToken>` | 204; no session cookie needed |
 
+- Browser navigation errors on both OIDC routes redirect to `/login?error=<code>`; non-browser
+  clients receive the matching JSON error and HTTP status.
 - `AdminFrame.syncedAt` is the last **successful** sync; `lastSync.at` is the last recorded attempt,
   including failures. Programme preview schedules a fresh stream at `at` using the current library,
   settings and birthdays, plus shown reports from the prior seven days as of `at`. It does not

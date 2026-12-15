@@ -14,16 +14,18 @@ async function boot() {
     root.querySelector("p")!.textContent = t("state.unknownFrame");
     return;
   }
-  const api = httpApi(token);
+  const preview = params.get("preview") === "1";
+  const api = httpApi(token, undefined, undefined, preview);
   try {
-    await createKiosk({ root, api, themes: builtinThemes, dev: params.has("dev") && params.get("dev") !== "0" });
+    await createKiosk({ root, api, themes: builtinThemes, statusIntervalMs: preview ? 0 : undefined,
+      dev: params.has("dev") && params.get("dev") !== "0" });
   } catch (err) {
     console.error(err);
     // config failed: retry in a minute unless the frame is unknown (state already shown)
     if (!(err as { unknownFrame?: boolean }).unknownFrame) setTimeout(() => location.reload(), 60000);
     return;
   }
-  wakeLock();
+  if (!preview) wakeLock();
   hideIdleCursor();
 }
 

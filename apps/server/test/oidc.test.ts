@@ -25,7 +25,7 @@ let runtime: ReturnType<typeof createServer>;
 const sockets: ReturnType<typeof serve>[] = [];
 const callbackCalls: string[] = [];
 let subject: string, email: string, verified: boolean, groups: string[];
-let userInfoGroups: boolean;
+let userInfoGroups: boolean, discoveryDown: boolean;
 
 async function listen(app: {fetch:Parameters<typeof serve>[0]['fetch']}) {
   const listener = serve({fetch:app.fetch,port:0,hostname:'127.0.0.1'});
@@ -37,9 +37,9 @@ async function listen(app: {fetch:Parameters<typeof serve>[0]['fetch']}) {
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(),'frame-oidc-'));
   callbackCalls.length = 0;
-  subject = 'subject-one'; email = 'one@example.test'; verified = true; groups = ['family']; userInfoGroups = false;
+  subject = 'subject-one'; email = 'one@example.test'; verified = true; groups = ['family']; userInfoGroups = false; discoveryDown = false;
   const idp = new Hono(), codes = new Map<string,URLSearchParams>();
-  idp.get('/.well-known/openid-configuration', c => c.json({issuer,authorization_endpoint:`${issuer}/authorize`,
+  idp.get('/.well-known/openid-configuration', c => discoveryDown ? c.json({error:'temporarily_unavailable'},503) : c.json({issuer,authorization_endpoint:`${issuer}/authorize`,
     token_endpoint:`${issuer}/token`, jwks_uri:`${issuer}/jwks`,userinfo_endpoint:`${issuer}/userinfo`,
     id_token_signing_alg_values_supported:['RS256'],response_types_supported:['code'],subject_types_supported:['public'],
     token_endpoint_auth_methods_supported:['client_secret_basic'],code_challenge_methods_supported:['S256']}));
@@ -92,8 +92,16 @@ async function boot(authMode = 'oidc', breakGlass = 'false') {
   runtime = createServer({config:cfg,workers:false});
   cfg.appUrl = appUrl = await listen(runtime.app);
 }
-async function get(path: string,cookie?: string) {
-  return fetch(appUrl + path,{headers:cookie ? {Cookie:cookie} : {},redirect:'manual'});
+const browserHeaders = {Accept:'text/html,application/xhtml+xml,*/*;q=0.8'};
+async function get(path: string,cookie?: string, extra: HeadersInit = {}) {
+  const headers = new Headers(extra);
+  if (cookie) headers.set('Cookie',cookie);
+  return fetch(appUrl + path,{headers,redirect:'manual'});
+}
+function expectRedirect(response: Response, code: string) {
+  expect(response.status).toBe(302);
+  expect(response.headers.get('location')).toBe(`/login?error=${code}`);
+  expect(cookieFrom(response,'frame_session')).toBeUndefined();
 }
 async function post(path: string,data: unknown) {
   return fetch(appUrl+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:appUrl},body:JSON.stringify(data),redirect:'manual'});
@@ -136,18 +144,52 @@ it('rejects unallowed groups and unverified email before provisioning; rejects r
   await boot();
   groups = ['guests'];
   const {url,pending} = await authorize();
-  const denied = await get(url.pathname+url.search,pending);
-  expect(denied.status).toBe(403);
-  expect(await denied.json()).toEqual({error:'oidc_access_denied'});
-  expect(cookieFrom(denied,'frame_session')).toBeUndefined();
-  expect((await get(url.pathname+url.search,pending)).status).toBe(400);
+  const denied = await get(url.pathname+url.search,pending,browserHeaders);
+  expectRedirect(denied,'oidc_access_denied');
+  expect(denied.headers.get('set-cookie')).toContain('Max-Age=0');
+  expectRedirect(await get(url.pathname+url.search,pending,browserHeaders),'invalid_oidc_flow');
   groups = ['family']; verified = false;
-  expect((await sso()).status).toBe(403);
+  const unverified = await authorize();
+  expectRedirect(await get(unverified.url.pathname+unverified.url.search,unverified.pending,browserHeaders),'oidc_access_denied');
   const alternate = await authorize();
   alternate.url.searchParams.set('state','bad-state');
-  expect((await get(alternate.url.pathname+alternate.url.search,alternate.pending)).status).toBe(400);
+  expectRedirect(await get(alternate.url.pathname+alternate.url.search,alternate.pending,browserHeaders),'invalid_oidc_flow');
   expect(callbackCalls).toHaveLength(2);
   expect(await (await get(signup)).json()).toMatchObject({required:true});
+});
+
+it('redirects IdP errors to a stable code without forwarding IdP details', async () => {
+  await boot();
+  const {url,pending} = await authorize();
+  url.searchParams.set('error','access_denied');
+  url.searchParams.set('error_description','private provider detail');
+  const response = await get(url.pathname+url.search,pending,browserHeaders);
+  expectRedirect(response,'invalid_oidc_flow');
+  expect(response.headers.get('set-cookie')).toContain('Max-Age=0');
+  url.searchParams.delete('error');
+  url.searchParams.delete('error_description');
+  expectRedirect(await get(url.pathname+url.search,pending,browserHeaders),'invalid_oidc_flow');
+  expect(callbackCalls).toHaveLength(0);
+});
+
+it('redirects discovery failures for browsers but retains the JSON error for API clients', async () => {
+  await boot();
+  discoveryDown = true;
+  expectRedirect(await get(start,undefined,browserHeaders),'oidc_unavailable');
+  const json = await get(start,undefined,{Accept:'application/json'});
+  expect(json.status).toBe(503);
+  expect(await json.json()).toEqual({error:'oidc_unavailable'});
+  discoveryDown = false;
+  expect(await me(await sso())).toMatchObject({role:'admin'});
+});
+
+it('redirects rate-limited browser attempts without contacting the IdP', async () => {
+  await boot();
+  for (let i = 0; i < 8; i++) {
+    const response = await get(start,undefined,browserHeaders);
+    expect(response.headers.get('location')).toMatch(`${issuer}/authorize`);
+  }
+  expectRedirect(await get(start,undefined,browserHeaders),'rate_limited');
 });
 
 it('supports both modes, does not link to a local username, and maps admin groups from UserInfo', async () => {

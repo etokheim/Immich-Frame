@@ -394,6 +394,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     throw new ApiError(404,'unknown_activity');
   });
   app.post('/api/f/:token/shown', async c => {
+    if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
     const f = c.get('frame'), report = await body(c,schema.shownReport);
     if (db.frame(f.id)?.display_token !== f.display_token) throw new ApiError(404,'unknown_frame');
     const at = Math.min(now(),Date.parse(report.at));
@@ -403,6 +404,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     return c.body(null,204);
   });
   app.post('/api/f/:token/status', async c => {
+    if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
     const f = c.get('frame'), report = await body(c,schema.statusReport);
     if (db.frame(f.id)?.display_token !== f.display_token) throw new ApiError(404,'unknown_frame');
     db.run('INSERT INTO frame_status VALUES(?,?,?) ON CONFLICT(frame_id) DO UPDATE SET report=excluded.report,received_at=excluded.received_at',f.id,JSON.stringify(report),now());

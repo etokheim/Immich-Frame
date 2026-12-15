@@ -85,7 +85,7 @@ function Preview({ path }: { path: string }) {
     <div className="preview">
       <div className="preview-frame" ref={box} style={{ height: 800 * scale }}>
         {on ? (
-          <iframe title={t("display.preview")} src={path} width={1280} height={800} style={{ transform: `scale(${scale})` }} />
+          <iframe title={t("display.preview")} src={`${path}?preview=1`} width={1280} height={800} style={{ transform: `scale(${scale})` }} />
         ) : (
           <button type="button" className="preview-start" onClick={() => setOn(true)}>
             <span className="preview-play" aria-hidden="true">▶</span>

@@ -50,8 +50,13 @@ async function onboard() {
   cookie = set.split(';')[0]!;
   expect(await r.json()).toMatchObject({username:'admin',role:'admin'});
 }
-async function frame(apiKey = FRAME_KEY) {
+async function frame(apiKey = FRAME_KEY, fixtureId?: string) {
   const created = await (await call('/api/frames',201,'POST',{name:'Familieramma'})).json() as {id:string;displayToken:string;controlToken:string};
+  if (fixtureId) {
+    // Pin the programme seed before configuring/syncing this empty frame.
+    runtime.service.store.run('UPDATE frames SET id=? WHERE id=?',fixtureId,created.id);
+    created.id = fixtureId;
+  }
   const admin = `/api/frames/${created.id}`, kiosk = `/api/f/${created.displayToken}`;
   const configured = await (await call(`${admin}/immich`,200,'PUT',{url:immich,apiKey})).text();
   expect(configured).not.toContain(apiKey);
@@ -161,8 +166,27 @@ it('marks holdback photos new, persists kiosk reports, and streams activity and 
   } finally { await sse.close(); }
 });
 
-it('previews the synced collections, uses secondary album metadata, and keeps the kiosk cursor unchanged', async () => {
+it('ignores preview telemetry without bypassing display-token checks', async () => {
   await onboard(); const f = await frame(); await call(`${f.admin}/sync`,200,'POST');
+  const headers = {'X-Frame-Preview':'1'};
+  const shown = {assetIds:[assetId(0)],at:new Date(FIXED).toISOString()};
+  const status = {viewport:{width:860,height:560,dpr:1},themeId:'galleriveggen',chapterId:null,visibleAssetIds:shown.assetIds,fps:null,userAgent:'Preview',evening:false};
+  for (const [path,report] of [['shown',shown],['status',status]] as const) {
+    await call(`/api/f/wrong/${path}`,404,'POST',report,headers);
+    await call(`${f.kiosk}/${path}`,204,'POST',report,headers);
+  }
+  expect(await (await call(`${f.admin}/status`,200)).json()).toBeNull();
+  expect(runtime.service.store.all('SELECT asset_id FROM shown WHERE frame_id=?',f.id)).toEqual([]);
+
+  // An existing live report cannot be overwritten by the preview either.
+  const live = {...status,userAgent:'Real screen'};
+  await call(`${f.kiosk}/status`,204,'POST',live);
+  await call(`${f.kiosk}/status`,204,'POST',status,headers);
+  expect(await (await call(`${f.admin}/status`,200)).json()).toMatchObject(live);
+});
+
+it('previews the synced collections, uses secondary album metadata, and keeps the kiosk cursor unchanged', async () => {
+  await onboard(); const f = await frame(FRAME_KEY,'00000000-0000-4000-8000-000000000001'); await call(`${f.admin}/sync`,200,'POST');
   const preview = `${f.admin}/programme-preview`;
   const at = async (date: string, count = 10) => (await call(`${preview}?${new URLSearchParams({at:date,count:String(count)})}`,200)).json() as Promise<ProgrammePreview>;
   const getPage = async (query = '') => (await call(`${f.kiosk}/programme${query}`,200)).json() as Promise<ProgrammePage>;

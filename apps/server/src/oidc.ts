@@ -11,6 +11,14 @@ import { ApiError } from './service.js';
 export const OIDC_START = '/api/auth/oidc/start';
 const CALLBACK = '/api/auth/oidc/callback', PENDING = 'frame_oidc', TTL = 600;
 type Pending = { verifier: string; state: string; nonce: string };
+const failures = {invalid_oidc_flow:400, oidc_access_denied:403, oidc_unavailable:503, rate_limited:429} as const;
+function fail(c: Context, code: keyof typeof failures) {
+  const accept = c.req.header('Accept') ?? '';
+  if (c.req.header('Sec-Fetch-Mode') === 'navigate' || /(?:^|,)\s*text\/html\s*(?:[;,]|$)/i.test(accept)) {
+    return c.redirect(`/login?error=${code}`);
+  }
+  throw new ApiError(failures[code],code);
+}
 
 export function mountOidc(app: Hono<AppEnv>, config: Config, db: Store, now: () => number,
   openSession: (c: Context, user: User) => void, limit: (c: Context, username: string) => void) {
@@ -24,7 +32,11 @@ export function mountOidc(app: Hono<AppEnv>, config: Config, db: Store, now: () 
   const callback = () => new URL(CALLBACK, config.appUrl);
   const cookie = (c: Context) => ({path:CALLBACK, sameSite:'Lax' as const, httpOnly:true, secure:secureCookie(c,config)});
   app.get(OIDC_START, async c => {
-    limit(c, '\0oidc');
+    try { limit(c, '\0oidc'); }
+    catch (e) {
+      if (e instanceof ApiError && e.code === 'rate_limited') return fail(c,'rate_limited');
+      throw e;
+    }
     try {
       const issuer = await discover();
       const verifier = oidc.randomPKCECodeVerifier(), state = oidc.randomState(), nonce = oidc.randomNonce();
@@ -35,18 +47,20 @@ export function mountOidc(app: Hono<AppEnv>, config: Config, db: Store, now: () 
       db.run('INSERT INTO oidc_pending VALUES(?,?,?)', digest(key), JSON.stringify({verifier,state,nonce}), now() + TTL * 1000);
       setCookie(c, PENDING, key, {...cookie(c), maxAge:TTL});
       return c.redirect(url.href);
-    } catch { throw new ApiError(503,'oidc_unavailable'); }
+    } catch { return fail(c,'oidc_unavailable'); }
   });
   app.get(CALLBACK, async c => {
     const key = getCookie(c, PENDING);
-    if (!key) throw new ApiError(400,'invalid_oidc_flow');
+    if (!key) return fail(c,'invalid_oidc_flow');
     deleteCookie(c,PENDING,cookie(c));
     const entry = db.get<{data:string; expires_at:number}>('DELETE FROM oidc_pending WHERE id=? RETURNING data,expires_at',digest(key));
-    if (!entry || entry.expires_at <= now()) throw new ApiError(400,'invalid_oidc_flow');
+    if (!entry || entry.expires_at <= now() || c.req.query('error') !== undefined) return fail(c,'invalid_oidc_flow');
     const {verifier,state,nonce} = JSON.parse(entry.data) as Pending;
+    const issuer = await discover().catch(() => null);
+    if (!issuer) return fail(c,'oidc_unavailable');
     let claims: Record<string, unknown>, subject: string, identityIssuer: string;
     try {
-      const issuer = await discover(), url = callback();
+      const url = callback();
       url.search = new URL(c.req.url).search;
       const tokens = await oidc.authorizationCodeGrant(issuer,url,{pkceCodeVerifier:verifier,expectedState:state,expectedNonce:nonce});
       const idToken = tokens.claims()!;
@@ -60,11 +74,11 @@ export function mountOidc(app: Hono<AppEnv>, config: Config, db: Store, now: () 
         claims = {...profile, ...idToken, ...(idToken.email !== undefined ? {email_verified:idToken.email_verified ??
           (idToken.email === profile.email ? profile.email_verified : undefined)} : {})};
       }
-    } catch { throw new ApiError(400,'invalid_oidc_flow'); }
+    } catch { return fail(c,'invalid_oidc_flow'); }
     const groups = Array.isArray(claims.groups) ? claims.groups : [];
     const email = typeof claims.email === 'string' && claims.email_verified === true ? claims.email.trim().toLowerCase() : '';
     if ((settings.allowedEmails.length && !settings.allowedEmails.includes(email)) ||
-        (settings.allowedGroups.length && !settings.allowedGroups.some(group => groups.includes(group)))) throw new ApiError(403,'oidc_access_denied');
+        (settings.allowedGroups.length && !settings.allowedGroups.some(group => groups.includes(group)))) return fail(c,'oidc_access_denied');
     const inAdminGroup = settings.adminGroups.some(group => groups.includes(group));
     const user = db.transaction(() => {
       const existing = db.get<User>('SELECT * FROM users WHERE oidc_issuer=? AND oidc_subject=?',identityIssuer,subject);
