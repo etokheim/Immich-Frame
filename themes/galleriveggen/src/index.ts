@@ -252,7 +252,15 @@ function create(ctx: ThemeContext): ThemeInstance {
     // the wash is a chapter marker: only when the new chapter has a title card to print on the paper,
     // and only while this device draws it smoothly (the engine marks the overlay slow after a run or the
     // idle probe measured < 24 fps; from then on chapters change with the light sweep)
-    if (tctx.chapterStart && cardOk) return engine.effects && !engine.effects.slow ? "blekk" : "lyssveip";
+    if (tctx.chapterStart && cardOk) {
+      // one-off speed probe of the wash, taken the first time it would be used, while the old wall is still
+      // static (a few small off-screen frames): a slow device never gets a juddering blekk, not even once
+      if (engine.effects?.probe && !probed) {
+        probed = true;
+        void engine.effects.probe(INK_COVER, INK_RES);
+      }
+      return engine.effects && !engine.effects.slow ? "blekk" : "lyssveip";
+    }
     const shared = [...nx.prints.keys()].filter((id) => from.prints.has(id)).length;
     if (shared > 0) return "omheng";
     // alternate the two wall-level transitions, with a bias towards re-hanging
@@ -262,7 +270,6 @@ function create(ctx: ThemeContext): ThemeInstance {
 
   let entered = 0;
   let probed = false;
-  let probeTimer: ReturnType<typeof setTimeout> | null = null;
   return {
     planScenes(chapter) {
       // five prints on a wall only on the largest frames; elsewhere at most four
@@ -337,14 +344,6 @@ function create(ctx: ThemeContext): ThemeInstance {
       currentChapter = tctx.chapter;
       currentDwell = tctx.dwellMs;
       startAmbient(nx, tctx.dwellMs);
-      // one-off speed probe of the wash while the first wall is idle (a few small off-screen frames):
-      // a slow device never gets a juddering blekk, not even once
-      if (!probed && engine.effects?.probe) {
-        probed = true;
-        probeTimer = setTimeout(() => {
-          if (!disposed && !root.dataset.tr) void engine.effects?.probe?.(INK_COVER, INK_RES);
-        }, 2500);
-      }
       return nx;
     },
 
@@ -432,7 +431,6 @@ function create(ctx: ThemeContext): ThemeInstance {
     dispose() {
       disposed = true;
       if (clockTimer) clearTimeout(clockTimer);
-      if (probeTimer) clearTimeout(probeTimer);
       current?.destroy();
       root.innerHTML = "";
     },
