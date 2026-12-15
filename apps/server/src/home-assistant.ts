@@ -1,4 +1,4 @@
-import type { ControlCommand, ControlState, FrameSettings } from '@frame/shared';
+import { resolveEvening, type ControlCommand, type ControlState, type FrameSettings } from '@frame/shared';
 
 const commands: Record<string, ControlCommand | string> = {
   pause: {cmd:'pause'},
@@ -60,11 +60,12 @@ template:
 `;
 }
 
-export function scheduledEvening({evening, timeZone}: FrameSettings, now: number) {
-  const {enabled, start, end} = evening;
-  if (!enabled || start === end) return false;
-  const hm = new Intl.DateTimeFormat('en-GB', {timeZone, hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(now);
-  return start < end ? hm >= start && hm < end : hm >= start || hm < end;
+/**
+ * The server's best guess before any display has reported: `always`/`never` are exact; `system` and
+ * `home_assistant` depend on the display, so the schedule window stands in for them.
+ */
+export function scheduledEvening(settings: FrameSettings, now: number) {
+  return resolveEvening(settings, now);
 }
 
 /** Bounded fixed windows, keyed only by the socket IP or a verified frame ID. */

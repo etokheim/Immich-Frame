@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BUILT_IN_THEMES } from '@frame/shared';
+import { BUILT_IN_THEMES, EVENING_MODES, upgradeEvening } from '@frame/shared';
 import type { CreateActivityRequest, ControlCommand, FrameSettings, FrameStatusReport, ShownReport } from '@frame/shared';
 const name = z.string().trim().min(1).max(120);
 const id = z.string().min(1).max(120);
@@ -10,19 +10,23 @@ export const updateUser = z.strictObject({role:z.enum(['admin','user'])});
 export const changePassword = z.strictObject({currentPassword:credentials.shape.password, newPassword:credentials.shape.password});
 export const birthday = z.strictObject({name, date:z.iso.date()});
 export const birthdayPatch = birthday.partial().refine(b => b.name !== undefined || b.date !== undefined);
-export const createFrame = z.strictObject({name});
+export const createFrame = z.strictObject({name, credentialId: id.optional()});
 export const frameSettings = z.strictObject({themeId: id, tempo: z.enum(['roleg','normal','livleg']), motion: z.enum(['full','redusert','ingen']),
   captions: z.boolean(), matchContent: z.boolean(),
-  evening: z.strictObject({enabled: z.boolean(), start: time, end: time, themeId: id, dim: z.number().min(0).max(1)}),
+  // Older clients still send `enabled`; it maps to mode 'schedule' / 'never'.
+  evening: z.preprocess(upgradeEvening, z.strictObject({mode: z.enum(['schedule','system','home_assistant','always','never']) satisfies z.ZodType<typeof EVENING_MODES[number]>,
+    start: time, end: time, themeId: id, dim: z.number().min(0).max(1)})),
   timeZone: z.string().max(120).refine(zone => {
     try { new Intl.DateTimeFormat(undefined, {timeZone: zone}); return !/^[+-]/.test(zone); } catch { return false; }
   }),
 }) satisfies z.ZodType<FrameSettings>;
-export const framePatch = z.strictObject({name: name.optional(), settings: frameSettings.optional()});
+export const framePatch = z.strictObject({name: name.optional(), settings: frameSettings.optional(), albumMode: z.enum(['all','selected']).optional()});
 export const immichSettings = z.strictObject({url: z.url({protocol: /^https?$/}).max(2048).refine(raw => {
   const u = new URL(raw); return !u.username && !u.password && !u.search && !u.hash;
 }).optional(), apiKey: z.string().trim().min(1).max(512)});
-export const albumPatch = z.strictObject({excluded: z.boolean().optional(), themeId: id.nullable().optional()});
+export const savedKey = z.strictObject({credentialId: id});
+export const albumPatch = z.strictObject({excluded: z.boolean().optional(), selected: z.boolean().optional(), themeId: id.nullable().optional()});
+export const hidePhoto = z.strictObject({assetId: id});
 export const activityCreate = z.strictObject({assetId: id, type: z.enum(['comment','like']), comment: z.string().trim().min(1).max(2000).optional()})
   .refine(a => a.type !== 'comment' || !!a.comment) satisfies z.ZodType<CreateActivityRequest>;
 export const statusReport = z.strictObject({viewport: z.strictObject({width: z.number().min(0), height: z.number().min(0), dpr: z.number().positive()}),

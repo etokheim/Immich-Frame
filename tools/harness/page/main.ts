@@ -49,7 +49,7 @@ const H = {
   async boot(o: BootOptions = {}) {
     const order = o.order ? o.order.map((id) => chapters.find((c) => c.id === id)!).filter(Boolean) : chapters;
     const cfg = config({ themeId: o.theme ?? "galleriveggen", motion: o.motion ?? "full", captions: o.captions ?? true });
-    if (o.evening) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, enabled: true, themeId: "kino", ...o.evening } };
+    if (o.evening) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, mode: "schedule", themeId: "kino", ...o.evening } };
     api = new MockApi(cfg, order);
     if (o.noGL) {
       const orig = HTMLCanvasElement.prototype.getContext;

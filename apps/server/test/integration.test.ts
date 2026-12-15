@@ -61,7 +61,9 @@ async function frame(apiKey = FRAME_KEY, fixtureId?: string) {
   const admin = `/api/frames/${created.id}`, kiosk = `/api/f/${created.displayToken}`;
   const configured = await (await call(`${admin}/immich`,200,'PUT',{url:immich,apiKey})).text();
   expect(configured).not.toContain(apiKey);
-  expect(runtime.service.store.frame(created.id)?.api_key_enc).not.toContain(apiKey);
+  const stored = runtime.service.store.frame(created.id)!;
+  expect(stored.api_key_enc).toBeNull();
+  expect(runtime.service.store.get<{key_enc:string}>('SELECT key_enc FROM immich_credentials WHERE id=?',stored.credential_id!)?.key_enc).not.toContain(apiKey);
   return {...created,admin,kiosk};
 }
 function nextEvent(response: Response) {
@@ -275,7 +277,7 @@ it('exposes a compact bearer-only HA state with real telemetry, library counts a
   expect(await state()).toMatchObject({new_photos_24h:0,photos_total:57,last_sync:new Date(clock).toISOString()});
   clock += 1;
   // Cause the actual sync path to fail with a revoked/invalid upstream key.
-  runtime.service.store.run('UPDATE frames SET api_key_enc=? WHERE id=?','invalid ciphertext',f.id);
+  runtime.service.store.run('UPDATE immich_credentials SET key_enc=? WHERE id=(SELECT credential_id FROM frames WHERE id=?)','invalid ciphertext',f.id);
   await call(`${f.admin}/sync`,500,'POST');
   expect(await state()).toMatchObject({photos_total:57,last_sync:new Date(clock).toISOString(),last_sync_error:'Could not sync the frame'});
 });

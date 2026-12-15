@@ -2,17 +2,36 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue } from 'node:sqlite';
-import { DEFAULT_FRAME_OVERRIDES, type FrameOverrides, type FrameSettings } from '@frame/shared';
+import { DEFAULT_FRAME_OVERRIDES, upgradeEvening, type AlbumMode, type FrameOverrides, type FrameSettings } from '@frame/shared';
 import type { components } from '@frame/immich-types';
 
 type S = components['schemas'];
 export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null }
 export interface Frame { id: string; owner_id: string; name: string; display_token: string; control_token: string; immich_url: string | null; api_key_enc: string | null;
-  immich_user_id: string | null; immich_user_name: string | null; settings: string; control_overrides: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number }
-export interface Album { frame_id: string; id: string; name: string; description: string; updated_at: number; activity_enabled: number; excluded: number; theme: string | null; visible: number }
+  immich_user_id: string | null; immich_user_name: string | null; settings: string; control_overrides: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number;
+  /** Saved key in immich_credentials (migration 5). `api_key_enc` is legacy and moved there at startup. */
+  credential_id: string | null; album_mode: AlbumMode }
+export interface Album { frame_id: string; id: string; name: string; description: string; updated_at: number; activity_enabled: number; excluded: number; theme: string | null; visible: number;
+  /** Explicit choice for `selected` mode (migration 6). */
+  selected: number;
+  /** When the frame first saw the album; 0 for albums from the frame's first sync. */
+  discovered_at: number | null;
+  /** When the album's photos were first synced while included; null until then. */
+  seeded_at: number | null }
+export interface Credential { id: string; owner_id: string | null; immich_url: string; fingerprint: string; key_enc: string; immich_user_id: string; immich_user_name: string; created_at: number }
 export interface Asset { id: string; frame_id: string; first_seen_at: number; initial_import: number; gone_at: number | null; data: string; uploader_name: string | null }
 export type SyncAsset = {asset: S['AssetResponseDto']; uploaderName: string | null};
-export const settingsOf = (f: Frame): FrameSettings => JSON.parse(f.settings);
+export const settingsOf = (f: Frame): FrameSettings => {
+  const settings = JSON.parse(f.settings) as FrameSettings;
+  return {...settings, evening: upgradeEvening(settings.evening)};
+};
+/** Is an album shown on the frame under its album mode? (SQL twin: `included()`.) */
+export const albumIncluded = (mode: AlbumMode, a: Pick<Album, 'visible' | 'excluded' | 'selected'>) =>
+  !!a.visible && (mode === 'selected' ? !!a.selected : !a.excluded);
+/** SQL condition for an included frame_albums row aliased `fa`. */
+export const included = (fa: string) =>
+  `(${fa}.visible=1 AND CASE (SELECT album_mode FROM frames WHERE id=${fa}.frame_id) WHEN 'selected' THEN ${fa}.selected=1 ELSE ${fa}.excluded=0 END)`;
+const notHidden = (a: string) => `NOT EXISTS (SELECT 1 FROM hidden_assets h WHERE h.frame_id=${a}.frame_id AND h.asset_id=${a}.id)`;
 export const overridesOf = (f: Frame): FrameOverrides => ({...DEFAULT_FRAME_OVERRIDES,...JSON.parse(f.control_overrides)});
 
 const migrations = [
@@ -47,6 +66,28 @@ const migrations = [
    ALTER TABLE frame_albums ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0;
    ALTER TABLE assets ADD COLUMN initial_import INTEGER NOT NULL DEFAULT 0;`,
   `ALTER TABLE frames ADD COLUMN control_overrides TEXT NOT NULL DEFAULT '{}';`,
+  // 5: saved Immich keys shared by frames. Existing per-frame keys are moved and de-duplicated at
+  // startup by credentials.migrateLegacyKeys (re-encryption needs APP_SECRET).
+  `CREATE TABLE immich_credentials(id TEXT PRIMARY KEY, owner_id TEXT REFERENCES users ON DELETE SET NULL, immich_url TEXT NOT NULL,
+       fingerprint TEXT NOT NULL, key_enc TEXT NOT NULL, immich_user_id TEXT NOT NULL, immich_user_name TEXT NOT NULL, created_at INTEGER NOT NULL,
+       UNIQUE(immich_url,fingerprint));
+   ALTER TABLE frames ADD COLUMN credential_id TEXT REFERENCES immich_credentials(id) ON DELETE RESTRICT;
+   CREATE INDEX frames_by_credential ON frames(credential_id);`,
+  // 6: album mode. Existing frames already showed every album minus exclusions, so they keep mode 'all';
+  // the explicit selection is seeded with what they show today. Albums synced so far count as seeded.
+  `ALTER TABLE frames ADD COLUMN album_mode TEXT NOT NULL DEFAULT 'all' CHECK(album_mode IN ('all','selected'));
+   ALTER TABLE frame_albums ADD COLUMN selected INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE frame_albums ADD COLUMN discovered_at INTEGER;
+   ALTER TABLE frame_albums ADD COLUMN seeded_at INTEGER;
+   UPDATE frame_albums SET selected=(visible=1 AND excluded=0), discovered_at=0,
+       seeded_at=CASE WHEN visible=1 AND excluded=0 THEN (SELECT synced_at FROM frames f WHERE f.id=frame_albums.frame_id) END;`,
+  // 7: photos hidden from one frame (Immich untouched).
+  `CREATE TABLE hidden_assets(frame_id TEXT NOT NULL REFERENCES frames ON DELETE CASCADE, asset_id TEXT NOT NULL, hidden_at INTEGER NOT NULL,
+       source TEXT NOT NULL CHECK(source IN ('admin','display')), PRIMARY KEY(frame_id,asset_id));`,
+  // 8: evening.enabled → evening.mode ('schedule' | 'never').
+  `UPDATE frames SET settings=json_set(json_remove(settings,'$.evening.enabled'),'$.evening.mode',
+       CASE json_extract(settings,'$.evening.enabled') WHEN 0 THEN 'never' ELSE 'schedule' END)
+     WHERE json_type(settings,'$.evening.enabled') IS NOT NULL;`,
 ];
 export class Store {
   readonly db: DatabaseSync;
@@ -69,17 +110,20 @@ export class Store {
   }
   frame(id: string) { return this.get<Frame>('SELECT * FROM frames WHERE id=?', id); }
   albums(id: string, includeHidden = false) { return this.all<Album>(`SELECT * FROM frame_albums WHERE frame_id=? ${includeHidden ? '' : 'AND visible=1'} ORDER BY id`, id); }
+  /** Albums shown on the frame under its album mode. */
+  includedAlbums(id: string) { return this.all<Album>(`SELECT * FROM frame_albums fa WHERE frame_id=? AND ${included('fa')} ORDER BY id`, id); }
   memberships(frameId: string) {
     return this.all<{asset_id: string; album_id: string}>(`SELECT m.asset_id,m.album_id FROM album_assets m
-      JOIN frame_albums a ON a.frame_id=m.frame_id AND a.id=m.album_id
-      WHERE m.frame_id=? AND a.visible=1 AND a.excluded=0 ORDER BY m.album_id,m.asset_id`,frameId);
+      JOIN frame_albums fa ON fa.frame_id=m.frame_id AND fa.id=m.album_id
+      WHERE m.frame_id=? AND ${included('fa')} AND NOT EXISTS (SELECT 1 FROM hidden_assets h WHERE h.frame_id=m.frame_id AND h.asset_id=m.asset_id)
+      ORDER BY m.album_id,m.asset_id`,frameId);
   }
   photoCounts(frameId: string, since: number, now: number) {
     return this.get<{photos_total: number; new_photos_24h: number}>(`SELECT count(*) AS photos_total,
       count(*) FILTER (WHERE a.initial_import=0 AND a.first_seen_at>? AND a.first_seen_at<=?) AS new_photos_24h
-      FROM assets a WHERE a.frame_id=? AND a.gone_at IS NULL AND EXISTS (
+      FROM assets a WHERE a.frame_id=? AND a.gone_at IS NULL AND ${notHidden('a')} AND EXISTS (
         SELECT 1 FROM album_assets m JOIN frame_albums fa ON fa.frame_id=m.frame_id AND fa.id=m.album_id
-        WHERE m.frame_id=a.frame_id AND m.asset_id=a.id AND fa.visible=1 AND fa.excluded=0
+        WHERE m.frame_id=a.frame_id AND m.asset_id=a.id AND ${included('fa')}
       )`, since,now,frameId)!;
   }
   photo(frameId: string, assetId: string) {
@@ -92,7 +136,7 @@ export class Store {
              row_number() OVER (PARTITION BY a.id ORDER BY fa.activity_enabled DESC, fa.id) AS n
       FROM assets a JOIN album_assets m ON m.frame_id=a.frame_id AND m.asset_id=a.id
       JOIN frame_albums fa ON fa.frame_id=m.frame_id AND fa.id=m.album_id
-      WHERE a.frame_id=? AND a.gone_at IS NULL AND fa.visible=1 AND fa.excluded=0 ${assetId === undefined ? '' : 'AND a.id=?'}
+      WHERE a.frame_id=? AND a.gone_at IS NULL AND ${included('fa')} AND ${notHidden('a')} ${assetId === undefined ? '' : 'AND a.id=?'}
     ) SELECT * FROM ranked WHERE n=1 ORDER BY id`, frameId, ...(assetId === undefined ? [] : [assetId]));
   }
 }

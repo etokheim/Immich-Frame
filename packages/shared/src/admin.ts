@@ -17,15 +17,47 @@ export interface OnboardingStatus {
 export interface ChangePasswordRequest { currentPassword: string; newPassword: string }
 export interface CreateUserRequest extends Credentials { role?: UserRole }
 export interface UpdateUserRequest { role: UserRole }
-export interface CreateFrameRequest { name: string }
-export interface UpdateFrameRequest { name?: string; settings?: FrameSettings }
-export interface SetImmichRequest { url?: string; apiKey: string }
+/** `credentialId` connects the new frame to a saved Immich key right away (validated first). */
+export interface CreateFrameRequest { name: string; credentialId?: string }
+/**
+ * Album selection: `all` shows every album the Immich frame user can see (owned and shared) except
+ * excluded ones, and picks up new albums at the next sync; `selected` shows only the chosen albums.
+ */
+export type AlbumMode = "all" | "selected";
+export interface UpdateFrameRequest { name?: string; settings?: FrameSettings; albumMode?: AlbumMode }
+/** Either a new key (optionally with a URL override) or a saved key by id. Key secrets never leave the server. */
+export type SetImmichRequest = { url?: string; apiKey: string } | { credentialId: string };
 export interface NamedIdentity { id: string; name: string }
 export interface AdminAlbum {
   id: string; name: string; assetCount: number; activityEnabled: boolean;
-  sharedBy: NamedIdentity | null; excluded: boolean; themeId: string | null;
+  sharedBy: NamedIdentity | null;
+  /** Hidden in `all` mode. */
+  excluded: boolean;
+  /** Chosen in `selected` mode. */
+  selected: boolean;
+  /** Shown on the frame under the current album mode. */
+  included: boolean;
+  /** First seen by the frame (after its first sync) within the past seven days. */
+  isNew: boolean;
+  themeId: string | null;
 }
-export interface UpdateAlbumRequest { excluded?: boolean; themeId?: string | null }
+export interface UpdateAlbumRequest { excluded?: boolean; selected?: boolean; themeId?: string | null }
+/** A saved Immich API key, referenced by id. The secret is never sent to browsers. */
+export interface ImmichKey {
+  id: string; immichUrl: string; frameUser: NamedIdentity; createdAt: string;
+  /** All frames using this key, including ones the caller cannot open. */
+  frameCount: number;
+  /** The frames using this key that the caller can open. */
+  frames: { id: string; name: string }[];
+}
+/** A photo hidden from one frame. Immich is untouched. */
+export interface HiddenPhoto {
+  assetId: string; hiddenAt: string; source: "admin" | "display";
+  takenAt: string | null; albumName: string | null;
+  /** Admin-session thumbnail URL (the display proxy refuses hidden photos). */
+  thumbUrl: string;
+}
+export interface HidePhotoRequest { assetId: string }
 export interface BirthdayInput { name: string; date: string }
 export type UpdateBirthdayRequest = Partial<BirthdayInput>;
 export interface Birthday extends BirthdayInput { id: string }
@@ -37,6 +69,12 @@ export type SyncResult = { at: string } & ({ result: SyncCounts; error: null } |
 export interface AdminFrame {
   id: string; ownerId: string; name: string; settings: FrameSettings;
   immichUrl: string | null; configured: boolean; frameUser: NamedIdentity | null;
+  /** The saved Immich key this frame uses, or null. */
+  credentialId: string | null;
+  albumMode: AlbumMode;
+  /** Album counts from the last sync (`total` = visible to the frame user). */
+  albums: { total: number; included: number; excluded: number; selected: number };
+  hiddenCount: number;
   displayToken: string; displayUrl: string; controlToken: string; controlYaml: string;
   syncedAt: string | null; syncError: string | null; lastSync: SyncResult | null;
   status: LiveFrameStatus | null;

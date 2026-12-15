@@ -139,7 +139,7 @@ export function config(overrides: Partial<KioskConfig["settings"]> = {}): KioskC
     frameId: "frame-harness",
     name: "Stova",
     locale: "nn",
-    settings: { ...DEFAULT_FRAME_SETTINGS, evening: { ...DEFAULT_FRAME_SETTINGS.evening, enabled: false }, ...overrides },
+    settings: { ...DEFAULT_FRAME_SETTINGS, evening: { ...DEFAULT_FRAME_SETTINGS.evening, mode: "never" }, ...overrides },
     frameUser: USERS.frame,
     buildId: "harness",
     albumThemes: {},

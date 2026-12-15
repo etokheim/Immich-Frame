@@ -150,6 +150,15 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
       if (!a || !chosen || !photos.has(chosen)) return c.json({message: 'Unknown album or asset'}, 404);
       a.assets.add(chosen); return c.json({albumId, assetId: chosen}, 201);
     });
+    // Share a new album with the frame user; `uploadedAt` rewrites its photos' Immich upload time (createdAt).
+    app.post('/__fake/add-album', async c => {
+      const b = await c.req.json<{id?: string; name: string; assetIds: string[]; shared?: boolean; uploadedAt?: string}>();
+      if (!b.name || !Array.isArray(b.assetIds) || b.assetIds.some(id => !photos.has(id))) return c.json({message: 'Invalid album'}, 400);
+      const id = b.id ?? randomUUID();
+      if (b.uploadedAt) for (const a of b.assetIds) photos.set(a, {...photos.get(a)!, createdAt: b.uploadedAt});
+      albums.set(id, {id, name: b.name, assets: new Set(b.assetIds), enabled: true, shared: b.shared ?? true});
+      return c.json({id}, 201);
+    });
     app.post('/__fake/add-activity', async c => {
       const b = await c.req.json<S['ActivityCreateDto'] & {userId?: string}>();
       const actor = users.get(b.userId ?? MARIT), row = actor && create(b, actor);

@@ -2,8 +2,19 @@
 export type Tempo = "roleg" | "normal" | "livleg";
 export type MotionLevel = "full" | "redusert" | "ingen";
 
+/**
+ * When evening mode (kveldsmodus) applies (decision 0010):
+ * - `schedule`: inside the `start`–`end` window;
+ * - `system`: the display device's colour scheme (`prefers-color-scheme: dark`);
+ * - `home_assistant`: the dark mode Home Assistant passes in (`?scheme=` or postMessage), else the schedule;
+ * - `always` / `never`.
+ * A persisted HA `evening` override wins over every mode.
+ */
+export type EveningMode = "schedule" | "system" | "home_assistant" | "always" | "never";
+export const EVENING_MODES: readonly EveningMode[] = ["schedule", "system", "home_assistant", "always", "never"];
+
 export interface EveningSettings {
-  enabled: boolean;
+  mode: EveningMode;
   /** Local time "HH:MM" in the frame's time zone. */
   start: string;
   end: string;
@@ -30,7 +41,7 @@ export const DEFAULT_FRAME_SETTINGS: FrameSettings = {
   motion: "full",
   captions: true,
   matchContent: true,
-  evening: { enabled: true, start: "20:00", end: "07:00", themeId: "kino", dim: 0.85 },
+  evening: { mode: "schedule", start: "20:00", end: "07:00", themeId: "kino", dim: 0.85 },
   timeZone: "Europe/Oslo",
 };
 
@@ -61,6 +72,63 @@ export interface KioskConfig {
   buildId: string;
   /** Album-level theme overrides, albumId -> themeId. */
   albumThemes: Record<string, string>;
+  /**
+   * Origins allowed to send `{type: "immich-family-frame:scheme", scheme}` postMessages (the Home
+   * Assistant origins from the server's frame-ancestors policy). Optional for older servers.
+   */
+  haOrigins?: string[];
   /** Server time (ISO) so the kiosk can correct clock skew. */
   now: string;
+}
+
+/**
+ * Upgrades settings stored or sent by older versions: `evening.enabled` became `evening.mode`
+ * (`true` → `schedule`, `false` → `never`). Returns the input unchanged when already current.
+ */
+export function upgradeEvening<T>(evening: T): T {
+  if (!evening || typeof evening !== "object" || "mode" in evening || !("enabled" in evening)) return evening;
+  const { enabled, ...rest } = evening as Record<string, unknown>;
+  return { ...rest, mode: enabled === false ? "never" : "schedule" } as T;
+}
+
+/** Local "HH:MM" in an IANA zone (falls back to the device zone for an invalid zone). */
+export function localHM(date: Date | number, timeZone: string): string {
+  const d = typeof date === "number" ? new Date(date) : date;
+  try {
+    return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  } catch {
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+}
+
+/** Inside a daily HH:MM window; windows may cross midnight; an empty window (start = end) is never active. */
+export function inWindow(hm: string, start: string, end: string): boolean {
+  if (start === end) return false;
+  return start < end ? hm >= start && hm < end : hm >= start || hm < end;
+}
+
+/** What the kiosk knows besides the clock. `null`/`undefined` = unknown. */
+export interface EveningSignals {
+  /** Persisted HA `evening` override (or an admin preview's forced value). Wins over every mode. */
+  override?: boolean | null;
+  /** `prefers-color-scheme: dark` on the display device. */
+  systemDark?: boolean | null;
+  /** Home Assistant's dark mode as passed in by the dashboard. */
+  haScheme?: "dark" | "light" | null;
+}
+
+/**
+ * Evening right now. Precedence: override → mode (`always`/`never`/`system`/`home_assistant`) → schedule.
+ * `system` and `home_assistant` fall back to the schedule window while their signal is unknown.
+ */
+export function resolveEvening(settings: Pick<FrameSettings, "evening" | "timeZone">, now: Date | number, signals: EveningSignals = {}): boolean {
+  if (typeof signals.override === "boolean") return signals.override;
+  const ev = settings.evening;
+  switch (ev.mode) {
+    case "always": return true;
+    case "never": return false;
+    case "system": if (typeof signals.systemDark === "boolean") return signals.systemDark; break;
+    case "home_assistant": if (signals.haScheme === "dark" || signals.haScheme === "light") return signals.haScheme === "dark"; break;
+  }
+  return inWindow(localHM(now, settings.timeZone), ev.start, ev.end);
 }
