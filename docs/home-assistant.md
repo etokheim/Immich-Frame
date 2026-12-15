@@ -251,7 +251,7 @@ Use `Authorization: Bearer <controlToken>` on both endpoints; the display URL to
 | `online` | Boolean; true if a real display reported status less than 3 minutes ago. An admin preview does not count. |
 | `last_seen` | UTC ISO timestamp of the latest report from any display for this frame, or `null`. |
 | `theme`, `evening` | Last reported active theme ID and evening flag. Before any report, theme is `null` and evening uses the override or schedule. |
-| `paused`, `dim` | Persisted HA pause flag and requested brightness (explicit override or day/evening default). Pause does not include local interactions like focusing a photo. |
+| `paused`, `dim` | Persisted pause flag and requested brightness (explicit override or day/evening default). The pause button on the frame itself sets the same flag (decision 0012), so `paused` is true whether HA or someone at the frame paused it; a pause started at the frame resumes by itself after the owner's «Pause på ramma» time, an HA pause does not. Pause does not include local interactions like focusing a photo or browsing the overview. |
 | `chapter_kind`, `chapter_title` | Last reported chapter, or `null` if unknown/no title. |
 | `visible_photos` | Count in the last report (0 before the first report). |
 | `fps`, `viewport` | Last reported FPS and `{width, height, dpr}`; `null` until reported/measured. |

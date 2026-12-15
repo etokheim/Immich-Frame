@@ -94,7 +94,27 @@ themes/<id>/
     (inputs/buttons), `--chrome-chip`, `--chrome-toast-top` / `--chrome-toast-left` (toast position).
     The engine re-reads `chromeVars()` after every resize.
   - While a toast shows, the stage root carries `data-toast`; a theme can fade its own masthead under it
-    (`.k-root[data-toast] [data-theme="<id>"] …`).
+    (`.k-root[data-toast] [data-theme="<id>"] …`). Likewise `data-controls` while the control bar shows,
+    `data-overview` while the overview is open and `data-focus` in focus mode.
+  - Engine chrome (toasts, controls, status, overview, focus) sits at `z-index: 30` above the theme layer:
+    keep theme `z-index` values below 30.
+- **Navigation, notifications and the overview are engine-owned (decisions 0012–0014):**
+  - Swipe, arrow keys, the control bar (‹ · pause/play · Oversikt · ›) and the overview need nothing from a
+    theme. A tap on a photo element still opens focus mode; a tap anywhere else (bare wall, captions, the
+    bottom edge band) toggles the control bar, so keep hit boxes to the photos themselves.
+  - Mark your clock with `data-chrome-anchor="clock"`: the engine's status cluster (unread badge and the
+    «Pausa» pill) sits just left of its first line. Without an anchor it uses the
+    `--chrome-badge-top` / `--chrome-badge-right` corner (default 16 px / 18 px).
+  - `engine.notifications` is the unread state (`{unread, latest}`); `ThemeInstance.notifications?(state)`
+    is called after `create()` and on every change. Return `true` to render your own indicator (the engine
+    then hides its badge), and call `engine.openOverview("varsel")` when it is tapped.
+  - Skin with chrome variables (all optional): `--chrome-nav-bg`, `--chrome-nav-fg`, `--chrome-nav-radius`,
+    `--chrome-nav-button-radius`, `--chrome-nav-primary` / `--chrome-nav-primary-fg` (the pause button),
+    `--chrome-nav-bottom`; `--chrome-badge-bg`, `--chrome-badge-fg`, `--chrome-badge-top`,
+    `--chrome-badge-right`; `--chrome-ov-bg` (overview background over an opaque `--chrome-bg`,
+    default `--chrome-scrim`) and `--chrome-mat` (mats around overview prints, default `--chrome-field`).
+    The overview's controls also follow `--chrome-control-radius`, `--chrome-accent`, `--chrome-chip`,
+    `--chrome-line` and the two fonts.
   - Reaction counts for a caption: `engine.activity(photo)` (cached; `null` when activity is off).
     Photo colour for ambient light: `engine.colorOf(photo)` (average sRGB, cached). Visual interest for
     choosing which photo gets the biggest slot: `engine.interestOf(photo)` (0..1, contrast + colourfulness +
@@ -127,6 +147,11 @@ captures, for each decision 0006 viewport:
   browser without WebGL (DOM fallback);
 - a focus-mode e2e against the mock (like/unlike only our own like, typed comment, quick reply, live
   comment, Lukk/Esc/tap-outside, pause/resume);
+- a navigation step on a touch screen: badge beside the clock, tap-to-reveal and auto-hide, swipe
+  next/previous, a mouse drag, arrow keys, tap-to-focus, the shared pause and «Pausa» pill, the overview
+  (sections, seen marking, year jump, focus on top, the badge opening «Varsel», idle return), with chrome
+  checks (targets ≥ 44 px, text ≥ 15.5 px, no sideways overflow, badge clear of the clock). `--only-nav`
+  runs just this step;
 - console errors, overflow/overlap/text-size checks and transition fps (indicative only).
 
 Output: `tools/harness/out/<id>/<viewport>/NN-*.png` and `summary.json`. `python3
