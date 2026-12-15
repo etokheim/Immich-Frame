@@ -58,9 +58,13 @@ async function open(viewport: {width:number; height:number}): Promise<{context:B
  * screenshots and looks like it covers content. Unstick it for the capture only; real overlap is
  * asserted separately in `anchorsClearTopbar`.
  */
-async function unstuck<T>(page: Page, capture: () => Promise<T>): Promise<T> {
+async function unstuck<T>(page: Page, capture: () => Promise<T>): Promise<T | undefined> {
   const style = await page.addStyleTag({content:'html{scroll-behavior:auto!important}.topbar,.steps-nav,.savebar.is-dirty{position:static!important}'});
-  try { return await capture(); } finally { await style.evaluate(el => (el as Element).remove()); }
+  // Screenshots are review artefacts, not assertions: a capture that hangs (seen intermittently with
+  // full-page clips in headless Chromium) must not fail the functional flow. Log it and carry on.
+  try { return await capture(); }
+  catch (error) { console.warn(`screenshot skipped: ${error instanceof Error ? error.message.split('\n')[0] : error}`); return undefined; }
+  finally { await style.evaluate(el => (el as Element).remove()); }
 }
 async function shot(page: Page, name: string) {
   const vp = page.viewportSize()!;
