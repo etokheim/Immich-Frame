@@ -1,0 +1,17 @@
+{
+  "name": "@frame/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "FRAME_E2E_LIVE=0 tsx --test src/e2e.test.ts",
+    "e2e:live": "FRAME_E2E_LIVE=1 tsx --test src/e2e.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@frame/fake-immich": "*",
+    "@frame/immich-types": "*",
+    "@frame/shared": "*",
+    "playwright": "1.65.2"
+  }
+}

@@ -7,7 +7,7 @@ import { decrypt, token } from './crypto.js';
 import { Store, settingsOf } from './db.js';
 import type { Frame, SyncAsset } from './db.js';
 import { ImmichClient, ImmichError } from './immich.js';
-import { RECENT_SHOWN, schedule } from './scheduler.js';
+import { RECENT_SHOWN, schedule, type NewCadence } from './scheduler.js';
 import type { Config } from './config.js';
 
 type S = components['schemas'];
@@ -27,7 +27,7 @@ export class FrameService {
   private readonly syncs = new Map<string, Promise<{assets: number; added: number}>>();
   private readonly polls = new Map<string, Promise<void>>();
   private readonly listeners = new Map<string, Set<{event: (ev: FrameEvent) => void; close: () => void}>>();
-  private readonly pageHistory = new Map<string, Map<string, string[]>>();
+  private readonly pageHistory = new Map<string, Map<string, {recent: string[]; cadence: NewCadence}>>();
   private readonly timers: ReturnType<typeof setInterval>[] = [];
   constructor(readonly config: Config, readonly now: () => number, private readonly allowedAlbums?: readonly string[], buildId?: string) {
     this.store = new Store(config.dataDir);
@@ -182,15 +182,16 @@ export class FrameService {
       return {photo, theme: row.theme, favorite: x.isFavorite};
     });
     const reported = this.store.all<{asset_id:string}>('SELECT asset_id FROM shown WHERE frame_id=? GROUP BY asset_id ORDER BY max(at) DESC,max(id) DESC LIMIT ?', f.id, RECENT_SHOWN).map(x => x.asset_id);
-    const history = this.pageHistory.get(f.id) ?? new Map<string, string[]>(); this.pageHistory.set(f.id, history);
-    const queued = after ? history.get(after) ?? [] : [];
-    const recent = [...new Set([...queued, ...reported])].slice(0, RECENT_SHOWN);
-    const page = schedule(photos, {now, zone, seed: `${f.id}:${f.generation}:${localClock(now, zone).day}`, count, after, recent});
+    let history = this.pageHistory.get(f.id);
+    if (!history) { history = new Map(); this.pageHistory.set(f.id, history); }
+    const queued = after ? history.get(after) : undefined;
+    const recent = [...new Set([...(queued?.recent ?? []), ...reported])].slice(0, RECENT_SHOWN);
     let prev = recent;
-    for (const chapter of page.chapters) {
-      prev = [...new Set([...chapter.photos.map(p => p.id), ...prev])].slice(0, RECENT_SHOWN);
-      history.set(chapter.id, prev);
-    }
+    const page = schedule(photos, {now, zone, seed: `${f.id}:${f.generation}:${localClock(now, zone).day}`, count, after, recent, cadence: queued?.cadence,
+      onChapter(chapter, cadence) {
+        prev = [...new Set([...chapter.photos.map(p => p.id), ...prev])].slice(0, RECENT_SHOWN);
+        history.set(chapter.id, {recent: prev, cadence});
+      }});
     while (history.size > 120) history.delete(history.keys().next().value!);
     return page;
   }

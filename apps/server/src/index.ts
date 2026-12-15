@@ -38,7 +38,7 @@ function fileResponse(c: Context, path: string, mime: string) {
 
 export function createServer(options: {config?: Config; now?: () => number; workers?: boolean; allowedAlbums?: readonly string[]; buildId?: string} = {}) {
   const config = options.config ?? readConfig(), now = options.now ?? Date.now;
-  const service = new FrameService(config, now, options.allowedAlbums, options.buildId), db = service.store;
+  const service = new FrameService(config, now, options.allowedAlbums ?? config.allowedAlbums, options.buildId), db = service.store;
   const app = new Hono<{Variables: {user: User; frame: Frame}}>();
   app.onError((e, c) => {
     if (e instanceof ApiError) return c.json({error:e.code}, e.status);

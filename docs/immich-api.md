@@ -78,7 +78,9 @@ server source at tag `v3.4.2`. Each fact is marked ✅ verified, or 🔎 not yet
   activity.create, activity.delete, person.read`.
 - ✅ This set is sufficient (runtime, 2026-12-14). A key minted via `POST /api/api-keys` with exactly
   this set could: `users/me`, list albums, search the album with exif and people, `GET /assets/{id}`,
-  fetch the preview thumbnail, create, list and delete a like, and `GET /users/{id}`.
+  fetch the preview thumbnail, create, list and delete a like, and `GET /users/{id}`. The Playwright
+  live suite also confirms creating and deleting a comment with this same scoped viewer key, with
+  direct Immich activity readback after each action.
 
 ## Test instance
 - Hermes test user `Hermes` (hermes@example.org) owns album «Hermes – Familieramme test» (57 fixture

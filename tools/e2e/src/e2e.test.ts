@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import { chromium, type Browser, type Page } from 'playwright';
+import type { FrameActivity, ProgrammePage } from '@frame/shared';
+import { MARIT } from '@frame/fake-immich';
+import { activityPollMs, provision, type Fixture } from './fixture.js';
+
+const live = process.env.FRAME_E2E_LIVE === '1';
+const backend = live ? 'live Immich' : 'fake Immich';
+const photoSelector = '.k-themes .gv-print[data-id] img';
+let fixture: Fixture;
+let browser: Browser;
+
+before(async () => {
+  fixture = await provision(live);
+  browser = await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+}, {timeout:120_000});
+after(async () => {
+  try { await browser?.close(); } finally { await fixture?.close(); }
+});
+
+async function withKiosk(width: number, height: number, run?: (page: Page) => Promise<void>) {
+  const context = await browser.newContext({viewport:{width,height}, hasTouch:true});
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  try {
+    const deadline = Date.now() + 20_000;
+    const response = await page.goto(fixture.frame.displayUrl,{waitUntil:'domcontentloaded',timeout:20_000});
+    assert.equal(response?.status(),200);
+    await page.waitForFunction(selector => {
+      const loaded = Array.from(document.querySelectorAll<HTMLImageElement>(selector)).filter(img =>
+        img.naturalWidth > 0 && img.getBoundingClientRect().width > 0 && getComputedStyle(img).visibility === 'visible');
+      return new Set(loaded.map(img => img.closest<HTMLElement>('.gv-print')?.dataset.id)).size >= 2 &&
+        !document.querySelector('.k-state:not([hidden])');
+    },photoSelector,{timeout:Math.max(deadline - Date.now(),1)});
+    await run?.(page);
+  } finally {
+    await context.close();
+    assert.deepEqual(errors,[], 'No browser console errors or uncaught page exceptions');
+  }
+}
+
+async function interactions(page: Page) {
+  const {fixtureId, beforeIds} = await selectPhoto(page);
+  const dialog = page.getByRole('dialog');
+  const like = dialog.locator('.k-like');
+  const comment = `Playwright e2e ${randomUUID()}`;
+  const mine = async () => (await fixture.activities(fixtureId)).filter(a => a.user.id === fixture.actorId);
+  const isMineLike = (a: {type:string;id:string}) => a.type === 'like' && !beforeIds.has(a.id);
+  const isTestComment = (a: {type:string;comment?:string|null}) => a.type === 'comment' && a.comment === comment;
+  try {
+    const added = await pageMutation<FrameActivity>(page,'POST',`${fixture.kiosk}/activity`,201,() => like.tap());
+    assert.equal(added.type,'like');
+    assert.ok((await mine()).some(a => a.id === added.id && isMineLike(a)), 'Direct Immich readback: frame-user like exists');
+    await page.locator('.k-like[aria-pressed="true"]').waitFor();
+
+    await pageMutation(page,'DELETE',`${fixture.kiosk}/activity/${added.id}`,204,() => like.tap());
+    assert.ok(!(await mine()).some(isMineLike), 'Direct Immich readback: frame-user like removed');
+
+    await dialog.getByRole('textbox').fill(comment);
+    const posted = await pageMutation<FrameActivity>(page,'POST',`${fixture.kiosk}/activity`,201,() => dialog.getByRole('button',{name:'Send',exact:true}).tap());
+    assert.equal(posted.type,'comment');
+    await dialog.getByText(comment,{exact:true}).waitFor();
+    assert.ok((await mine()).some(a => a.id === posted.id && isTestComment(a)), 'Direct Immich readback: frame-user comment exists');
+    await dialog.getByRole('button',{name:'Lukk',exact:true}).tap();
+    await dialog.waitFor({state:'hidden'});
+  } finally {
+    if (live) {
+      // Reconcile even if a click succeeded upstream but its browser response/assertion failed.
+      const additions = (await mine()).filter(a => isMineLike(a) || isTestComment(a));
+      for (const activity of additions) await fixture.deleteActivity(activity.id);
+      assert.ok(!(await mine()).some(a => isMineLike(a) || isTestComment(a)), 'Direct Immich readback: no test like/comment remains');
+    }
+  }
+}
+
+async function selectPhoto(page: Page) {
+  const candidates = await page.locator(`${photoSelector}:visible`).evaluateAll(imgs => [...new Set(imgs
+    .filter(img => (img as HTMLImageElement).naturalWidth > 0)
+    .map(img => img.closest<HTMLElement>('.gv-print')?.dataset.id))]);
+  for (const fixtureId of candidates) {
+    if (!fixtureId) continue;
+    assert.match(fixtureId,/^[\da-f-]+$/i);
+    const baseline = await fixture.activities(fixtureId);
+    if (baseline.some(a => a.user.id === fixture.actorId && a.type === 'like')) continue;
+    const photo = page.locator(`.k-themes .gv-print[data-id="${fixtureId}"]:visible`).last();
+    const activityPath = `${fixture.kiosk}/activity?assetId=${fixtureId}`;
+    await Promise.all([
+      page.waitForResponse(res => res.url().endsWith(activityPath) && res.ok()),
+      photo.tap(),
+    ]);
+    await page.getByRole('dialog').waitFor();
+    await page.locator('.k-like[aria-pressed="false"]:enabled').waitFor();
+    return {fixtureId, beforeIds:new Set(baseline.map(a => a.id))};
+  }
+  throw new Error('No visible test photo without a pre-existing frame-user like');
+}
+
+async function pageMutation<T = void>(page: Page, method: string, path: string, status: number, tap: () => Promise<void>) {
+  const [response] = await Promise.all([
+    page.waitForResponse(res => new URL(res.url()).pathname === path && res.request().method() === method),
+    tap(),
+  ]);
+  assert.equal(response.status(),status,`${method} kiosk activity`);
+  return status === 204 ? undefined as T : await response.json() as T;
+}
+
+async function fakeUpdates(page: Page) {
+  const admin = fixture.fakeAdmin;
+  assert.ok(admin);
+  const visibleAsset = await page.locator(`${photoSelector}:visible`).first().evaluate(img => img.closest<HTMLElement>('.gv-print')?.dataset.id);
+  assert.ok(visibleAsset);
+  const comment = 'Helsing frå ein annan brukar';
+  const other = await admin<{id:string;user:{id:string}}>('/__fake/add-activity',201,'POST',{
+    albumId:fixture.albumId, assetId:visibleAsset, type:'comment', comment,
+  });
+  assert.equal(other.user.id,MARIT);
+  // Permit local scheduling and rendering overhead beyond one poll interval.
+  await page.locator('.k-toast:not([hidden])').filter({hasText:comment}).waitFor({timeout:activityPollMs + 2_000});
+
+  const added: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    added.push((await admin<{assetId:string}>('/__fake/add-asset-to-album',201,'POST',{albumId:fixture.albumId})).assetId);
+  }
+  assert.equal(new Set(added).size,2);
+  assert.deepEqual(await fixture.sync(),{assets:fixture.synced.assets + 2, added:2});
+  const programme = await fixture.call<ProgrammePage>(`${fixture.kiosk}/programme?count=6`,200);
+  assert.equal(programme.chapters.length,6);
+  const first = programme.chapters[0]!;
+  assert.equal(first.info.kind,'new');
+  assert.deepEqual(first.photos.map(p => p.id).sort(),added.sort());
+  assert.ok(first.photos.every(p => p.isNew));
+  assert.ok(programme.chapters.slice(1).every(c => c.info.kind !== 'new'));
+
+  const scene = page.locator('.k-themes .gv-k-nye-bilete:visible').first();
+  const appeared = await scene.waitFor({timeout:5_000}).then(() => true, () => false);
+  if (!appeared) {
+    await fixture.call(`/api/control/${fixture.frame.id}`,204,'POST',{cmd:'show_new'},{Authorization:`Bearer ${fixture.frame.controlToken}`});
+    await scene.waitFor({timeout:20_000});
+  }
+  const shown = await scene.locator('.gv-print').evaluateAll(prints => prints.map(el => (el as HTMLElement).dataset.id).sort());
+  assert.deepEqual(shown,added);
+  console.log(`SSE toast and two-photo new scene verified (${appeared ? 'natural progression' : 'show_new control'})`);
+}
+
+test(`${backend}: 1480x1040 boot and ${live ? 'scoped live activity with cleanup' : 'activity, SSE toast and new scene'}`,{timeout:100_000},async () => {
+  await withKiosk(1480,1040, async page => {
+    await interactions(page);
+    if (!live) await fakeUpdates(page);
+  });
+  console.log(`${fixture.synced.assets} fixture photos synced; like, unlike and comment verified directly${live ? '; live comment removed' : ''}`);
+});
+
+test(`${backend}: 560x560 boot`,{timeout:30_000},async () => {
+  await withKiosk(560,560);
+});
