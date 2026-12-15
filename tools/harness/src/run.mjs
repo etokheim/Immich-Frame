@@ -59,7 +59,15 @@ for (const vp of viewports) {
   let n = 0;
   const shot = async (name, check = true) => {
     const file = `${String(n++).padStart(2, "0")}-${name}.png`;
-    await page.screenshot({ path: join(dir, file), timeout: 90000 });
+    const s0 = Date.now();
+    try {
+      await page.screenshot({ path: join(dir, file), timeout: 90000 });
+    } catch (err) {
+      // software GL under CPU contention can stall a capture once; retry before failing the run
+      rec.errors.push(`harness: slow screenshot ${file} (retried)`);
+      await page.screenshot({ path: join(dir, file), timeout: 180000 });
+    }
+    if (Date.now() - s0 > 15000) console.log(`  slow screenshot ${file}: ${Date.now() - s0} ms`);
     rec.shots.push(file);
     if (check) {
       const c = await page.evaluate(() => window.H.checks());
