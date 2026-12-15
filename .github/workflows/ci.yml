@@ -41,5 +41,7 @@ jobs:
         if: ${{ always() }}
         with:
           name: galleriveggen-harness
-          path: tools/harness/out/
-          if-no-files-found: error
+          path: |
+            tools/harness/out/
+            tools/e2e/e2e-failure-*.png
+          if-no-files-found: warn

@@ -28,15 +28,26 @@ async function withKiosk(width: number, height: number, run?: (page: Page) => Pr
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   try {
-    const deadline = Date.now() + 20_000;
-    const response = await page.goto(fixture.frame.displayUrl,{waitUntil:'domcontentloaded',timeout:20_000});
+    // CI runners are slow (software GL, cold proxy cache): allow 60 s and count prints seen cumulatively,
+    // since the first scene may legitimately hold a single photo (hovud).
+    const deadline = Date.now() + 60_000;
+    const response = await page.goto(fixture.frame.displayUrl,{waitUntil:'domcontentloaded',timeout:30_000});
     assert.equal(response?.status(),200);
-    await page.waitForFunction(selector => {
-      const loaded = Array.from(document.querySelectorAll<HTMLImageElement>(selector)).filter(img =>
-        img.naturalWidth > 0 && img.getBoundingClientRect().width > 0 && getComputedStyle(img).visibility === 'visible');
-      return new Set(loaded.map(img => img.closest<HTMLElement>('.gv-print')?.dataset.id)).size >= 2 &&
-        !document.querySelector('.k-state:not([hidden])');
-    },photoSelector,{timeout:Math.max(deadline - Date.now(),1)});
+    try {
+      await page.waitForFunction(selector => {
+        const w = window as unknown as { __seenPrints?: Set<string> };
+        const seen = (w.__seenPrints ??= new Set<string>());
+        for (const img of Array.from(document.querySelectorAll<HTMLImageElement>(selector))) {
+          if (img.naturalWidth > 0 && img.getBoundingClientRect().width > 0 && getComputedStyle(img).visibility === 'visible') {
+            const id = img.closest<HTMLElement>('.gv-print')?.dataset.id; if (id) seen.add(id);
+          }
+        }
+        return seen.size >= 2 && !document.querySelector('.k-state:not([hidden])');
+      },photoSelector,{timeout:Math.max(deadline - Date.now(),1), polling:250});
+    } catch (error) {
+      await page.screenshot({path:`e2e-failure-${width}x${height}.png`}).catch(() => undefined);
+      throw error;
+    }
     await run?.(page);
   } finally {
     await context.close();
