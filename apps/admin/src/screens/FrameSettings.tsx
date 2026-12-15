@@ -3,7 +3,7 @@ import type { AdminFrame, AdminTheme, FrameSettings, MotionLevel, Tempo } from "
 import { api, codeOf } from "../api";
 import { errorText, t } from "../i18n";
 import { settingsEqual, timeProblem, timeZones } from "../logic";
-import { Button, Notice, Segmented, Switch, useFlash } from "../ui";
+import { Advanced, Button, Notice, Segmented, Switch, useFlash } from "../ui";
 import { Step } from "./FrameDetail";
 
 /** A small "wall" swatch for a theme card, drawn in CSS from the theme's tone. */
@@ -85,6 +85,7 @@ export function ThemeSection({ frame, themes, onFrame }: { frame: AdminFrame; th
         <Switch label={t("theme.evening")} hint={t("theme.eveningHint")} checked={draft.evening.enabled} onChange={v => setEvening("enabled", v)} />
       </div>
 
+      <Advanced summary={t("theme.advanced")}>
       {draft.evening.enabled && (
         <div className="evening">
           <label className="select-field">
@@ -116,6 +117,7 @@ export function ThemeSection({ frame, themes, onFrame }: { frame: AdminFrame; th
         </select>
         <span className="hint">{t("theme.timeZoneHint")}</span>
       </label>
+      </Advanced>
 
       {error && <Notice tone="error">{error}</Notice>}
       <div className={`savebar${dirty ? " is-dirty" : ""}`} aria-live="polite">

@@ -49,6 +49,8 @@ export function Users() {
         <ul className="user-list">
           {users.map(u => {
             const self = u.id === me.id, lastAdmin = u.role === "admin" && admins <= 1;
+            const noDelete = self ? t("users.cannotDeleteSelf") : lastAdmin ? t("error.last_admin") : null;
+            const reasonId = `user-${u.id}-nodelete`;
             return (
               <li key={u.id} className="user-row" data-user={u.username}>
                 <span className="avatar" aria-hidden="true">{u.username.slice(0, 1).toUpperCase()}</span>
@@ -66,11 +68,14 @@ export function Users() {
                     onClick={() => void setRole(u, u.role === "admin" ? "user" : "admin")}>
                     {u.role === "admin" ? t("users.makeUser") : t("users.makeAdmin")}
                   </Button>
-                  <Button variant="quiet" className="btn btn-quiet danger-text" disabled={self || lastAdmin}
-                    title={self ? t("error.cannot_delete_self") : lastAdmin ? t("error.last_admin") : undefined}
-                    onClick={() => { setDelError(null); setDeleting(u); }} aria-label={`${t("users.delete")} ${u.username}`}>
-                    {t("users.delete")}
-                  </Button>
+                  <div className="user-danger" title={noDelete ?? undefined}>
+                    <Button variant="quiet" className="btn btn-quiet danger-outline" disabled={!!noDelete}
+                      aria-describedby={noDelete ? reasonId : undefined}
+                      onClick={() => { setDelError(null); setDeleting(u); }} aria-label={`${t("users.delete")} ${u.username}`}>
+                      {t("users.deleteAccount")}
+                    </Button>
+                    {noDelete && <span className="user-danger-why" id={reasonId}>{noDelete}</span>}
+                  </div>
                 </div>
               </li>
             );
@@ -122,6 +127,7 @@ function Invite({ instance, onCreated }: { instance: InstanceInfo | null; onCrea
             <TextInput label={t("users.tempPassword")} value={password} onChange={e => setPassword(e.target.value)} className="mono" autoComplete="off"
               spellCheck={false} error={touched && pErr ? t(pErr) : null} />
             <Button variant="quiet" onClick={() => setPassword(generatePassword())}>{t("users.generate")}</Button>
+            <p className="hint password-hint">{t("users.tempPasswordHint")}</p>
           </div>
           {!oidcOnly && <Switch label={t("users.isAdmin")} checked={admin} onChange={setAdmin} />}
           {error && <Notice tone="error">{error}</Notice>}
@@ -130,7 +136,17 @@ function Invite({ instance, onCreated }: { instance: InstanceInfo | null; onCrea
       )}
       {created && (
         <Notice tone="success" title={t("users.created", { name: created.name })}>
-          <p className="credentials"><code>{created.name}</code> · <code>{created.password}</code> <CopyButton text={`${created.name}\n${created.password}`} /></p>
+          <div className="handoff">
+            <p className="handoff-once"><strong>{t("users.onceTitle")}</strong> {t("users.onceBody")}</p>
+            <dl className="handoff-creds">
+              <div><dt>{t("field.username")}</dt><dd><code>{created.name}</code></dd></div>
+              <div><dt>{t("users.tempPassword")}</dt><dd><code>{created.password}</code></dd></div>
+            </dl>
+            <div className="actions start">
+              <CopyButton text={`${created.name}\n${created.password}`} label={t("users.copyBoth")} />
+              <Button variant="quiet" onClick={() => setCreated(null)}>{t("users.handedOver")}</Button>
+            </div>
+          </div>
         </Notice>
       )}
     </section>

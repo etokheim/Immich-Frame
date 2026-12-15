@@ -65,8 +65,7 @@ export function FramesList() {
 
   return (
     <>
-      <PageHead kicker={t("frames.kicker")} title={t("frames.title")} lead={t("frames.lead")}
-        actions={frames?.length ? <Button variant="primary" onClick={() => setCreating(true)}>+ {t("frames.new")}</Button> : undefined} />
+      <PageHead kicker={t("frames.kicker")} title={t("frames.title")} lead={t("frames.lead")} />
       {error && <Notice tone="error">{error}</Notice>}
       {!frames && !error && <Loading />}
       {frames && frames.length === 0 && (
@@ -103,6 +102,12 @@ export function FramesList() {
               </li>
             );
           })}
+          <li className="frame-card frame-add">
+            <button type="button" className="frame-add-btn" onClick={() => setCreating(true)}>
+              <span className="frame-add-plus" aria-hidden="true">+</span>
+              <span className="sr-only">+ </span>{t("frames.new")}
+            </button>
+          </li>
         </ul>
       )}
       <NewFrame open={creating} onClose={() => setCreating(false)} onCreated={f => navigate(`/frames/${f.id}`)} />

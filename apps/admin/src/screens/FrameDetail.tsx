@@ -73,6 +73,7 @@ export function FrameDetail({ id }: { id: string }) {
             {s && <span>{t("status.theme", { name: themeName(themes, s.themeId) })}</span>}
             {s?.evening && <span>{t("status.evening")}</span>}
           </div>
+          <NextStep frame={frame} />
         </div>
       </header>
       <div className="detail-layout">
@@ -100,6 +101,35 @@ export function FrameDetail({ id }: { id: string }) {
 
 function BackLink() {
   return <Link to="/" className="back">← {t("nav.back")}</Link>;
+}
+
+/** Setup progress (Immich → albums → screen) with one clear next action; hidden once the screen has reported in. */
+function NextStep({ frame }: { frame: AdminFrame }) {
+  const photos = frame.lastSync?.result?.assets ?? 0;
+  const items = [
+    { id: "immich", label: t("next.immich"), body: t("next.immichBody"), done: frame.configured },
+    { id: "album", label: t("next.albums"), body: frame.syncedAt && photos === 0 ? t("next.albumsEmpty") : t("next.albumsBody"), done: frame.configured && photos > 0 },
+    { id: "skjerm", label: t("next.screen"), body: t("next.screenBody"), done: !!frame.status },
+  ];
+  const next = items.find(x => !x.done);
+  if (!next) return null;
+  return (
+    <section className="next-step" aria-labelledby="next-step-title">
+      <ol className="next-progress" aria-label={t("next.progress", { done: items.filter(x => x.done).length, total: items.length })}>
+        {items.map((x, i) => (
+          <li key={x.id} className={x.done ? "is-done" : x === next ? "is-next" : ""}>
+            <span aria-hidden="true">{x.done ? "✓" : i + 1}</span> {x.label}
+          </li>
+        ))}
+      </ol>
+      <div className="next-body">
+        <p className="kicker" id="next-step-title">{t("next.title")}</p>
+        <p className="next-label">{next.label}</p>
+        <p className="next-text">{next.body}</p>
+      </div>
+      <a className="btn btn-primary" href={`#${next.id}`}>{t("next.go")} →</a>
+    </section>
+  );
 }
 
 function Rename({ frame, open, onClose, onFrame }: { frame: AdminFrame; open: boolean; onClose: () => void; onFrame: (f: AdminFrame) => void }) {
@@ -185,8 +215,8 @@ function ImmichSection({ frame, onFrame }: { frame: AdminFrame; onFrame: (f: Adm
             {checklist.map(p => (
               <li key={p.id} className={`perm perm-${p.state}`} data-permission={p.id}>
                 <span className="perm-box" aria-hidden="true">{p.state === "missing" ? "✕" : p.state === "ok" ? "✓" : ""}</span>
-                <code>{p.id}</code>
                 <span className="perm-label">{t(p.label)}</span>
+                <code>{p.id}</code>
                 {p.state !== "unknown" && <span className="sr-only">{p.state === "ok" ? t("immich.perm.ok") : t("immich.perm.missing")}</span>}
                 {p.state === "missing" && <span className="perm-flag" aria-hidden="true">{t("immich.perm.missing")}</span>}
               </li>
@@ -201,18 +231,19 @@ function ImmichSection({ frame, onFrame }: { frame: AdminFrame; onFrame: (f: Adm
               disabled={!isAdmin} hint={isAdmin ? t("immich.urlHint") : t("immich.urlAdminOnly")} error={urlError} placeholder="https://immich.example.no" />
             <TextInput label={t("immich.key")} type="password" autoComplete="off" spellCheck={false} value={key} onChange={e => setKey(e.target.value)}
               placeholder={t("immich.keyPlaceholder")} error={keyError} name="immich-api-key" />
-            <Button type="submit" variant="primary" busy={busy}>{busy ? t("immich.checking") : t("immich.submit")}</Button>
+            {check?.kind === "missing" && (
+              <Notice tone="error" title={t("immich.missingTitle", { count: check.missing.length })}>
+                <p className="retry-hint">{check.missing.length === 1 ? t("immich.retryOne") : t("immich.retry", { count: check.missing.length })}</p>
+                <ul className="missing-list">{check.missing.map(m => <li key={m}><strong>{t(`perm.${m}` as "perm.user.read")}</strong> <span className="perm-id">{m}</span></li>)}</ul>
+                <p className="hint">{t("immich.missingLead")}</p>
+              </Notice>
+            )}
+            <Button type="submit" variant="primary" busy={busy}>{busy ? t("immich.checking") : check?.kind === "missing" ? t("immich.recheck") : t("immich.submit")}</Button>
           </form>
         </li>
       </ol>
       </details>
       {check?.kind === "ok" && <Notice tone="success">{t("immich.ok", { name: check.name })}</Notice>}
-      {check?.kind === "missing" && (
-        <Notice tone="error" title={t("immich.missingTitle", { count: check.missing.length })}>
-          <p>{t("immich.missingLead")}</p>
-          <ul className="missing-list">{check.missing.map(m => <li key={m}><code>{m}</code> – {t(`perm.${m}` as "perm.user.read")}</li>)}</ul>
-        </Notice>
-      )}
       {check?.kind === "error" && <Notice tone="error">{check.message}</Notice>}
     </Step>
   );
