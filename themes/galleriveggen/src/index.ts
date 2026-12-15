@@ -8,7 +8,7 @@ import sansUrl from "../fonts/inter-latin.woff2?url";
 import { metrics, type Metrics } from "./geometry.js";
 import { meaningful, planChapter, SCENE_KINDS, type PlanData } from "./plan.js";
 import { buildScene, GvScene, HEART, strength, type BuildEnv } from "./scene.js";
-import { TRANSITIONS, trCrossfade, trHang, trInk, trRehang, trSweep, type TransitionName, type TrEnv } from "./transitions.js";
+import { INK_COVER, INK_RES, TRANSITIONS, trCrossfade, trHang, trInk, trRehang, trSweep, type TransitionName, type TrEnv } from "./transitions.js";
 
 const UNICODE = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
 const fontFaces = `
@@ -23,11 +23,11 @@ const WALL: [number, number, number][] = [
   [0.839, 0.796, 0.729],
 ];
 
-/** Default wash: warm watercolour paper, a shade deeper than the wall so the wash reads as intentional. */
+/** Default wash: warm watercolour paper (0, 1) and a sepia pigment for the wet front (2). */
 const INK: [number, number, number][] = [
-  [0.985, 0.97, 0.94],
-  [0.93, 0.89, 0.83],
-  [0.86, 0.8, 0.72],
+  [0.962, 0.94, 0.9],
+  [0.925, 0.89, 0.835],
+  [0.56, 0.43, 0.33],
 ];
 
 function mixRgb(a: [number, number, number], b: [number, number, number], t: number): [number, number, number] {
@@ -60,7 +60,7 @@ function wallTextures(): { grain: string; mottle: string } | null {
       x.putImageData(img, 0, 0);
       return c;
     };
-    const grain = field(220, 220, [82, 66, 48], (v) => Math.max(0, (v * 0.6 + rnd() * 0.4 - 0.33) * 0.36));
+    const grain = field(220, 220, [82, 66, 48], (v) => Math.max(0, (v * 0.6 + rnd() * 0.4 - 0.33) * 0.27));
     const big = canvas(384, 256);
     const bx = big.getContext("2d")!;
     bx.imageSmoothingEnabled = true;
@@ -249,8 +249,10 @@ function create(ctx: ThemeContext): ThemeInstance {
     }
     // first scene: hang the prints straight away (a paper reveal over an empty wall reads as loading)
     if (!from) return "heng";
-    // the wash is a chapter marker: only when the new chapter has a title card to print on the paper
-    if (tctx.chapterStart && cardOk) return engine.effects ? "blekk" : "lyssveip";
+    // the wash is a chapter marker: only when the new chapter has a title card to print on the paper,
+    // and only while this device draws it smoothly (the engine marks the overlay slow after a run or the
+    // idle probe measured < 24 fps; from then on chapters change with the light sweep)
+    if (tctx.chapterStart && cardOk) return engine.effects && !engine.effects.slow ? "blekk" : "lyssveip";
     const shared = [...nx.prints.keys()].filter((id) => from.prints.has(id)).length;
     if (shared > 0) return "omheng";
     // alternate the two wall-level transitions, with a bias towards re-hanging
@@ -259,6 +261,8 @@ function create(ctx: ThemeContext): ThemeInstance {
   }
 
   let entered = 0;
+  let probed = false;
+  let probeTimer: ReturnType<typeof setTimeout> | null = null;
   return {
     planScenes(chapter) {
       // five prints on a wall only on the largest frames; elsewhere at most four
@@ -291,8 +295,9 @@ function create(ctx: ThemeContext): ThemeInstance {
       };
       tctx.signal.addEventListener("abort", finishAll, { once: true });
       const tintNow = await Promise.race([tintP, new Promise<null>((r) => setTimeout(() => r(null), 60))]);
+      // paper takes a breath of the chapter's colour; the pigment leans towards it, darkened, so the wet front reads as ink
       const inkColors: [number, number, number][] = tintNow
-        ? [mixRgb([0.985, 0.97, 0.94], tintNow, 0.22), mixRgb([0.93, 0.9, 0.85], tintNow, 0.38), mixRgb([0.86, 0.81, 0.74], tintNow, 0.32)]
+        ? [mixRgb(INK[0]!, tintNow, 0.16), mixRgb(INK[1]!, tintNow, 0.24), mixRgb(INK[2]!, tintNow.map((v) => v * 0.55) as [number, number, number], 0.4)]
         : INK;
       const hasCard = tr === "blekk" && cardOk;
       const env: TrEnv = { engine, root, sweep, signal: tctx.signal, W: m.W, H: m.H, inkColors, card: hasCard ? card : null };
@@ -313,6 +318,7 @@ function create(ctx: ThemeContext): ThemeInstance {
       } finally {
         tctx.signal.removeEventListener("abort", finishAll);
         card.hidden = true;
+        engine.effects?.release?.();
         root.classList.remove("gv-carding");
         for (const a of card.getAnimations()) a.cancel();
         from?.destroy();
@@ -327,6 +333,14 @@ function create(ctx: ThemeContext): ThemeInstance {
       currentChapter = tctx.chapter;
       currentDwell = tctx.dwellMs;
       startAmbient(nx, tctx.dwellMs);
+      // one-off speed probe of the wash while the first wall is idle (a few blocking frames, ~10–50 ms on
+      // a real GPU): a slow device never gets a juddering blekk, not even once
+      if (!probed && engine.effects?.probe) {
+        probed = true;
+        probeTimer = setTimeout(() => {
+          if (!disposed && !root.dataset.tr) engine.effects?.probe?.(INK_COVER, INK_RES);
+        }, 2500);
+      }
       return nx;
     },
 
@@ -389,19 +403,23 @@ function create(ctx: ThemeContext): ThemeInstance {
 
     chromeVars() {
       return {
-        "--chrome-bg": "#fdfbf7",
+        "--chrome-bg": "#f6f1e8",
+        "--chrome-panel-bg": "#f4eee4",
+        "--chrome-toast-bg": "#f4eee4",
         "--chrome-fg": "#29241e",
-        "--chrome-muted": "#6b6054",
+        "--chrome-muted": "#5f5448",
         "--chrome-accent": "#a4502b",
         "--chrome-like": "#c23f38",
         "--chrome-radius": "3px",
+        "--chrome-control-radius": "3px",
+        "--chrome-comment-avatar": "none",
         "--chrome-font": "Inter, 'Segoe UI', system-ui, sans-serif",
         "--chrome-font-display": "'Cormorant Garamond', Georgia, serif",
-        "--chrome-shadow": "0 1px 2px rgba(40,28,16,.14), 0 24px 60px -28px rgba(40,28,16,.5)",
+        "--chrome-shadow": "0 1px 2px rgba(40,28,16,.12), 0 22px 50px -30px rgba(40,28,16,.42)",
         "--chrome-scrim": "radial-gradient(120% 90% at 50% 8%, #f3eee5, #ebe4d8 60%, #e0d7c8)",
-        "--chrome-line": "rgba(41,36,30,.16)",
-        "--chrome-field": "#ffffff",
-        "--chrome-chip": "#f4eee5",
+        "--chrome-line": "rgba(41,36,30,.15)",
+        "--chrome-field": "#fbf8f2",
+        "--chrome-chip": "#ece4d6",
         "--chrome-toast-top": `${Math.max(12, Math.round(m.pad * 0.5))}px`,
         "--chrome-toast-left": `${Math.round(m.pad * 0.7)}px`,
       };
@@ -410,6 +428,7 @@ function create(ctx: ThemeContext): ThemeInstance {
     dispose() {
       disposed = true;
       if (clockTimer) clearTimeout(clockTimer);
+      if (probeTimer) clearTimeout(probeTimer);
       current?.destroy();
       root.innerHTML = "";
     },

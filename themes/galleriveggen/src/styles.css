@@ -4,7 +4,7 @@
   --wall-hi: #f5f0e7;
   --wall-lo: #d6cbba;
   --ink: #29241e;
-  --muted: #6b6054;
+  --muted: #5a4f43;
   --accent: #a4502b;
   --rose: #c23f38;
   --mat: #fbf8f2;
@@ -183,14 +183,14 @@
   background: rgba(41, 36, 30, 0.35);
 }
 [data-theme="galleriveggen"] .gv-lt {
-  font: italic 500 calc(var(--label) * 1.35) / 1.15 var(--serif);
+  font: italic 500 calc(var(--label) * 1.5) / 1.15 var(--serif);
   color: var(--ink);
   white-space: nowrap;
 }
 [data-theme="galleriveggen"] .gv-ls {
   margin-top: calc(var(--label) * 0.3);
-  font: 500 max(17px, var(--label)) / 1.35 var(--sans);
-  color: #51463a;
+  font: 500 max(19px, calc(var(--label) * 1.05)) / 1.35 var(--sans);
+  color: #3f362c;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -247,8 +247,8 @@
 }
 [data-theme="galleriveggen"] .gv-lede {
   margin: 0;
-  font: 400 max(17px, calc(var(--u) * 19px)) / 1.45 var(--sans);
-  color: #4d443a;
+  font: 400 max(18px, calc(var(--u) * 23px)) / 1.42 var(--sans);
+  color: #3f372e;
   max-width: 26em;
 }
 [data-theme="galleriveggen"] .gv-muted {
@@ -292,7 +292,8 @@
   opacity: 0;
 }
 [data-theme="galleriveggen"] .gv-pt {
-  font: italic 500 max(24px, calc(var(--u) * 34px)) / 1.05 var(--serif);
+  font: italic 500 max(28px, calc(var(--u) * 44px)) / 1.05 var(--serif);
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -302,13 +303,14 @@
   text-align: right;
 }
 [data-theme="galleriveggen"] .gv-time {
-  font: 500 max(26px, calc(var(--u) * 40px)) / 1 var(--serif);
+  font: 600 max(32px, calc(var(--u) * 52px)) / 1 var(--serif);
+  color: var(--ink);
   font-variant-numeric: lining-nums;
 }
 [data-theme="galleriveggen"] .gv-day {
-  margin-top: 0.3em;
-  font: 500 max(17px, calc(var(--label) * 0.9)) / 1.2 var(--sans);
-  color: var(--muted);
+  margin-top: 0.25em;
+  font: 500 max(18px, calc(var(--label) * 0.95)) / 1.2 var(--sans);
+  color: #463c32;
 }
 
 /* intro: "Nye bilete frå Marit" */
@@ -338,12 +340,12 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font: 400 max(16px, calc(var(--label) * 0.95)) / 1.35 var(--sans);
-  color: #4d443a;
+  font: 400 max(17px, var(--label)) / 1.35 var(--sans);
+  color: #3f372e;
 }
 [data-theme="galleriveggen"] .gv-hint {
-  font: italic 500 max(18px, calc(var(--u) * 21px)) / 1.3 var(--serif);
-  color: #5b5045;
+  font: italic 500 max(21px, calc(var(--u) * 26px)) / 1.25 var(--serif);
+  color: #463c32;
   display: flex;
   align-items: center;
   gap: 0.6em;
@@ -448,7 +450,7 @@
 
 /* diptych captions */
 [data-theme="galleriveggen"] .gv-dmain {
-  font: italic 500 calc(var(--label) * 1.3) / 1.15 var(--serif);
+  font: italic 500 calc(var(--label) * 1.4) / 1.15 var(--serif);
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -456,8 +458,8 @@
 }
 [data-theme="galleriveggen"] .gv-dsub {
   margin-top: 0.35em;
-  font: 400 var(--label) / 1.3 var(--sans);
-  color: #5b5045;
+  font: 400 max(17px, var(--label)) / 1.3 var(--sans);
+  color: #463c32;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -465,7 +467,7 @@
 
 /* on this day */
 [data-theme="galleriveggen"] .gv-gy {
-  font: italic 500 calc(var(--label) * 1.45) / 1.05 var(--serif);
+  font: italic 500 calc(var(--label) * 1.5) / 1.05 var(--serif);
   white-space: nowrap;
 }
 [data-theme="galleriveggen"] .gv-glabel .gv-rule {
@@ -481,15 +483,16 @@
   right: 0;
   top: 0;
   bottom: 0;
-  width: max(110px, 11%);
+  width: max(150px, 16%);
   pointer-events: none;
   z-index: 3;
 }
-/* the wall continues: prints walk out under a soft wall-coloured edge, with a pencilled "more" note */
+/* the wall continues: the row walks out under a deliberate wall-coloured edge, with a clear "more" note
+   and arrow on bare wall below the row (the wall then pans slowly to show the rest) */
 [data-theme="galleriveggen"] .gv-cue-fade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(226, 217, 202, 0), rgba(226, 217, 202, 0.35) 45%, rgba(224, 214, 199, 0.9) 100%);
+  background: linear-gradient(90deg, rgba(226, 217, 202, 0), rgba(226, 217, 202, 0.55) 40%, rgba(222, 212, 196, 0.97) 82%);
 }
 [data-theme="galleriveggen"] .gv-cue-label {
   position: absolute;
@@ -497,14 +500,26 @@
   top: calc(var(--cue-y, 50%) - 0.5em);
   display: flex;
   align-items: center;
-  gap: 10px;
-  font: italic 500 calc(var(--label) * 1.3) / 1 var(--serif);
-  color: #4d443a;
+  gap: 0.45em;
+  font: italic 500 max(22px, calc(var(--label) * 1.55)) / 1 var(--serif);
+  color: var(--ink);
   white-space: nowrap;
 }
 [data-theme="galleriveggen"] .gv-cue-label svg {
-  width: 26px;
-  height: 13px;
+  width: 1.7em;
+  height: 0.85em;
+}
+
+/* new-photos intro: a loose pile, so the lift is quieter than on a hung wall */
+[data-theme="galleriveggen"] .gv-k-nye-bilete .gv-frame {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+    0 1px 1px rgba(30, 20, 10, 0.2),
+    0 6px 14px -10px rgba(40, 28, 16, 0.26);
+}
+[data-theme="galleriveggen"] .gv-k-nye-bilete .gv-print::before {
+  opacity: 0.6;
 }
 
 /* light sweep band */

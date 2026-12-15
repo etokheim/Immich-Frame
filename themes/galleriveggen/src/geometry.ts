@@ -43,10 +43,10 @@ const KF: Record<FrameKind, number> = { none: 0, oak: 0.022, black: 0.014, walnu
 export function metrics(W: number, H: number, dpr = 1): Metrics {
   const u = Math.max(0.44, Math.min(1.25, Math.min(W / 1280, H / 720)));
   const pad = Math.round(Math.max(16, 40 * u));
-  const head = Math.round(Math.max(60, 88 * u));
+  const head = Math.round(Math.max(72, 100 * u));
   const top = head + Math.round(pad * 0.2);
-  // ≥ 16 CSS px everywhere (≈ 3 mm cap height at DPR 1.5 on the Surface), growing to ~24 px on large frames
-  const label = Math.round(Math.max(16, 21 * u));
+  // wall text is read across a room: ≥ 17 CSS px everywhere, growing to ~27 px on large frames
+  const label = Math.round(Math.max(17, 23 * u));
   return {
     W,
     H,
@@ -133,6 +133,8 @@ export interface SalonOpts {
   weight?: (p: FramePhoto) => number;
   /** Fraction of the box the hang may fill (< 1 leaves wall around it). */
   breath?: number;
+  /** "base": columns stand on a shared baseline (wall label hangs under it); default: shared centre line. */
+  align?: "centre" | "base";
 }
 
 /**
@@ -179,14 +181,19 @@ function layoutSalonDir(photos: FramePhoto[], box0: Rect, portrait: boolean, opt
   const centres = photos.length <= 5 ? photos : photos.slice(0, 1);
   for (const center of centres) {
     const rest = photos.filter((p) => p !== center);
+    const shapes: FramePhoto[][][] = [];
     for (const q of permutations(rest)) {
-      let cols: FramePhoto[][];
-      if (q.length === 4) cols = [[q[0]!, q[1]!], [center], [q[2]!, q[3]!]];
-      else if (q.length === 3) cols = [[q[0]!], [center], [q[1]!, q[2]!]];
-      else if (q.length === 2) cols = [[q[0]!], [center], [q[1]!]];
-      else if (q.length === 1) cols = [[center], [q[0]!]];
-      else cols = [[center]];
-      const hs = cols.map((c) => (c.includes(center) ? 1 : c.length > 1 ? 0.92 : photos.length === 2 ? 1 : 0.7));
+      if (q.length === 4) shapes.push([[q[0]!, q[1]!], [center], [q[2]!, q[3]!]]);
+      else if (q.length === 3) shapes.push([[q[0]!], [center], [q[1]!, q[2]!]]);
+      else if (q.length === 2) {
+        shapes.push([[q[0]!], [center], [q[1]!]]);
+        // three prints: also a lead with a stacked pair beside it (on tall frames: a lead over a pair)
+        shapes.push([[center], [q[0]!, q[1]!]]);
+      } else if (q.length === 1) shapes.push([[center], [q[0]!]]);
+      else shapes.push([[center]]);
+    }
+    for (const cols of shapes) {
+      const hs = cols.map((c) => (c.includes(center) ? 1 : c.length > 1 ? (cols.length === 2 ? 1 : 0.92) : photos.length === 2 ? 1 : 0.7));
       const ws = cols.map((c, k) => (hs[k]! - g * (c.length - 1)) / c.reduce((s, p) => s + 1 / asp(p), 0));
       const total = ws.reduce((a, b) => a + b, 0) + g * 1.4 * (cols.length - 1);
       const scale = Math.min(bh, bw / total);
@@ -213,10 +220,12 @@ function layoutSalonDir(photos: FramePhoto[], box0: Rect, portrait: boolean, opt
   const { cols, hs, ws, total, scale } = best;
   let x = (bw - total * scale) / 2;
   const out: Placed[] = [];
+  const maxH = Math.max(...hs) * scale;
+  const base = opts.align === "base" && !portrait;
   cols.forEach((c, k) => {
     const cw = ws[k]! * scale;
     const ch = hs[k]! * scale;
-    let y = bh / 2 - ch / 2;
+    let y = base ? bh / 2 + maxH / 2 - ch : bh / 2 - ch / 2;
     for (const p of c) {
       const h = cw / asp(p);
       let it = { x, y, w: cw, h };
@@ -258,13 +267,22 @@ export function layoutIntro(photos: FramePhoto[], m: Metrics): { items: Placed[]
               [-0.3, -0.16, -5, 0.48],
               [0.31, 0.18, 4.5, 0.48],
             ]
-          : [
-              [0.0, 0.0, -1, 0.5],
-              [-0.34, -0.26, -3.5, 0.4],
-              [0.34, -0.27, 3, 0.38],
-              [-0.33, 0.28, 2, 0.38],
-              [0.34, 0.28, -2.5, 0.4],
-            ];
+          : m.narrow
+            ? [
+                // tall frames: the pile is wider than high, so the lead is smaller and the others spread out
+                [0.0, 0.0, -1, 0.42],
+                [-0.335, -0.27, -3.5, 0.38],
+                [0.335, -0.28, 3, 0.36],
+                [-0.33, 0.29, 2, 0.36],
+                [0.335, 0.29, -2.5, 0.38],
+              ]
+            : [
+                [0.0, 0.0, -1, 0.5],
+                [-0.34, -0.26, -3.5, 0.4],
+                [0.34, -0.27, 3, 0.38],
+                [-0.33, 0.28, 2, 0.38],
+                [0.34, 0.28, -2.5, 0.4],
+              ];
   const items = photos.slice(0, 5).map((p, i) => {
     const s = spots[i % spots.length]!;
     const S = fitS(p, pb.w * s[3], pb.h * s[3] * 1.06);
@@ -427,27 +445,51 @@ export function layoutOtd(groups: OtdGroup[], m: Metrics, allowPan: boolean): Ot
   const gi = 0.07;
   const gg = Math.max(70 * m.u, m.W * 0.07);
   const sumA = groups.reduce((s, g) => s + g.photos.reduce((t, p) => t + printAspect(p), 0) + gi * (g.photos.length - 1), 0);
-  let ph = Math.min((rowH - lh) * 0.92, rowH * 0.8);
-  // try to fit everything; never shrink below ~62 % of the full height
+  const full = Math.min((rowH - lh) * 0.92, rowH * 0.8);
+  // fit everything when that keeps the prints at ≥ half height; a wall that is only a little too wide
+  // would otherwise look accidentally clipped
   const fitPh = (avail - gg * (groups.length - 1)) / sumA;
-  const minPh = ph * (allowPan ? 0.62 : 0.3);
-  ph = Math.max(Math.min(ph, fitPh), Math.min(ph, minPh));
-  const py = rowY + lh + (rowH - lh - ph) / 2;
-  const items: Placed[] = [];
-  const labels: OtdLayout["labels"] = [];
-  let x = x0;
-  for (const g of groups) {
-    const gx = x;
-    for (const p of g.photos) {
-      const w = ph * printAspect(p);
-      items.push({ photo: p, cx: x + w / 2, cy: py + ph / 2, S: ph / unit(p).uh, rot: 0 });
-      x += w + gi * ph;
+  const place = (ph: number) => {
+    const xs: Array<{ p: FramePhoto; x: number; w: number }> = [];
+    const ls: Array<{ x: number; w: number; years: number; year: number }> = [];
+    let x = x0;
+    for (const g of groups) {
+      const gx = x;
+      for (const p of g.photos) {
+        const w = ph * printAspect(p);
+        xs.push({ p, x, w });
+        x += w + gi * ph;
+      }
+      x -= gi * ph;
+      ls.push({ x: gx, w: x - gx, years: g.years, year: Number((g.photos[0]?.takenAt ?? "0").slice(0, 4)) });
+      x += gg;
     }
-    x -= gi * ph;
-    const year = Number((g.photos[0]?.takenAt ?? "0").slice(0, 4));
-    labels.push({ x: gx, y: py - lh, w: x - gx, years: g.years, year });
-    x += gg;
+    return { xs, ls, end: x - gg + m.pad };
+  };
+  let ph = Math.min(full, Math.max(fitPh, full * (allowPan ? 0.5 : 0.3)));
+  let P = place(ph);
+  if (P.end > m.W + 1) {
+    // the wall continues off-frame: make the peek deliberate — the frame edge cuts the straddling print
+    // between ~30 % and ~60 % of its width (never a sliver, never an almost-whole print)
+    const cutOk = (q: ReturnType<typeof place>) => {
+      const s = q.xs.find((it) => it.x < m.W && it.x + it.w > m.W);
+      if (!s) return 0.5;
+      const f = (m.W - s.x) / s.w;
+      return f >= 0.3 && f <= 0.6 ? 1 : 0;
+    };
+    for (let k = 1; k >= 0.8 && !cutOk(P); k -= 0.02) {
+      ph = full * k;
+      P = place(ph);
+    }
   }
-  const end = x - gg + m.pad;
-  return { items, labels, title, pan: Math.max(0, Math.round(end - m.W)), titleInPan: !m.narrow };
+  // tall frames: the title sits just above the row and the two hang as one group on the optical centre
+  let py = rowY + lh + (rowH - lh - ph) / 2;
+  if (m.narrow) {
+    const slack = Math.max(0, rowH - lh - ph);
+    title = { ...title, y: title.y + slack * 0.45 };
+    py = rowY + lh + slack * 0.45;
+  }
+  const items: Placed[] = P.xs.map(({ p, x, w }) => ({ photo: p, cx: x + w / 2, cy: py + ph / 2, S: ph / unit(p).uh, rot: 0 }));
+  const labels: OtdLayout["labels"] = P.ls.map((l) => ({ ...l, y: py - lh }));
+  return { items, labels, title, pan: Math.max(0, Math.round(P.end - m.W)), titleInPan: !m.narrow };
 }

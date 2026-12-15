@@ -24,6 +24,10 @@ export interface EffectHost extends EffectOverlay {
   /** Freeze effect time (harness mid-transition captures). */
   setFrozen(frozen: boolean): void;
   readonly running: boolean;
+  readonly slow: boolean;
+  readonly lastFps: number | null;
+  probe(fragment: string, resolution?: number): number | null;
+  release(): void;
   /** Progress (0..1) of the current/last run and the number of runs started (harness sync). */
   readonly progress: number;
   readonly runs: number;
@@ -104,11 +108,16 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
     return out;
   }
 
-  function size() {
+  /** Below this a run is "slow" (sticky for the session): themes then fall back to DOM transitions. */
+  const SLOW_FPS = 24;
+  let slow = false;
+  let lastFps: number | null = null;
+
+  function size(resolution = 1) {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
-    let scale = Math.min(0.75, (window.devicePixelRatio || 1) * 0.5 + 0.25);
-    const maxPx = 1.6e6;
+    let scale = Math.min(0.75, (window.devicePixelRatio || 1) * 0.5 + 0.25) * Math.max(0.2, Math.min(1, resolution));
+    const maxPx = 1.2e6;
     if (w * h * scale * scale > maxPx) scale = Math.sqrt(maxPx / (w * h));
     const bw = Math.max(2, Math.round(w * scale));
     const bh = Math.max(2, Math.round(h * scale));
@@ -117,6 +126,53 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
       canvas.height = bh;
     }
     g.viewport(0, 0, bw, bh);
+  }
+
+  function setup(p: Program, resolution: number | undefined, seed: number, colors: EffectSpec["colors"]) {
+    size(resolution);
+    g.useProgram(p.prog);
+    g.enableVertexAttribArray(0);
+    g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+    g.uniform2f(p.u.u_res!, canvas.width, canvas.height);
+    g.uniform1f(p.u.u_seed!, seed);
+    const cols = colors ?? [
+      [0.96, 0.94, 0.9],
+      [0.91, 0.88, 0.83],
+      [0.84, 0.8, 0.73],
+    ];
+    cols.slice(0, 3).forEach((c, i) => g.uniform3f(p.u[`u_color${i}`]!, c[0], c[1], c[2]));
+    g.enable(g.BLEND);
+    g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+  }
+
+  function hide() {
+    canvas.style.display = "none";
+    g.clearColor(0, 0, 0, 0);
+    g.clear(g.COLOR_BUFFER_BIT);
+  }
+
+  /** Blocking timing of a few frames (readPixels forces the GPU to finish each one). */
+  function probe(fragment: string, resolution?: number): number | null {
+    if (lost || running) return null;
+    const p = compile(fragment);
+    if (!p) return null;
+    setup(p, resolution, 1, undefined);
+    const px = new Uint8Array(4);
+    const draw = (t: number) => {
+      g.uniform1f(p.u.u_t!, t);
+      g.drawArrays(g.TRIANGLES, 0, 3);
+      g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+    };
+    draw(0.5); // warm-up: shader compile/link and allocation
+    const t0 = performance.now();
+    const N = 3;
+    for (let i = 0; i < N; i++) draw(0.3 + i * 0.2);
+    const ms = (performance.now() - t0) / N;
+    g.clearColor(0, 0, 0, 0);
+    g.clear(g.COLOR_BUFFER_BIT);
+    // a frame also has to composite the page; leave a third of the budget for that
+    if (ms > (1000 / SLOW_FPS) * 0.66) slow = true;
+    return Math.round(ms * 10) / 10;
   }
 
   async function run(spec: EffectSpec, signal?: AbortSignal): Promise<void> {
@@ -133,6 +189,7 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
       }
     };
     if (lost || signal?.aborted) {
+      hide();
       fireMid();
       return;
     }
@@ -144,37 +201,36 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
     running = true;
     runs++;
     progress = 0;
-    size();
+    setup(p, spec.resolution, spec.seed ?? Math.random() * 100, spec.colors);
     canvas.style.display = "block";
-    g.useProgram(p.prog);
-    g.enableVertexAttribArray(0);
-    g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
-    g.uniform2f(p.u.u_res!, canvas.width, canvas.height);
-    g.uniform1f(p.u.u_seed!, spec.seed ?? Math.random() * 100);
-    const cols = spec.colors ?? [
-      [0.96, 0.94, 0.9],
-      [0.91, 0.88, 0.83],
-      [0.84, 0.8, 0.73],
-    ];
-    cols.slice(0, 3).forEach((c, i) => g.uniform3f(p.u[`u_color${i}`]!, c[0], c[1], c[2]));
-    g.enable(g.BLEND);
-    g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
 
     await new Promise<void>((resolve) => {
       let elapsed = 0;
       let last = performance.now();
+      // frame-rate guard: real frames over real (unfrozen) time
+      let frames = 0;
+      let realMs = 0;
       const finish = () => {
         fireMid();
-        canvas.style.display = "none";
-        g.clearColor(0, 0, 0, 0);
-        g.clear(g.COLOR_BUFFER_BIT);
+        const keep = !!spec.hold && progress >= 1 && !signal?.aborted && !lost;
+        if (!keep) hide();
         running = false;
         signal?.removeEventListener("abort", finish);
+        if (frames >= 4 && realMs > 0) {
+          lastFps = Math.round((frames * 10000) / realMs) / 10;
+          if (lastFps < SLOW_FPS) slow = true;
+        }
         resolve();
       };
       signal?.addEventListener("abort", finish, { once: true });
+      let first = true;
       const frame = (now: number) => {
         if (!running) return;
+        if (!frozen && !first) {
+          frames++;
+          realMs += now - last;
+        }
+        first = false;
         // cap the step so a stalled tab does not jump straight to the end
         if (!frozen) elapsed += Math.min(250, now - last);
         last = now;
@@ -197,6 +253,16 @@ export function createEffectHost(canvas: HTMLCanvasElement): EffectHost | null {
 
   return {
     run,
+    probe,
+    release() {
+      if (!running) hide();
+    },
+    get slow() {
+      return slow;
+    },
+    get lastFps() {
+      return lastFps;
+    },
     setFrozen(f: boolean) {
       frozen = f;
     },

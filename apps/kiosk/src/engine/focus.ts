@@ -55,10 +55,12 @@ export class FocusHost {
       <figure class="k-focus-print"><img alt=""><div class="k-bigheart" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="${HEART}"/></svg></div></figure>
       <aside class="k-panel" role="dialog" aria-modal="true" aria-label="${escapeHtml(t("focus.label"))}">
         <div class="k-panel-top">
-          <div class="k-kicker" data-k="kicker"></div>
+          <div class="k-head">
+            <div class="k-kicker" data-k="kicker"></div>
+            <div class="k-title" data-k="title"></div>
+          </div>
           <button class="k-close" type="button" data-k="close"><span>${escapeHtml(t("action.close"))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
-        <div class="k-title" data-k="title"></div>
         <div class="k-meta" data-k="meta"></div>
         <div class="k-likes" data-k="likes">
           <button class="k-like" type="button" aria-pressed="false" data-k="like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg><span></span></button>
@@ -250,13 +252,14 @@ export class FocusHost {
     let pr: { x: number; y: number; w: number; h: number };
     let pn: { x: number; y: number; w: number; h: number };
     if (land) {
-      const pw = Math.round(Math.min(500, Math.max(330, W * 0.4)));
+      const pw = Math.round(Math.min(520, Math.max(340, W * 0.37)));
       pn = { x: W - pad - pw, y: pad, w: pw, h: H - 2 * pad };
       pr = { x: pad, y: pad, w: W - 3 * pad - pw, h: H - 2 * pad };
     } else {
-      const ph = Math.round(Math.min(H - 150, Math.max(H * 0.58, 340)));
-      pn = { x: pad, y: H - pad - ph, w: W - 2 * pad, h: ph };
-      pr = { x: pad, y: pad, w: W - 2 * pad, h: H - 3 * pad - ph };
+      // bottom sheet: the photo keeps the top of the frame, the panel is its own full-width surface
+      const ph = Math.round(Math.min(H - 170, Math.max(H * 0.55, 360)));
+      pn = { x: 0, y: H - ph, w: W, h: ph };
+      pr = { x: pad, y: pad, w: W - 2 * pad, h: H - ph - pad * 1.6 };
     }
     const m = Math.round(Math.max(8, 16 * u));
     let iw = pr.w - 2 * m;

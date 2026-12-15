@@ -190,8 +190,8 @@ function wallLabel(photos: FramePhoto[], m: Metrics, e: EngineServices): { html:
   const title = dateSpan(photos, e);
   if (!title) return null;
   const sub = labelSub(photos, e);
-  const fsT = m.label * 1.35;
-  const fsS = Math.max(17, m.label);
+  const fsT = m.label * 1.5;
+  const fsS = Math.max(19, m.label * 1.05);
   const w = Math.min(Math.max(title.length * fsT * 0.48, (sub?.length ?? 0) * fsS * 0.56) + 8, 440 * m.u + 40, m.box.w);
   const h = Math.ceil(m.label * 0.45 + 1 + fsT * 1.15 + (sub ? fsS * 1.35 + m.label * 0.3 : 0));
   return { html: `<div class="gv-lt">${esc(title)}</div>${sub ? `<div class="gv-ls">${esc(sub)}</div>` : ""}`, w, h };
@@ -274,7 +274,7 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
     const lab = caps ? wallLabel(plan.photos, m, e) : null;
     const lgap = Math.round(m.label * 0.9);
     const box = lab ? { ...m.box, h: m.box.h - lab.h - lgap } : m.box;
-    const items = layoutSalon(plan.photos, box, m.portrait ? true : m.narrow ? "auto" : false, { weight, breath: plan.photos.length <= 3 ? 0.92 : 0.97 });
+    const items = layoutSalon(plan.photos, box, m.portrait ? true : m.narrow ? "auto" : false, { weight, breath: plan.photos.length <= 3 ? 0.92 : 0.97, align: lab ? "base" : "centre" });
     recentre(items, m, lab ? lab.h + lgap : 0);
     for (const it of items) add(it, sc.el);
     if (lab && items.length) {
@@ -293,7 +293,8 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
     const lgap = Math.round(m.label * 0.9);
     // same label system as the salon: one plate centred under the whole pair
     const mp = lab ? { ...m, box: { ...m.box, h: m.box.h - lab.h - lgap } } : m;
-    const items = layoutPair(lead, comp, mp, { side: data.lead ?? "left", align: data.align ?? "top" });
+    // shared baseline: both prints stand on one line, the wall label hangs under that line
+    const items = layoutPair(lead, comp, mp, { side: data.lead ?? "left", align: "bottom" });
     recentre(items, m, lab ? lab.h + lgap : 0);
     for (const it of items) add(it, sc.el);
     if (lab) {
@@ -389,7 +390,7 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
         ? e.t("onThisDay.ledeOneYear", { count: plan.photos.length, year: from })
         : e.t("onThisDay.lede", { count: plan.photos.length, from, to });
     const fs = Math.min(98 * m.u + 8, L.title.w * 0.2, m.narrow ? L.title.h * 0.3 : 999);
-    addText(
+    const titleEl = addText(
       textBox(
         "gv-otd-title",
         L.title,
@@ -399,6 +400,8 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
       ),
       L.titleInPan ? pan : sc.el,
     );
+    // tall frames: the title sits on the row below it (no gap inside its box)
+    if (m.narrow) titleEl.style.justifyContent = "flex-end";
     for (const l of L.labels) {
       addText(
         textBox(

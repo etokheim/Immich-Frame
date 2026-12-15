@@ -146,6 +146,11 @@ for (const vp of viewports) {
       rec.fps.push(m);
       await sleep(600);
     }
+    // adaptive guard: did the effect overlay mark this device slow (idle probe or a < 24 fps run)?
+    rec.fx = await page.evaluate(() => {
+      const f = window.H.kiosk.debug.effects;
+      return f ? { slow: f.slow, lastFps: f.lastFps } : null;
+    });
   }
 
   // 4) focus mode e2e against the mocked API
@@ -242,7 +247,8 @@ for (const vp of viewports) {
   await ctx.close();
   const fpsTxt = rec.fps.map((f) => `${f.hint}:${f.fps}`).join(" ");
   const bad = Object.entries(rec.checks).filter(([, v]) => v !== "ok").length;
-  console.log(`${vp.name}: ${rec.shots.length} shots, ${bad} with check findings, ${rec.errors.length} console errors, fps ${fpsTxt}, e2e ${rec.e2e.steps?.filter((s) => s.ok).length}/${rec.e2e.steps?.length}`);
+  const fxTxt = rec.fx ? ` (blekk run ${rec.fx.lastFps} fps, guard ${rec.fx.slow ? "on → lyssveip" : "off"})` : "";
+  console.log(`${vp.name}: ${rec.shots.length} shots, ${bad} with check findings, ${rec.errors.length} console errors, fps ${fpsTxt}${fxTxt}, e2e ${rec.e2e.steps?.filter((s) => s.ok).length}/${rec.e2e.steps?.length}`);
 }
 
 summary.finishedAt = new Date().toISOString();

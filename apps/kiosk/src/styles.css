@@ -111,9 +111,10 @@ body {
   display: flex;
   align-items: center;
   gap: 0.85em;
-  padding: 0.6em 0.75em 0.6em 0.6em;
-  font-size: clamp(16px, 1.6vw, 24px);
-  background: var(--chrome-bg);
+  padding: 0.65em 0.9em 0.65em 0.65em;
+  font-size: clamp(19px, 2vw, 28px);
+  background: var(--chrome-toast-bg, var(--chrome-bg));
+  border-left: 3px solid var(--chrome-accent);
   color: var(--chrome-fg);
   border-radius: var(--chrome-radius);
   box-shadow: var(--chrome-shadow);
@@ -133,7 +134,7 @@ body {
   font-weight: 400;
 }
 .k-ts {
-  font: 600 max(13.5px, 0.62em) / 1.4 var(--chrome-font);
+  font: 600 max(15px, 0.66em) / 1.4 var(--chrome-font);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--chrome-accent);
@@ -257,9 +258,9 @@ body {
   position: absolute;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: clamp(14px, 2vw, 24px);
-  background: var(--chrome-bg);
+  gap: 14px;
+  padding: clamp(16px, 2.4vw, 32px) clamp(18px, 2.6vw, 34px);
+  background: var(--chrome-panel-bg, var(--chrome-bg));
   color: var(--chrome-fg);
   border-radius: var(--chrome-radius);
   box-shadow: var(--chrome-shadow);
@@ -276,19 +277,30 @@ body {
   border: 0;
   cursor: pointer;
 }
+/* bottom sheet (portrait and small frames): full width, anchored to the bottom edge, its own surface */
+.k-panel[data-side="bottom"] {
+  border-radius: calc(var(--chrome-radius) * 3) calc(var(--chrome-radius) * 3) 0 0;
+  box-shadow: 0 -1px 0 var(--chrome-line), 0 -18px 40px -24px rgba(40, 28, 16, 0.45);
+}
 .k-panel-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  margin: -4px -4px 0 0;
+  gap: 16px;
+}
+.k-head {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .k-kicker {
   min-width: 0;
-  font: 600 13px/1.3 var(--chrome-font);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--chrome-muted);
+  font: italic 500 clamp(18px, 1.7vw, 22px) / 1.25 var(--chrome-font-display);
+  color: var(--chrome-accent);
+}
+.k-kicker:empty {
+  display: none;
 }
 .k-close {
   flex: none;
@@ -297,41 +309,39 @@ body {
   gap: 8px;
   min-height: 48px;
   min-width: 48px;
-  padding: 0 18px !important;
-  border-radius: 999px;
+  padding: 0 16px !important;
+  border-radius: var(--chrome-control-radius, 999px);
   border: 1px solid var(--chrome-line) !important;
-  background: var(--chrome-field) !important;
-  font: 500 16px/1 var(--chrome-font) !important;
+  background: transparent !important;
+  font: 500 17px/1 var(--chrome-font) !important;
+  color: var(--chrome-muted) !important;
 }
 .k-close svg {
   width: 18px;
   height: 18px;
 }
 .k-title {
-  font: 500 clamp(26px, 2.6vw, 36px) / 1.05 var(--chrome-font-display);
+  font: 500 clamp(30px, 3vw, 44px) / 1.02 var(--chrome-font-display);
   overflow-wrap: anywhere;
 }
 .k-meta {
-  font: 400 15px/1.4 var(--chrome-font);
+  font: 400 17px/1.4 var(--chrome-font);
   color: var(--chrome-muted);
-  margin-top: -6px;
+  margin-top: -4px;
 }
 .k-new {
   display: inline-block;
-  margin-left: 4px;
-  padding: 3px 8px 2px;
-  border-radius: 3px;
-  background: var(--chrome-accent);
-  color: #fff;
-  font: 600 11.5px/1.4 var(--chrome-font);
+  margin-left: 6px;
+  color: var(--chrome-accent);
+  font: 600 13px/1.4 var(--chrome-font);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  vertical-align: 1px;
 }
 .k-likes {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
+  padding-top: 2px;
 }
 .k-like {
   position: relative;
@@ -341,10 +351,10 @@ body {
   gap: 10px;
   min-height: 52px;
   padding: 0 22px 0 16px !important;
-  border-radius: 999px;
+  border-radius: var(--chrome-control-radius, 999px);
   background: var(--chrome-field) !important;
   border: 1px solid var(--chrome-line) !important;
-  font: 600 17px/1 var(--chrome-font) !important;
+  font: 600 18px/1 var(--chrome-font) !important;
 }
 .k-like svg {
   width: 26px;
@@ -355,7 +365,7 @@ body {
   overflow: visible;
 }
 .k-like.on {
-  background: color-mix(in srgb, var(--chrome-like) 10%, var(--chrome-field)) !important;
+  background: color-mix(in srgb, var(--chrome-like) 8%, var(--chrome-field)) !important;
   border-color: color-mix(in srgb, var(--chrome-like) 40%, transparent) !important;
   color: var(--chrome-like);
 }
@@ -385,18 +395,21 @@ body {
   pointer-events: none;
 }
 .k-liketext {
-  font: 400 15.5px/1.35 var(--chrome-font);
+  font: italic 500 19px/1.3 var(--chrome-font-display);
   color: var(--chrome-muted);
   min-width: 0;
 }
+/* the thread: newest comments sit just above the reply controls; a hairline separates each one */
 .k-thread {
   position: relative;
   flex: 1 1 auto !important;
+  display: flex;
+  flex-direction: column;
   min-height: 72px;
   overflow-y: auto;
   overscroll-behavior: contain;
   border-top: 1px solid var(--chrome-line);
-  padding-top: 12px;
+  padding-top: 4px;
   scrollbar-width: thin;
 }
 .k-thread.scrolled {
@@ -405,35 +418,40 @@ body {
 }
 .k-comments {
   list-style: none;
-  margin: 0;
+  margin: auto 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 .k-comments li {
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: baseline;
+  padding: 12px 0;
+}
+.k-comments li + li {
+  border-top: 1px solid var(--chrome-line);
 }
 .k-comments .k-av {
+  display: var(--chrome-comment-avatar, inline-grid);
   font-size: 14px;
+  align-self: flex-start;
 }
 .k-cn {
-  font: 600 15px/1.3 var(--chrome-font);
+  font: 600 16px/1.3 var(--chrome-font);
 }
 .k-cn span {
   font-weight: 400;
   color: var(--chrome-muted);
-  margin-left: 0.5em;
+  margin-left: 0.6em;
 }
 .k-ct {
-  font: 400 17px/1.4 var(--chrome-font);
-  margin-top: 2px;
+  font: 400 19px/1.4 var(--chrome-font);
+  margin-top: 3px;
   overflow-wrap: anywhere;
 }
 .k-empty {
-  font: italic 500 19px/1.3 var(--chrome-font-display);
+  font: italic 500 21px/1.3 var(--chrome-font-display);
   color: var(--chrome-muted);
 }
 .k-chips {
@@ -446,10 +464,10 @@ body {
   min-height: 48px;
   min-width: 52px;
   padding: 0 16px !important;
-  border-radius: 999px;
+  border-radius: var(--chrome-control-radius, 999px);
   background: var(--chrome-chip) !important;
   border: 1px solid var(--chrome-line) !important;
-  font: 500 16px/1 var(--chrome-font) !important;
+  font: 500 17px/1 var(--chrome-font) !important;
   white-space: nowrap;
 }
 .k-chip:active,
@@ -465,15 +483,19 @@ body {
 .k-compose input {
   flex: 1;
   min-width: 0;
-  height: 52px;
-  border-radius: 999px;
+  height: 58px;
+  border-radius: var(--chrome-control-radius, 999px);
   border: 1px solid var(--chrome-line);
   background: var(--chrome-field);
-  padding: 0 20px;
-  font: 400 17px/1 var(--chrome-font);
+  padding: 0 18px;
+  font: 400 19px/1 var(--chrome-font);
   color: var(--chrome-fg);
   outline: none;
   user-select: text;
+}
+.k-compose input::placeholder {
+  color: var(--chrome-muted);
+  opacity: 0.85;
 }
 .k-compose input:focus {
   border-color: var(--chrome-accent);
@@ -481,61 +503,77 @@ body {
 }
 .k-send {
   flex: none;
-  height: 52px;
+  height: 58px;
   min-width: 48px;
-  padding: 0 24px !important;
-  border-radius: 999px;
-  background: var(--chrome-fg) !important;
-  color: var(--chrome-bg) !important;
-  font: 600 16px/1 var(--chrome-font) !important;
+  padding: 0 26px !important;
+  border-radius: var(--chrome-control-radius, 999px);
+  background: var(--chrome-accent) !important;
+  color: #fff !important;
+  font: 600 18px/1 var(--chrome-font) !important;
 }
 .k-send:disabled {
-  opacity: 0.35;
+  opacity: 0.4;
   cursor: default;
 }
 .k-off {
   margin: 8px 0 0;
-  font: italic 500 19px/1.35 var(--chrome-font-display);
+  font: italic 500 21px/1.35 var(--chrome-font-display);
   color: var(--chrome-muted);
 }
 /* compact: short panels (860×560 sheets, 560×560) keep every control visible; the thread shrinks */
 .k-panel.compact {
-  gap: 9px;
+  gap: 10px;
 }
 .k-panel.compact .k-title {
-  font-size: 24px;
+  font-size: 28px;
+}
+.k-panel.compact .k-kicker {
+  font-size: 18px;
 }
 .k-panel.compact .k-meta {
-  font-size: 14px;
-  margin-top: -4px;
+  font-size: 16px;
+  margin-top: -2px;
 }
 .k-panel.compact .k-like {
   min-height: 48px;
 }
 .k-panel.compact .k-chip {
   padding: 0 13px !important;
-  font-size: 15px !important;
+  font-size: 16px !important;
 }
 .k-panel.compact .k-compose input,
 .k-panel.compact .k-send {
-  height: 48px;
+  height: 52px;
 }
 .k-panel.compact .k-thread {
   min-height: 60px;
+}
+.k-panel.compact .k-ct {
+  font-size: 18px;
+}
+.k-panel.tight {
+  gap: 9px;
 }
 .k-panel.tight .k-meta {
   display: none;
 }
 .k-panel.tight .k-title {
-  font-size: 21px;
+  font-size: 25px;
+}
+.k-panel.tight .k-head {
+  gap: 2px;
 }
 .k-panel.tight .k-chips {
   flex-wrap: nowrap;
   gap: 6px;
+  overflow: hidden;
 }
 .k-panel.tight .k-chip {
-  padding: 0 10px !important;
-  font-size: 14.5px !important;
+  padding: 0 11px !important;
+  font-size: 15.5px !important;
+}
+.k-panel.tight .k-liketext {
+  font-size: 17px;
 }
 
 /* dev controls (only with ?dev) */

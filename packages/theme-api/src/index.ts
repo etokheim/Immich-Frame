@@ -136,6 +136,20 @@ export interface EngineServices {
 export interface EffectOverlay {
   /** Runs a full-screen effect pass; the theme supplies a fragment shader with the engine's uniforms. */
   run(effect: EffectSpec, signal?: AbortSignal): Promise<void>;
+  /**
+   * Sticky for the session: a run (or the probe) measured fewer than ~24 frames per second. Themes should
+   * pick a DOM-only transition from then on instead of their WebGL effect.
+   */
+  readonly slow?: boolean;
+  /** Frames per second measured over the last completed run (null before the first run). */
+  readonly lastFps?: number | null;
+  /**
+   * Time a few frames of `fragment` at the resolution a run would use (blocking; call it while the wall
+   * is idle). Returns the measured ms per frame and marks the overlay `slow` when it is too slow.
+   */
+  probe?(fragment: string, resolution?: number): number | null;
+  /** Hide a canvas kept on screen by `hold` (no-op while a run is in progress). */
+  release?(): void;
 }
 
 export interface EffectSpec {
@@ -155,6 +169,13 @@ export interface EffectSpec {
   /** Called after every drawn frame with u_t, so DOM can follow the effect's real progress. */
   onFrame?: (t: number) => void;
   midpoint?: number;
+  /** Backing-store scale relative to the engine default (≤ 1; a soft wash looks the same at 0.5). */
+  resolution?: number;
+  /**
+   * Keep the final frame on screen after a complete run (e.g. paper that stays while a card shows) until
+   * the next run starts or release() is called. Aborted runs are always cleared.
+   */
+  hold?: boolean;
 }
 
 export interface ThemeContext {
