@@ -17,6 +17,13 @@ export function haSchemeMessage(e: { origin: string; data: unknown }, allowed: r
   return d.scheme === "dark" || d.scheme === "light" ? d.scheme : null;
 }
 
+export function haScreenPausedMessage(e: Pick<MessageEvent, "source" | "origin" | "data">,
+                                      parent: Window, allowed: readonly string[]): boolean | null {
+  if (e.source !== parent || !allowed.includes(e.origin)) return null;
+  const d = e.data as { type?: unknown; paused?: unknown } | null;
+  return d?.type === "immich-family-frame:screen-pause" && typeof d.paused === "boolean" ? d.paused : null;
+}
+
 /**
  * Home Assistant control state (decision 0010). Seeded from the persisted `KioskConfig.overrides` at boot
  * and updated by control commands; pure so it can be unit-tested without a DOM.

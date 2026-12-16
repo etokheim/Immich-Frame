@@ -5,7 +5,7 @@ import type { KioskApi } from "./api.js";
 import { ApiError } from "./api.js";
 import { StateHost, ToastHost } from "./engine/chrome.js";
 import { Director, type DirectorState } from "./engine/director.js";
-import { ControlState, haSchemeMessage, statusReport } from "./engine/control.js";
+import { ControlState, haSchemeMessage, haScreenPausedMessage, statusReport } from "./engine/control.js";
 import { createEffectHost, type EffectHost } from "./engine/effects.js";
 import { createGLHost, type GLHost } from "./engine/gl.js";
 import { FocusHost } from "./engine/focus.js";
@@ -514,7 +514,15 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
 
   // postMessage: HA dark mode from the dashboard's origin; unsaved settings from the admin preview.
   const haOrigins = config.haOrigins ?? [];
+  const screenParent = !o.preview && typeof window !== "undefined" && window.parent !== window ? window.parent : null;
   const onMessage = (e: MessageEvent) => {
+    const screenPaused = screenParent ? haScreenPausedMessage(e, screenParent, haOrigins) : null;
+    if (screenPaused !== null) {
+      // A screen wake must not undo a manual or frame-wide pause.
+      if (screenPaused) director.pause("screen");
+      else director.resume("screen");
+      return;
+    }
     const scheme = haSchemeMessage(e, haOrigins);
     if (scheme) {
       ctl.haScheme = scheme;
@@ -535,6 +543,10 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     if (was !== evening) director.replanAtNextScene();
   };
   if (typeof window !== "undefined") window.addEventListener("message", onMessage);
+  // The parent's earlier posts may have landed before config finished loading.
+  for (const origin of haOrigins) {
+    screenParent?.postMessage({ type: "immich-family-frame:screen-pause-ready" }, origin);
+  }
   // The admin answers "ready" with its (possibly unsaved) settings; wait briefly so the first chapter
   // already uses them.
   let previewSettled: Promise<void> = Promise.resolve();

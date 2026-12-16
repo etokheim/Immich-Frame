@@ -5,7 +5,7 @@ import { ApiError, type KioskApi } from "../api.js";
 /** Base hold per scene at dwell weight 1 (ms). */
 export const TEMPO_MS: Record<Tempo, number> = { roleg: 13000, normal: 9000, livleg: 6000 };
 
-export type PauseReason = "user" | "control" | "focus" | "hidden" | "overview";
+export type PauseReason = "user" | "control" | "focus" | "hidden" | "overview" | "screen";
 
 /** Scenes kept for `prev()` (plans, not DOM). */
 export const BACK_HISTORY = 24;

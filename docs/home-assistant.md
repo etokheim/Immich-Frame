@@ -260,6 +260,19 @@ The contract for a dashboard or card (for example the Heim dashboard strategy) h
 
 The switch to or from the evening theme happens at the next chapter boundary; dimming changes at once. The frame reports the evening state it resolved in its status (`evening` in the state endpoint below). **Følg eininga** works the same way without HA, using the display device's own dark-mode setting.
 
+## Pause only an embedded display
+
+An allowlisted Home Assistant parent can pause an individual iframe without changing the frame-wide override. After installing its listener, the kiosk sends `{type: "immich-family-frame:screen-pause-ready"}` to the configured HA origins. The parent should check that the message came from its iframe window and exact frame origin, then send its current pause state and update it only on changes:
+
+```js
+iframe.contentWindow.postMessage(
+  { type: "immich-family-frame:screen-pause", paused: true },
+  "https://frame.example.org",
+);
+```
+
+Send `paused: false` when no local pause condition remains. Only the actual, allowlisted parent can issue this command. It pauses slideshow timing and animations in place, without navigating or replacing the iframe. It does not write the frame-wide pause flag or clear a separate manual pause, and it does not affect other displays or the admin preview.
+
 ## HTTP contract
 
 Use `Authorization: Bearer <controlToken>` on both endpoints; the display URL token and the admin session cookie don't authorize either. `POST /api/control/{frameId}` accepts the JSON payloads shown above with `Content-Type: application/json`. A `204` means the server accepted the command and dispatched it to connected displays; it is not an acknowledgement from a display. Pause/resume, evening, theme and dim update persisted overrides even if no displays are connected. Next, show-new and reload are live-only and aren't queued. Expect `400` for invalid JSON or values, `401` for missing or wrong credentials, `403` for a rejected browser origin, and `429` with `Retry-After` when rate limited (30 command attempts per minute per authenticated frame, 120 combined requests per minute per IP).

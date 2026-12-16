@@ -68,7 +68,8 @@ function client(origin: string, key?: string) {
 type Activity = components['schemas']['ActivityResponseDto'];
 type Frame = {id:string; displayToken:string; controlToken:string; displayUrl:string; settings:typeof DEFAULT_FRAME_SETTINGS};
 
-export async function provision(live: boolean, options: { offlineOps?: boolean } = {}) {
+export async function provision(live: boolean, options: { offlineOps?: boolean; haOrigin?: string } = {}) {
+  const { haOrigin } = options;
   // The live target comes from LIVE_IMMICH_URL / LIVE_IMMICH_ALBUM_ID; the external fixture manifest must agree.
   const fixtures = process.env.LIVE_FIXTURES_DIR ?? join(homedir(),'src','immich-frame-fixtures');
   const albumId = live ? liveAlbum : ALBUM;
@@ -104,6 +105,7 @@ export async function provision(live: boolean, options: { offlineOps?: boolean }
       ...(kioskDist ? {KIOSK_DIST:kioskDist,IMAGE_CACHE_MB:'0'} : {}),
       NODE_ENV:'production', HOST:'127.0.0.1', PORT:'0', DATA_DIR:dir, APP_SECRET:secret(),
       IMMICH_URL:upstream, IMMICH_ALBUM_IDS:albumId, ACTIVITY_POLL_MS:String(live ? 60_000 : activityPollMs),
+      ...(haOrigin ? { HA_ORIGIN: haOrigin } : {}),
     }, /^Frame server listening on port (\d+)$/);
     cleanups.push(server.stop);
     const call = client(server.origin);
