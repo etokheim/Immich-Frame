@@ -420,7 +420,9 @@ function buildSceneInner(plan: ScenePlan, m: Metrics, env: BuildEnv): GvScene {
       groupsMap.get(y)!.push(p);
     }
     const groups: OtdGroup[] = [...groupsMap.entries()].map(([years, photos]) => ({ years, photos }));
-    const L = layoutOtd(groups, m, env.settings.motion === "full");
+    // year label (.gv-gy): italic serif at max(19 px, 28 px × u); ≈ 0.47 em per glyph, plus a margin
+    const gyFs = Math.max(19, 28 * m.u);
+    const L = layoutOtd(groups, m, env.settings.motion === "full", (y) => e.yearsAgoLabel(y).length * gyFs * 0.47 + 6);
     const pan = document.createElement("div");
     pan.className = "gv-pan";
     sc.el.appendChild(pan);

@@ -180,14 +180,25 @@ describe("layouts fit every target viewport", () => {
           for (const [it, d] of [[items[0]!, da!], [items[1]!, db!]] as const) {
             expect(inside({ x: it.cx - d.w / 2, y: it.cy - d.h / 2, w: d.w, h: d.h }, W, H)).toBe(true);
           }
-          // the companion is clearly smaller than the lead
+          // the companion is clearly smaller than the lead, but never a postage stamp beside it
           expect(db!.w * db!.h).toBeLessThan(da!.w * da!.h * 0.8);
+          expect(db!.w * db!.h).toBeGreaterThan(da!.w * da!.h * 0.4);
         }
       }
       const intro = layoutIntro(mixed(5), m);
       expect(inside(intro.text, W, H)).toBe(true);
-      const otd = layoutOtd([{ years: 1, photos: mixed(3) }, { years: 5, photos: mixed(2) }, { years: 9, photos: mixed(4) }], m, true);
+      const labelW = (y: number) => `For ${y} år sidan`.length * 28 * m.u * 0.47 + 6;
+      const otd = layoutOtd([{ years: 1, photos: mixed(3) }, { years: 5, photos: mixed(2) }, { years: 9, photos: mixed(4) }], m, true, labelW);
       expect(otd.items).toHaveLength(9);
+      // the frame edge never cuts a year label mid-word, nor an older year's print to a sliver (< 30 %)
+      for (const l of otd.labels) expect(l.x >= W || l.x + labelW(l.years) <= W - 4).toBe(true);
+      for (const it of otd.items.slice(3)) {
+        const d = dims(it.photo, it.S);
+        const x = it.cx - d.w / 2;
+        if (x < W && x + d.w > W) expect((W - x) / d.w).toBeGreaterThanOrEqual(0.3);
+      }
+      // tall and square frames: the latest year's lead print hangs whole
+      if (m.narrow) expect(otd.items[0]!.cx + dims(otd.items[0]!.photo, otd.items[0]!.S).w / 2).toBeLessThanOrEqual(W);
       // captions are at least 16 px everywhere
       expect(m.label).toBeGreaterThanOrEqual(16);
     });
