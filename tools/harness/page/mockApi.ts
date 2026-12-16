@@ -16,6 +16,8 @@ import type {
   FramePhoto,
   FrameStatusReport,
   KioskConfig,
+  KioskDevice,
+  UpdateDeviceRequest,
   NotificationList,
   OverviewPhoto,
   ProgrammePage,
@@ -23,6 +25,7 @@ import type {
   ShownReport,
   TimelinePage,
 } from "@frame/shared";
+import { patchOverrides } from "@frame/shared";
 import type { KioskApi, EventStreamHandle } from "@frame/kiosk";
 import { chapters as allChapters, photos, seedActivity, newActivity, TODAY, USERS } from "./fixtures.js";
 
@@ -51,9 +54,25 @@ export class MockApi implements KioskApi {
     return new Promise((_, reject) => setTimeout(() => reject(new TypeError("Failed to fetch")), this.latencyMs));
   }
 
-  config() {
+  /** Device records by id (decision 0019): the mock keeps them like the server. */
+  devices = new Map<string, KioskDevice>();
+  deviceLog: Array<{ id: string; req: UpdateDeviceRequest }> = [];
+
+  config(deviceId?: string | null) {
     this.calls.push("config");
-    return this.delay(this.cfg);
+    if (!deviceId) return this.delay(this.cfg);
+    if (!this.devices.has(deviceId)) this.devices.set(deviceId, { id: deviceId, name: `Eining ${this.devices.size + 1}`, overrides: {}, updatedAt: new Date(0).toISOString() });
+    return this.delay({ ...this.cfg, device: this.devices.get(deviceId)! });
+  }
+
+  async updateDevice(id: string, req: UpdateDeviceRequest): Promise<KioskDevice> {
+    this.deviceLog.push({ id, req });
+    const cur = this.devices.get(id) ?? { id, name: `Eining ${this.devices.size + 1}`, overrides: {}, updatedAt: new Date(0).toISOString() };
+    const next: KioskDevice = { ...cur, name: req.name ?? cur.name, overrides: req.overrides ? patchOverrides(cur.overrides, req.overrides) : cur.overrides, updatedAt: new Date().toISOString() };
+    this.devices.set(id, next);
+    await this.delay(undefined);
+    for (const l of this.listeners) l({ type: "device", device: next });
+    return structuredClone(next);
   }
 
   programme(after: string | null, count: number): Promise<ProgrammePage> {

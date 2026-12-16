@@ -49,8 +49,7 @@ export interface OverviewDeps {
   isFocusOpen(): boolean;
   closeFocus(): Promise<void>;
   /**
-   * Per-device settings (decision 0020 leaves the slot): when set, a gear button in the header calls it.
-   * Omitted until the settings page exists, so the header never shows a dead button.
+   * Open this device’s settings page (decision 0019) from the overview header.
    */
   openSettings?: () => void;
   /** A photo was shown on the frame again from «Skjulte». */
@@ -382,7 +381,8 @@ export class OverviewHost {
     const strip = this.q("recent");
     strip.addEventListener("scroll", () => { touch(); this.syncStrip(); }, { passive: true });
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.open_ && !this.d.isFocusOpen()) void this.close();
+      // the settings page on top closes first
+      if (e.key === "Escape" && this.open_ && !this.d.isFocusOpen() && !("settings" in this.d.root.dataset)) void this.close();
     });
   }
 

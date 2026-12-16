@@ -140,11 +140,13 @@ async function signIn(page: Page) {
 }
 async function loadedPhotos(target: Page | import('playwright').Frame, min: number) {
   await target.waitForFunction(n => {
-    // Galleriveggen prints, or [data-print] prints of a content-matched theme (a birthday or Christmas
-    // chapter on today's real clock goes to Bursdag/Jul)
-    const ids = new Set(Array.from(document.querySelectorAll<HTMLImageElement>('.gv-print[data-id] img, [data-print][data-id] img'))
+    // A holiday or birthday can content-match on the live clock; use the theme API's print markers.
+    const ids = new Set(Array.from(document.querySelectorAll<HTMLImageElement>('[data-id] img, [data-print] img'))
       .filter(img => img.naturalWidth > 0 && img.getBoundingClientRect().width > 0)
-      .map(img => img.closest<HTMLElement>('.gv-print, [data-print]')?.dataset.id));
+      .flatMap(img => {
+        const id = img.closest<HTMLElement>('[data-id]')?.dataset.id;
+        return id ? [id] : [];
+      }));
     return ids.size >= n && !document.querySelector('.k-state:not([hidden])');
   },min,{timeout:30_000});
 }
@@ -552,6 +554,45 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     await hidden.locator(`[data-asset="${first}"]`).waitFor({state:'detached'});
     assert.equal(await hidden.locator('.hidden-list .thumb').count(),1);
 
+    // «Einingar» (decision 0019): a browser registers via GET /config?device=, the preview never does;
+    // the admin edits its overrides and name without touching the shared settings.
+    const deviceId = 'e2e-device-0001';
+    assert.equal((await page.request.get(`${kiosk}/config?device=${deviceId}`,{headers:{'X-Frame-Preview':'1'}})).status(),200);
+    assert.equal((await (await page.request.get(`${origin}/api/frames/${hytta}/devices`)).json() as unknown[]).length,0,'the preview is not a device');
+    const registered = await (await page.request.get(`${kiosk}/config?device=${deviceId}`)).json() as {device?:{id:string; name:string; overrides:object}};
+    assert.deepEqual([registered.device?.id, registered.device?.name, registered.device?.overrides],[deviceId,'Eining 1',{}]);
+    assert.equal((await page.request.get(`${kiosk}/config?device=bad id`)).status(),400);
+    assert.equal((await page.request.post(`${kiosk}/status`,{data:{viewport:{width:1280,height:800,dpr:1.5},themeId:'stille',chapterId:null,
+      visibleAssetIds:[],fps:60,userAgent:'e2e',evening:true,deviceId,scheme:'dark'}})).status(),204);
+    await page.reload();
+    const einingar = page.locator('#einingar');
+    const card = einingar.locator(`[data-device="${deviceId}"]`);
+    await card.getByText('Eining 1',{exact:true}).waitFor();
+    await card.getByText('No: Stille · mørk · kveldsmodus').waitFor();
+    await card.getByText('Følgjer standarden').waitFor();
+    await card.getByRole('button',{name:'Endre val'}).click();
+    const tempo = card.locator('[data-field="tempo"]');
+    const inheritTempo = tempo.getByRole('radio',{name:/^Standard \(/});
+    assert.equal(await inheritTempo.getAttribute('aria-checked'),'true');
+    await card.locator('[data-field="appearance"]').getByRole('radio',{name:'Alltid mørk',exact:true}).click();
+    await card.getByText('Eitt val er endra på denne eininga').waitFor();
+    await tempo.getByRole('radio',{name:'Roleg',exact:true}).click();
+    await card.getByText('2 val er endra på denne eininga').waitFor();
+    await card.getByLabel('Namn').fill('Stova');
+    await card.getByRole('button',{name:'Lagre namn'}).click();
+    await card.getByText('Stova',{exact:true}).waitFor();
+    const listed = await (await page.request.get(`${origin}/api/frames/${hytta}/devices`)).json() as {name:string; overrides:object}[];
+    assert.deepEqual(listed.map(d => [d.name,d.overrides]),[['Stova',{appearance:'dark',tempo:'roleg'}]]);
+    const kioskView = await (await page.request.get(`${kiosk}/config?device=${deviceId}`)).json() as {device:{name:string; overrides:object}; settings:{appearance:{mode:string}; tempo:string}};
+    assert.deepEqual([kioskView.device.name,kioskView.device.overrides,kioskView.settings.tempo],['Stova',{appearance:'dark',tempo:'roleg'},'normal']);
+    await elShot(page,'#einingar','23-devices');
+    // «Standard» clears one override
+    await inheritTempo.click();
+    await card.getByText('Eitt val er endra på denne eininga').waitFor();
+    // the frame's latest report is the real screen again (the collapse check below reads it)
+    assert.equal((await page.request.post(`${kiosk}/status`,{data:{viewport:{width:1480,height:1040,dpr:1},themeId:'galleriveggen',chapterId:null,
+      visibleAssetIds:[second,third],fps:58,userAgent:'e2e',evening:false}})).status(),204);
+
     // Revisiting a set-up frame: settled sections are folded to one-line summaries.
     await page.reload();
     const immichHead = page.locator('#immich .step-summary');
@@ -587,6 +628,9 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     await device.press('ArrowRight');
     assert.ok(await evening.getByRole('radio',{name:'Følg Home Assistant'}).evaluate(el => el === document.activeElement));
     await tema.getByText('Kveldsmodus når Home Assistant er i mørk modus').waitFor();
+    await tema.locator('.appearance-mode').getByRole('radio',{name:'Alltid mørk'}).click();
+    await tema.getByText('Alltid den mørke varianten.').waitFor();
+    await tema.locator('.appearance-mode').getByRole('radio',{name:'Tidsplan'}).click();
     await tema.locator('input[type=range]').fill('50');
     const skjerm = page.locator('#skjerm');
     // Day first: the e2e clock is real time, and Galleriveggen is what loadedPhotos understands.
@@ -598,17 +642,26 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     await skjerm.getByText('Viser endringane i «Tema og visning» som ikkje er lagra enno.').waitFor();
     const inner = configRequest.frame();
     await loadedPhotos(inner,1);
+    // «Kveld» previews the dark variant with dimmed photos: a dark wall gets no overlay, the photos 50 %
     await skjerm.getByRole('radio',{name:'Kveld',exact:true}).click();
-    await inner.waitForFunction(() => document.querySelector<HTMLElement>('.k-dim')?.style.opacity === '0.5');
+    await inner.waitForFunction(() => {
+      const r = document.querySelector<HTMLElement>('.k-root')!;
+      return r.dataset.scheme === 'dark' && r.style.getPropertyValue('--k-photo-dim') === '0.5' && Number(document.querySelector<HTMLElement>('.k-dim')?.style.opacity) === 0;
+    });
     await skjerm.getByRole('radio',{name:'Dag',exact:true}).click();
-    await inner.waitForFunction(() => Number(document.querySelector<HTMLElement>('.k-dim')?.style.opacity) === 0);
+    // back to day: no dimming, and the light variant unless a dark-only theme (Jul in December) has the wall
+    await inner.waitForFunction(() => {
+      const r = document.querySelector<HTMLElement>('.k-root')!;
+      const darkOnly = ['kino','jul','lysbilete'].includes(document.querySelector<HTMLElement>('.k-theme')?.dataset.theme ?? '');
+      return (darkOnly || r.dataset.scheme === 'light') && !('dimmed' in r.dataset);
+    });
     await skjerm.getByRole('radio',{name:'3:4 ståande'}).click();
     assert.equal(await skjerm.locator('iframe').getAttribute('width'),'768');
     await inner.waitForFunction(() => innerWidth === 768 && innerHeight === 1024);
     await elShot(page,'#skjerm','19-preview-portrait',60_000);
     // Unsaved: the stored settings did not change.
     const stored = await (await page.request.get(`${origin}/api/frames/${hytta}`)).json() as {settings:{evening:{mode:string; dim:number}}};
-    assert.deepEqual([stored.settings.evening.mode,stored.settings.evening.dim],['schedule',0.85]);
+    assert.deepEqual([stored.settings.evening.mode,stored.settings.evening.dim],['schedule',0.8]);
     await tema.getByRole('button',{name:'Angre'}).click();
 
     // Dark mode: system by default, manual choice persists per browser.
@@ -663,6 +716,10 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
       await pg.locator('#skjulte').getByRole('button',{name:'Endre Skjulte bilete'}).click();
       await pg.locator('#skjulte .hidden-list .thumb').first().waitFor();
       await elShot(pg,'#skjulte',`17-hidden-${scheme}`);
+      await pg.locator('#einingar [data-device]').getByRole('button',{name:'Endre val'}).click();
+      await noOverflow(pg);
+      await contrastOk(pg,`phone devices ${scheme}`);
+      await elShot(pg,'#einingar',`23-devices-${scheme}`);
     } finally {
       await small.close();
       assert.deepEqual(errs,[]);

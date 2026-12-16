@@ -1,11 +1,14 @@
-import type { FrameEvent, FramePhoto, FrameSettings, KioskConfig, ControlCommand } from "@frame/shared";
+import type { FrameEvent, FramePhoto, FrameSettings, KioskConfig, ControlCommand, DeviceOverridesPatch, KioskDevice, Scheme } from "@frame/shared";
+import { effectiveSettings, patchOverrides, upgradeSettings } from "@frame/shared";
 import { t } from "@frame/shared/i18n";
 import type { ActivitySummary, ThemeModule, ThemeSettings } from "@frame/theme-api";
 import type { KioskApi } from "./api.js";
 import { ApiError } from "./api.js";
 import { StateHost, ToastHost } from "./engine/chrome.js";
 import { Director, type DirectorState } from "./engine/director.js";
-import { ControlState, haSchemeMessage, haScreenPausedMessage, statusReport } from "./engine/control.js";
+import { ControlState, dimLayers, EVENING_DWELL, haSchemeMessage, haScreenPausedMessage, statusReport } from "./engine/control.js";
+import { loadDevice, mergeDevice, saveDevice, type CachedDevice } from "./engine/device.js";
+import { SettingsHost, timeZoneList } from "./engine/settings.js";
 import { createEffectHost, type EffectHost } from "./engine/effects.js";
 import { createGLHost, type GLHost } from "./engine/gl.js";
 import { FocusHost } from "./engine/focus.js";
@@ -43,6 +46,8 @@ export interface KioskOptions {
   scheme?: "dark" | "light" | null;
   /** Admin preview: accept unsaved settings and a forced day/evening from the same-origin parent. */
   preview?: boolean;
+  /** This browser's device id (decision 0019; `engine/device.ts`). Null/absent: no per-device settings. */
+  deviceId?: string | null;
 }
 
 export interface Kiosk {
@@ -52,6 +57,18 @@ export interface Kiosk {
   toasts: ToastHost;
   nav: NavHost;
   overview: OverviewHost;
+  /** This device's settings page (decision 0019). */
+  settingsPage: SettingsHost;
+  /** This device's record (null without a device id). */
+  device(): KioskDevice | null;
+  /** The settings this device runs with (frame defaults + device overrides). */
+  effective(): FrameSettings;
+  /** Appearance the active theme shows. */
+  scheme(): Scheme;
+  /** Evening mode right now. */
+  evening(): boolean;
+  /** Change this device's overrides (applies at once, then saves). */
+  setOverrides(patch: DeviceOverridesPatch): void;
   notifications: NotificationModel;
   /** Pause/resume this display only (decision 0012). */
   togglePause(): void;
@@ -72,6 +89,8 @@ export interface PreviewMessage {
   settings?: FrameSettings;
   /** true/false forces evening on/off in the preview only; null resolves normally. */
   evening?: boolean | null;
+  /** Forces the light/dark appearance in the preview only; null resolves normally. */
+  scheme?: Scheme | null;
 }
 
 /** Boots the engine inside `root`. Shared by the production entry and the harness. */
@@ -82,7 +101,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
 
   let config: KioskConfig;
   try {
-    config = await o.api.config();
+    config = await o.api.config(o.preview ? null : o.deviceId);
   } catch (err) {
     states.set(err instanceof ApiError && err.unknownFrame ? "unknown_frame" : "error");
     throw err;
@@ -91,10 +110,24 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   const now = () => new Date(clock.now());
   const random = seededRandom(o.seed ?? (Date.now() & 0xffffffff));
 
+  config = { ...config, settings: upgradeSettings(config.settings) };
+  // this device's record (decision 0019): the server's, or the local copy with changes it has not seen yet
+  const deviceId = !o.preview && o.deviceId ? o.deviceId : null;
+  let dev: CachedDevice | null = null;
+  if (deviceId) {
+    dev = mergeDevice(config.device?.id === deviceId ? config.device : undefined, loadDevice(config.frameId));
+    if (!dev || dev.device.id !== deviceId) dev = { device: { id: deviceId, name: "", overrides: {}, updatedAt: new Date(0).toISOString() }, pending: null };
+    saveDevice(config.frameId, dev);
+  }
+  let eff: FrameSettings = effectiveSettings(config.settings, dev?.device.overrides);
+  // what the theme runtime and director see: the frame's config with this device's effective settings
+  let effConfig: KioskConfig = { ...config, settings: eff };
+
   const settings: ThemeSettings = {
-    tempo: config.settings.tempo,
-    motion: config.settings.motion,
-    captions: config.settings.captions,
+    tempo: eff.tempo,
+    motion: eff.motion,
+    captions: eff.captions,
+    scheme: "light",
   };
   stage.root.dataset.motion = settings.motion;
 
@@ -111,6 +144,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       glHost = createGLHost(stage.fx, () => stage.context(), {
         decoded: (p) => images.decoded(p),
         motion: () => settings.motion,
+        brightness: () => photoDim,
         onLost: (lost) => {
           if (lost) stage.root.dataset.glLost = "";
           else delete stage.root.dataset.glLost;
@@ -158,13 +192,17 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   });
 
   // persisted HA overrides (evening, theme, dim) apply from the first scene
-  const ctl = new ControlState(config.overrides, () => config.settings, now);
+  const ctl = new ControlState(config.overrides, () => eff, now);
   // Evening inputs beyond the clock: the device's colour scheme and HA's dark mode (decision 0010).
   const darkQuery = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
   ctl.systemDark = darkQuery ? darkQuery.matches : null;
   ctl.haScheme = o.scheme ?? null;
   const isEvening = () => ctl.isEvening();
   let evening = isEvening();
+  let wanted: Scheme = ctl.wantedScheme();
+  let photoDim = 1;
+  // set once applyDim exists; the runtime calls it when the wall's scheme changes (theme mount)
+  let onSchemeShown: () => void = () => {};
 
   const runtime = new ThemeRuntime({
     stage,
@@ -172,9 +210,11 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     services,
     settings,
     images,
-    config: () => config,
+    config: () => effConfig,
     forcedTheme: () => ctl.forcedTheme,
-    eveningTheme: () => (evening ? config.settings.evening.themeId : null),
+    eveningTheme: () => (evening ? eff.evening.themeId : null),
+    scheme: () => wanted,
+    onScheme: () => onSchemeShown(),
     gl,
     now: () => clock.now(),
   });
@@ -212,8 +252,9 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   const director = new Director({
     api: o.api,
     host: runtime,
-    config,
+    config: effConfig,
     autoplay: o.autoplay !== false,
+    dwellScale: () => (evening ? EVENING_DWELL : 1),
     wallClock: now,
     onTransition,
     onPause: (p) => glHost?.setPaused(p),
@@ -309,9 +350,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     openPhoto: (photo, el) => void focus.open(photo, el),
     isFocusOpen: () => focus.isOpen,
     closeFocus: () => focus.close(),
-    // per-device settings slot (decision 0020): pass a handler here to show the gear button
-    openSettings: undefined,
-    // a photo shown again needs nothing here: the server includes it in the next programme page
+    openSettings: () => openSettings(),
   });
   // interaction inside focus mode keeps an overview underneath it awake
   focus.el.addEventListener("pointerdown", () => overview.touch(), { passive: true });
@@ -351,7 +390,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     chrome: stage.chrome,
     motion,
     hideMs: o.controlsHideMs,
-    canInteract: () => !focus.isOpen && !overview.isOpen && lastState !== "loading" && !!director.current,
+    canInteract: () => !focus.isOpen && !overview.isOpen && !settingsPage.isOpen && lastState !== "loading" && !!director.current,
     isPaused: isUserPaused,
     canGoBack: () => director.canGoBack,
     onNext: () => director.next(),
@@ -392,35 +431,180 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     } else nav.tap();
   });
 
+  // Evening (decision 0019) dims photos and light paper only; on a light wall part of it also darkens the stage.
   const applyDim = () => {
-    const level = ctl.brightness(evening);
-    stage.dim.style.opacity = String(Math.max(0, Math.min(0.9, 1 - level)));
+    const { overlay, photo } = dimLayers(ctl.brightness(evening), runtime.currentId ? runtime.scheme : wanted);
+    stage.dim.style.opacity = String(Math.round(overlay * 1000) / 1000);
+    const changed = Math.abs(photo - photoDim) > 0.0005;
+    photoDim = photo;
+    stage.root.style.setProperty("--k-photo-dim", String(Math.round(photo * 1000) / 1000));
+    if (photo < 0.9995) stage.root.dataset.dimmed = "";
+    else delete stage.root.dataset.dimmed;
+    if (evening) stage.root.dataset.evening = "";
+    else delete stage.root.dataset.evening;
+    if (changed) glHost?.refresh();
   };
-  applyDim();
 
-  const reEvaluateEvening = () => {
+  /** Re-resolve evening and appearance (clock, device scheme, HA scheme, settings changed). */
+  const reEvaluate = () => {
     const ev = isEvening();
-    if (ev !== evening) {
-      // the evening theme takes over at the next chapter boundary (ThemeRuntime.select)
-      evening = ev;
-      applyDim();
+    const sc = ctl.wantedScheme();
+    const eveningChanged = ev !== evening;
+    const schemeChanged = sc !== wanted;
+    // the evening theme takes over at the next chapter boundary (ThemeRuntime.select)
+    evening = ev;
+    if (schemeChanged) {
+      wanted = sc;
+      // a theme with both variants switches at once; the next chapters may pick another theme
+      if (runtime.applyScheme()) nav.placeBadge();
     }
+    applyDim();
+    if (eveningChanged || schemeChanged) settingsPage.refresh();
+    return eveningChanged;
   };
   const onScheme = () => {
     ctl.systemDark = darkQuery ? darkQuery.matches : null;
-    reEvaluateEvening();
+    reEvaluate();
   };
   darkQuery?.addEventListener("change", onScheme);
 
+  /** Frame defaults or device overrides changed: recompute this device's effective settings and apply them live. */
+  const recompute = (replan = false) => {
+    const prev = eff;
+    eff = effectiveSettings(config.settings, dev?.device.overrides);
+    effConfig = { ...config, settings: eff };
+    settings.tempo = eff.tempo;
+    settings.motion = eff.motion;
+    settings.captions = eff.captions;
+    stage.root.dataset.motion = eff.motion;
+    director.updateSettings(eff);
+    const wasEvening = evening;
+    reEvaluate();
+    const themeChanged = prev.themeId !== eff.themeId || prev.evening.themeId !== eff.evening.themeId || prev.matchContent !== eff.matchContent;
+    if (themeChanged || replan || (wasEvening !== evening && eff.evening.themeId)) director.replanAtNextScene();
+    settingsPage.refresh();
+    return themeChanged;
+  };
   const applySettings = (s: FrameSettings) => {
-    config = { ...config, settings: s };
-    settings.tempo = s.tempo;
-    settings.motion = s.motion;
-    settings.captions = s.captions;
-    stage.root.dataset.motion = s.motion;
-    director.updateSettings(s);
-    evening = isEvening();
+    config = { ...config, settings: upgradeSettings(s) };
+    return recompute();
+  };
+
+  // ---- this device's overrides: applied at once, saved to the server, cached locally (offline-safe)
+  let saving = false;
+  let saveAgain = false;
+  let saveFailedShown = false;
+  const persistDevice = () => {
+    if (dev) saveDevice(config.frameId, dev);
+  };
+  const flushDevice = async (): Promise<void> => {
+    if (!dev || !deviceId || (!dev.pending && !dev.pendingName)) return;
+    if (saving) {
+      saveAgain = true;
+      return;
+    }
+    saving = true;
+    const sent = { pending: dev.pending, pendingName: dev.pendingName ?? null };
+    try {
+      const saved = await o.api.updateDevice(deviceId, {
+        ...(sent.pending ? { overrides: sent.pending } : {}),
+        ...(sent.pendingName ? { name: sent.pendingName } : {}),
+      });
+      // keep changes made while this request was in flight
+      const still = dev.pending === sent.pending && (dev.pendingName ?? null) === sent.pendingName;
+      dev = still ? { device: saved, pending: null } : { ...dev, device: { ...dev.device, updatedAt: saved.updatedAt } };
+      saveFailedShown = false;
+      persistDevice();
+      if (still) recompute();
+    } catch {
+      if (!saveFailedShown) toasts.show({ html: escapeHtml(t("settings.saveFailed")), durationMs: 5000 });
+      saveFailedShown = true;
+    } finally {
+      saving = false;
+      settingsPage.refresh();
+    }
+    if (saveAgain) {
+      saveAgain = false;
+      await flushDevice();
+    }
+  };
+  const setOverrides = (patch: DeviceOverridesPatch) => {
+    if (!dev) return;
+    const themeBefore = eff.themeId;
+    dev = {
+      device: { ...dev.device, overrides: patchOverrides(dev.device.overrides, patch), updatedAt: new Date().toISOString() },
+      pending: { ...(dev.pending ?? {}), ...patch },
+      pendingName: dev.pendingName ?? null,
+    };
+    persistDevice();
+    recompute();
+    // a new theme shows at once (behind the settings page), not only after the current scene's hold
+    if (eff.themeId !== themeBefore) director.next();
+    void flushDevice();
+  };
+  const renameDevice = (name: string) => {
+    if (!dev) return;
+    dev = { ...dev, device: { ...dev.device, name, updatedAt: new Date().toISOString() }, pendingName: name, pending: dev.pending ?? null };
+    persistDevice();
+    settingsPage.refresh();
+    void flushDevice();
+  };
+  const onDeviceEvent = (d: KioskDevice) => {
+    if (!dev || d.id !== dev.device.id) return;
+    if (dev.pending || dev.pendingName) {
+      // ours win once they are saved; keep the server's other fields meanwhile
+      dev = mergeDevice(d, dev) ?? dev;
+    } else dev = { device: d, pending: null };
+    persistDevice();
+    recompute();
+  };
+
+  // per-device settings page (decision 0019): from the overview's gear; pauses the slideshow while open
+  const settingsThemes = () =>
+    Object.values(o.themes)
+      .map((m) => m.manifest)
+      .map((m) => ({ id: m.id, name: m.name, schemes: m.schemes?.length ? m.schemes : [m.tone], main: m.role === "main" }));
+  const settingsPage = new SettingsHost({
+    chrome: stage.chrome,
+    root: stage.root,
+    motion,
+    themes: settingsThemes,
+    defaults: () => config.settings,
+    device: () => dev?.device ?? null,
+    state: () => ({
+      scheme: runtime.currentId ? runtime.scheme : wanted,
+      evening,
+      themeId: runtime.currentId,
+      haEvening: ctl.eveningOverride,
+      haTheme: ctl.forcedTheme,
+      pending: !!(dev?.pending || dev?.pendingName),
+      readOnly: !dev,
+    }),
+    onChange: setOverrides,
+    onRename: renameDevice,
+    onOpen: () => {
+      director.pause("settings");
+      toasts.suspend(true);
+      nav.hide(true);
+      nav.refresh();
+    },
+    onClose: () => {
+      director.resume("settings");
+      toasts.suspend(overview.isOpen || focus.isOpen);
+      nav.refresh();
+    },
+    onActivity: () => overview.touch(),
+    timeZones: timeZoneList,
+    idleMs: o.overviewIdleMs,
+  });
+  const openSettings = () => {
+    if (focus.isOpen) return;
+    void settingsPage.open();
+  };
+  applyDim();
+  onSchemeShown = () => {
     applyDim();
+    settingsPage.refresh();
   };
 
   const control = (c: ControlCommand) => {
@@ -436,12 +620,13 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       case "evening":
         // the evening theme takes over at the next chapter boundary (ThemeRuntime.select)
         ctl.apply(c);
-        evening = isEvening();
-        applyDim();
+        reEvaluate();
+        settingsPage.refresh();
         break;
       case "theme":
         ctl.apply(c);
         director.replanAtNextScene();
+        settingsPage.refresh();
         break;
       case "dim":
         ctl.apply(c);
@@ -487,6 +672,9 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       case "settings":
         applySettings(e.settings);
         break;
+      case "device":
+        onDeviceEvent(e.device);
+        break;
       case "build":
         if (e.buildId && e.buildId !== config.buildId) (o.reload ?? (() => location.reload()))();
         break;
@@ -519,8 +707,9 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     }
     const scheme = haSchemeMessage(e, haOrigins);
     if (scheme) {
+      // HA's dark mode drives both appearance and evening for whichever follows Home Assistant
       ctl.haScheme = scheme;
-      reEvaluateEvening();
+      reEvaluate();
       return;
     }
     if (!o.preview || e.origin !== location.origin || e.source !== window.parent) return;
@@ -528,13 +717,10 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     if (!m || m.type !== "immich-family-frame:preview") return;
     const was = evening;
     if (m.evening === null || typeof m.evening === "boolean") ctl.previewEvening = m.evening;
-    if (m.settings && typeof m.settings === "object" && m.settings.evening) {
-      const themeChanged = m.settings.themeId !== config.settings.themeId || m.settings.evening.themeId !== config.settings.evening.themeId;
-      applySettings(m.settings);
-      if (themeChanged) director.replanAtNextScene();
-    }
-    reEvaluateEvening();
-    if (was !== evening) director.replanAtNextScene();
+    if (m.scheme === null || m.scheme === "light" || m.scheme === "dark") ctl.previewScheme = m.scheme;
+    if (m.settings && typeof m.settings === "object" && m.settings.evening) applySettings(m.settings);
+    reEvaluate();
+    if (was !== evening && eff.evening.themeId) director.replanAtNextScene();
   };
   if (typeof window !== "undefined") window.addEventListener("message", onMessage);
   // The parent's earlier posts may have landed before config finished loading.
@@ -580,7 +766,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   // evening schedule
   const eveningTimer = setInterval(() => {
     nav.placeBadge(); // the clock width changes over time
-    reEvaluateEvening();
+    reEvaluate();
   }, 30000);
 
   // status reporting
@@ -596,8 +782,11 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
           fps: fps(),
           userAgent: navigator.userAgent,
           evening,
+          deviceId,
+          scheme: runtime.currentId ? runtime.scheme : wanted,
         }),
       )
+      .then(() => flushDevice())
       .catch(() => {});
   const statusEvery = o.statusIntervalMs ?? 60000;
   const statusTimer = statusEvery ? setInterval(report, statusEvery) : null;
@@ -644,6 +833,12 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     toasts,
     nav,
     overview,
+    settingsPage,
+    device: () => dev?.device ?? null,
+    effective: () => eff,
+    scheme: () => (runtime.currentId ? runtime.scheme : wanted),
+    evening: () => evening,
+    setOverrides,
     notifications: notes,
     togglePause,
     runtime,

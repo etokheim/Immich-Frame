@@ -6,7 +6,8 @@ import { ControlState, statusReport } from "../src/engine/control.js";
 import { Director, TEMPO_MS, type ThemeHost } from "../src/engine/director.js";
 import { ThemeRuntime, type Stage } from "../src/engine/stage.js";
 
-const settings: FrameSettings = { ...DEFAULT_FRAME_SETTINGS };
+// a frame that switches to Kino in the evening (Kveldstema; new frames default to none, decision 0019)
+const settings: FrameSettings = { ...DEFAULT_FRAME_SETTINGS, evening: { ...DEFAULT_FRAME_SETTINGS.evening, themeId: "kino" } };
 /** 2026-12-14 at local Oslo time hh:mm (UTC+1 in December). */
 const oslo = (hh: number, mm: number, ss = 0) => new Date(Date.UTC(2026, 11, 14, hh - 1, mm, ss));
 
@@ -118,7 +119,7 @@ describe("evening switch", () => {
       stage: {} as Stage,
       modules: { galleriveggen: fakeTheme("galleriveggen"), kino: fakeTheme("kino") },
       services: {} as never,
-      settings: { tempo: "normal", motion: "full", captions: true },
+      settings: { tempo: "normal", motion: "full", captions: true, scheme: "light" },
       images: {} as never,
       config: () => config,
       forcedTheme: () => ctl.forcedTheme,

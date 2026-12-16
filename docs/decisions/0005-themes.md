@@ -6,7 +6,8 @@
   universal settings:
   - `tempo`: `roleg` | `normal` | `livleg`
   - `motion` (rørsle): `full` | `redusert` | `ingen` (`ingen` means crossfades only)
-  - `evening`: kveldsmodus, an evening theme and schedule (0010)
+  - `appearance`: light/dark variant for themes that have both, and its source (0019)
+  - `evening`: kveldsmodus — dimmed photos and paper, calmer tempo, an optional evening theme (0010, 0019)
   - `captions`: on/off
   - `matchContent`: «Tilpass tema til bileta»
 - No fine-grained style settings and no theme editor. A different style is a different theme.
@@ -22,6 +23,8 @@
 - Themes are expected to be **authored by AI models**. Investment goes into a clear typed API, a reference
   theme, and a **theme harness** that renders every scene and collection with fixture data at the target
   sizes and screenshots them. An MCP server may later sit on top of the harness.
+- Each device may override the theme, appearance, evening source and level, tempo, motion and time zone;
+  unset keys inherit the frame's settings (decision 0019).
 - Planned themes, in order: **Galleriveggen** (default; sketch A), **Kino** (sketch B, also the evening
   theme), **Kjøkkenbordet** (sketch C), **Lysbildefremvisning** (vintage affinity), **Stille** (calm,
   one photo, minimal motion), and occasion themes (Bursdag, Jul).

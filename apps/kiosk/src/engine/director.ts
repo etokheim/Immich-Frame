@@ -9,7 +9,7 @@ export const TEMPO_MS: Record<Tempo, number> = { roleg: 13000, normal: 9000, liv
  * Why the slideshow holds. All reasons are local to this display: `user` is its own pause button (decision
  * 0012), `screen` the embedding HA dashboard's screen pause; neither clears the other.
  */
-export type PauseReason = "user" | "focus" | "hidden" | "overview" | "screen";
+export type PauseReason = "user" | "focus" | "hidden" | "overview" | "screen" | "settings";
 
 /** Scenes kept for `prev()` (plans, not DOM). */
 export const BACK_HISTORY = 24;
@@ -57,6 +57,8 @@ export interface DirectorOptions {
   retryMs?: number;
   /** Max wait for previews before the very first scene when thumbhash placeholders exist (ms). */
   firstSceneBudgetMs?: number;
+  /** Multiplier on every hold (evening mode slows the wall a little, decision 0019). Default 1. */
+  dwellScale?: () => number;
 }
 
 export class Director {
@@ -514,7 +516,7 @@ export class Director {
   }
 
   dwellMs(step: Step): number {
-    return Math.round(TEMPO_MS[this.settings.tempo] * (step.plan.dwell || 1));
+    return Math.round(TEMPO_MS[this.settings.tempo] * (step.plan.dwell || 1) * (this.opts.dwellScale?.() ?? 1));
   }
 
   private dwell(step: Step): Promise<void> {

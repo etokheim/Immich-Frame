@@ -36,7 +36,7 @@ Extends 0014 (the overview) and amends 0017 (hidden photos).
   people for the chips), `GET overview/history?cursor&limit≤50` (looks back over the newest 500
   notifications and 200 share batches). Same security as 0014: token auth (404), no Immich URLs or keys,
   eligible photos only, the 240/min per-frame overview limit, opaque keyset cursors.
-- **Likes mirror (migration 10).** `likes(frame_id, album_id, id, asset_id, user_id, user_name,
+- **Likes mirror (migration 11).** `likes(frame_id, album_id, id, asset_id, user_id, user_name,
   created_at)` holds asset likes by everyone, the frame user included. The activity poller already fetches
   each activity-enabled album's full list; it now also replaces that album's rows, so no extra upstream
   calls. The album's first baseline fills it at sync, a like/unlike from the kiosk updates it at once, and

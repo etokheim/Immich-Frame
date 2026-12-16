@@ -470,6 +470,9 @@ export default defineTheme({
     backend: "dom",
     role: "chapter",
     tone: "dark",
+    schemes: ["dark"],
+    // evening dims photos and light paper only (decision 0019)
+    paper: ".lb-proj, .lb-mount",
     verified: true,
     affinities: [
       { collection: "vintage", score: 0.95 },

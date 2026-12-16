@@ -1,5 +1,5 @@
 import type { FrameActivity } from "./activity.js";
-import type { FrameSettings } from "./frame.js";
+import type { FrameSettings, KioskDevice, Scheme } from "./frame.js";
 import type { ChapterInfo } from "./programme.js";
 
 export type ControlCommand =
@@ -20,7 +20,9 @@ export type FrameEvent =
   /** Unread like/comment count changed (new activity by others, or a display marked them seen). */
   | { type: "notifications"; unread: number; latestSeq: number }
   /** Photos hidden from this frame (admin or display); drop them from queued chapters and the screen. */
-  | { type: "photos_hidden"; assetIds: string[] };
+  | { type: "photos_hidden"; assetIds: string[] }
+  /** A device's name or overrides changed (on the device itself or in the admin); other devices ignore it. */
+  | { type: "device"; device: KioskDevice };
 
 /** POST /api/f/{token}/status (every 60 s) */
 export interface FrameStatusReport {
@@ -33,6 +35,10 @@ export interface FrameStatusReport {
   fps: number | null;
   userAgent: string;
   evening: boolean;
+  /** The reporting device (decision 0019); optional for older kiosks. */
+  deviceId?: string;
+  /** The appearance the device's current theme shows. Optional for older kiosks. */
+  scheme?: Scheme;
 }
 
 /** GET /api/control/{frameId}/state (bearer control token). */

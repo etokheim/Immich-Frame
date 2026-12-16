@@ -90,7 +90,9 @@ function Preview({ path, settings, draft }: { path: string; settings: FrameSetti
     return () => ro.disconnect();
   }, []);
   const send = useCallback(() => {
-    frame.current?.contentWindow?.postMessage({ type: "immich-family-frame:preview", settings, evening: time === "auto" ? null : time === "evening" }, location.origin);
+    // «Kveld» previews both the dark appearance and evening dimming (decision 0019)
+    frame.current?.contentWindow?.postMessage({ type: "immich-family-frame:preview", settings, evening: time === "auto" ? null : time === "evening",
+      scheme: time === "auto" ? null : time === "evening" ? "dark" : "light" }, location.origin);
   }, [settings, time]);
   useEffect(() => {
     const ready = (e: MessageEvent) => {

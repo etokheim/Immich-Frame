@@ -105,15 +105,14 @@ Owner request: quick next/previous, a pause button, a home screen to browse and 
   against fake Immich: merged in PR #4 and deployed. The soak runs as part of local `npm run verify`
   (decision 0011); GitHub CI is on demand only.
 
-## Round 4 (in progress)
-- Per-display pause only; remove frame-wide pause.
-- Revise the focus-sheet action layout.
-- Overview v2: albums, liked photos, most liked photos, notification history, and hidden photos moved
-  into the overview.
-- Per-device settings and timezones; split appearance and evening settings.
-- Admin UI polish.
-- Authentik SSO.
-- Fix the Heim screen-off binding.
+## Round 4
+- Per-display pause only; remove frame-wide pause and its Home Assistant commands/state.
+- Focus sheet: separate close and Like/likers; hide behind the overflow menu with confirmation.
+- Overview v2: Nytt, Album, Likt, Varsel and Skjulte (decision 0020; likes mirror in migration 11).
+- Per-device settings from the overview gear and admin «Einingar»; split appearance and evening
+  settings (decision 0019; devices and appearance backfill in migration 10).
+- Admin UI polish: shared segmented controls and optically centred step badges.
+- Separate follow-ups: Authentik SSO (awaiting owner approval) and Heim's screen-off binding.
 
 ## Privacy and testing
 The production frame holds the household’s private library. Agents test only against fake Immich or

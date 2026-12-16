@@ -33,15 +33,16 @@ export function themeScore(manifest: Pick<ThemeManifest, "affinities">, chapter:
 /**
  * The theme made for this chapter, or null. Ties go to the earlier id (stable). `base` is the theme the
  * chapter would otherwise get; a candidate must beat its score. `dark` limits candidates to dark themes
- * (evening: a matched theme may only take over when it keeps the room dark).
+ * (a dark appearance or an evening theme: a matched theme may only take over when it can keep the room dark;
+ * a theme with a dark variant counts, decision 0019).
  */
-export function bestMatch(manifests: ReadonlyArray<Pick<ThemeManifest, "id" | "affinities" | "tone">>, chapter: Chapter, base: string | null, opts: { darkOnly?: boolean } = {}): string | null {
+export function bestMatch(manifests: ReadonlyArray<Pick<ThemeManifest, "id" | "affinities" | "tone" | "schemes">>, chapter: Chapter, base: string | null, opts: { darkOnly?: boolean } = {}): string | null {
   if (chapter.info.kind === "mix") return null;
   const baseScore = base ? themeScore(manifests.find((m) => m.id === base) ?? { affinities: [] }, chapter) : 0;
   let pick: string | null = null;
   let pickScore = 0;
   for (const m of [...manifests].sort((a, b) => a.id.localeCompare(b.id))) {
-    if (opts.darkOnly && m.tone !== "dark") continue;
+    if (opts.darkOnly && !(m.schemes?.length ? m.schemes : [m.tone]).includes("dark")) continue;
     const s = themeScore(m, chapter);
     if (s >= MATCH_MIN && s > baseScore && s > pickScore) {
       pick = m.id;

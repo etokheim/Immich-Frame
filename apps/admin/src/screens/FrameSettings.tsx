@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { EVENING_MODES, type AdminFrame, type AdminTheme, type EveningMode, type FrameSettings, type MotionLevel, type Tempo } from "@frame/shared";
+import { APPEARANCE_MODES, EVENING_MODES, upgradeSettings, type AdminFrame, type AdminTheme, type AppearanceMode, type EveningMode, type FrameSettings, type MotionLevel, type Tempo } from "@frame/shared";
 import { api, codeOf } from "../api";
 import { errorText, t } from "../i18n";
 import { settingsEqual, timeProblem, timeZones } from "../logic";
@@ -17,7 +17,7 @@ function ThemeSwatch({ theme }: { theme: AdminTheme }) {
 }
 
 export function ThemeSection({ frame, themes, onFrame, onDraft }: { frame: AdminFrame; themes: AdminTheme[]; onFrame: (f: AdminFrame) => void; onDraft?: (draft: FrameSettings | null) => void }) {
-  const [draft, setDraft] = useState<FrameSettings>(frame.settings);
+  const [draft, setDraft] = useState<FrameSettings>(() => upgradeSettings(frame.settings));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, flashSaved] = useFlash(2400);
@@ -35,7 +35,9 @@ export function ThemeSection({ frame, themes, onFrame, onDraft }: { frame: Admin
   // The live preview shows unsaved changes.
   useEffect(() => { onDraft?.(dirty ? draft : null); }, [dirty, draft, onDraft]);
   const mode = draft.evening.mode;
-  const usesWindow = mode === "schedule" || mode === "system" || mode === "home_assistant";
+  const look: AppearanceMode = draft.appearance?.mode ?? "schedule";
+  const windowed = (m: string) => m === "schedule" || m === "system" || m === "home_assistant";
+  const usesWindow = windowed(mode) || windowed(look);
   const zones = useMemo(() => timeZones(draft.timeZone), [draft.timeZone]);
   const mains = themes.filter(x => x.role === "main");
   const set = <K extends keyof FrameSettings>(k: K, v: FrameSettings[K]) => setDraft(d => ({ ...d, [k]: v }));
@@ -88,14 +90,21 @@ export function ThemeSection({ frame, themes, onFrame, onDraft }: { frame: Admin
         <Switch label={t("theme.match")} hint={t("theme.matchHint")} checked={draft.matchContent} onChange={v => set("matchContent", v)} />
       </div>
 
+      {/* Appearance (light/dark variant) and evening (dimming) are separate (decision 0019). */}
+      <div className="evening-mode appearance-mode">
+        <Segmented<AppearanceMode> label={t("theme.appearance")} value={look} onChange={v => set("appearance", { mode: v })}
+          options={APPEARANCE_MODES.map(v => ({ value: v, label: t(`theme.appearanceMode.${v}`) }))} hint={t(`theme.appearanceHint.${look}`)} />
+        <p className="hint">{t("theme.appearanceThemes")}</p>
+      </div>
       <div className="evening-mode">
         <Segmented<EveningMode> label={t("theme.evening")} value={mode} onChange={v => setEvening("mode", v)}
           options={EVENING_MODES.map(v => ({ value: v, label: t(`theme.eveningMode.${v}`) }))} hint={t(`theme.eveningHint.${mode}`)} />
         {mode !== "never" && <p className="hint">{t("theme.eveningOverride")}</p>}
       </div>
+      <p className="hint devices-note">{t("theme.devicesNote")}</p>
 
       <Advanced summary={t("theme.advanced")}>
-      {mode !== "never" && (
+      {(mode !== "never" || usesWindow) && (
         <div className={`evening${usesWindow ? "" : " no-window"}`}>
           {usesWindow && <label className="select-field">
             <span>{t("theme.eveningFrom")}</span>
@@ -105,17 +114,21 @@ export function ThemeSection({ frame, themes, onFrame, onDraft }: { frame: Admin
             <span>{t("theme.eveningTo")}</span>
             <input type="time" value={draft.evening.end} onChange={e => setEvening("end", e.target.value)} required />
           </label>}
-          <label className="select-field">
+          {mode !== "never" && <label className="select-field">
             <span>{t("theme.eveningTheme")}</span>
-            <select value={draft.evening.themeId} onChange={e => setEvening("themeId", e.target.value)}>
-              {themeOptions(draft.evening.themeId).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+            <select value={draft.evening.themeId ?? ""} onChange={e => setEvening("themeId", e.target.value || null)}>
+              <option value="">{t("theme.eveningThemeNone")}</option>
+              {draft.evening.themeId && themeOptions(draft.evening.themeId).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+              {!draft.evening.themeId && themes.map(th => <option key={th.id} value={th.id}>{th.name}</option>)}
             </select>
-          </label>
-          <label className="select-field dim">
+            <span className="hint">{t("theme.eveningThemeHint")}</span>
+          </label>}
+          {mode !== "never" && <label className="select-field dim">
             <span>{t("theme.dim")} <output htmlFor={`${ids}-dim`}>{Math.round(draft.evening.dim * 100)} %</output></span>
             <input id={`${ids}-dim`} type="range" min={20} max={100} step={5} value={Math.round(draft.evening.dim * 100)}
               onChange={e => setEvening("dim", Number(e.target.value) / 100)} />
-          </label>
+          </label>}
+          {usesWindow && <p className="hint evening-window-hint">{t("theme.eveningWindowHint")}</p>}
         </div>
       )}
 

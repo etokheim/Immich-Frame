@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
-import type { ControlState, FrameActivity, NotificationList, ProgrammePage, ProgrammePreview } from '@frame/shared';
+import type { AdminDevice, AdminFrame, ControlState, FrameActivity, FrameSettings, NotificationList, ProgrammePage, ProgrammePreview } from '@frame/shared';
 import { KARI, MARIT, OLA } from '@frame/fake-immich';
 import { activityPollMs, provision, type Fixture } from './fixture.js';
 
 const live = process.env.FRAME_E2E_LIVE === '1';
 const backend = live ? 'live Immich' : 'fake Immich';
-const printSelector = '.k-themes [data-id]';
+const printSelector = '.k-themes :is([data-id], [data-print])';
 const photoSelector = `${printSelector} img`;
 let haOrigin: string | undefined;
 let haServer: Server | undefined;
@@ -572,4 +572,104 @@ if (!live) test('fake Immich: previews birthdays and holidays through the built 
       assert.ok(chapters[0]!.photoCount > 0);
     }
   } finally { await previewFixture.close(); }
+});
+
+if (!live) test('fake Immich: two devices of one frame keep their own overrides; HA scheme drives appearance (decision 0019)', {timeout:150_000}, async () => {
+  const admin = `/api/frames/${fixture.frame.id}`;
+  const original = (await fixture.call<AdminFrame>(admin,200)).settings;
+  const put = (settings: FrameSettings) => fixture.call<AdminFrame>(admin,200,'PATCH',{settings});
+  // shared defaults: always light, no evening, full motion, no content matching (independent of the wall clock)
+  await put({...original, motion:'full', matchContent:false, appearance:{mode:'light'}, evening:{...original.evening, mode:'never', themeId:null}});
+  const open = async (width: number, height: number) => {
+    const context = await browser.newContext({viewport:{width,height}});
+    const page = await context.newPage();
+    page.setDefaultTimeout(15_000);
+    page.on('pageerror', e => console.error(e.message.replaceAll(fixture.frame.displayToken,'[display]')));
+    await page.goto(fixture.frame.displayUrl,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(() => !!document.querySelector('.k-theme[data-theme]') && !document.querySelector('.k-state:not([hidden])'),null,{timeout:60_000});
+    return {context, page};
+  };
+  const look = (page: Page) => page.evaluate(() => {
+    const r = document.querySelector<HTMLElement>('.k-root')!;
+    return {scheme:r.dataset.scheme ?? null, motion:r.dataset.motion ?? null, theme:document.querySelector<HTMLElement>('.k-theme')?.dataset.theme ?? null};
+  });
+  const a = await open(1100,760), b = await open(860,560);
+  try {
+    assert.deepEqual(await look(a.page), {scheme:'light', motion:'full', theme:(await look(a.page)).theme});
+    // Device A: open the settings page from the overview's gear and pick its own theme, appearance and tempo
+    // reveal the control bar (it ignores input until the first scene is on screen, and hides again)
+    for (let i = 0; ; i++) {
+      await a.page.mouse.move(300 + i * 7,300); await a.page.mouse.move(320 + i * 7,320);
+      try { await a.page.locator('.k-nav-home').click({timeout:2_000}); break; }
+      catch (e) { if (i >= 10) throw e; }
+    }
+    await a.page.locator('.k-ov-gear').click();
+    await a.page.waitForFunction(() => !document.querySelector<HTMLElement>('.k-set')!.hidden);
+    for (const [row, v] of [['themeId','stille'],['appearance','dark'],['tempo','livleg'],['motion','ingen']]) {
+      await a.page.locator(`[data-row="${row}"] [data-v="${v}"]`).click();
+      await a.page.waitForFunction(([r,x]) => document.querySelector(`[data-row="${r}"] [data-v="${x}"]`)?.getAttribute('aria-pressed') === 'true',[row,v]);
+    }
+    // applied live: scheme and motion at once; the new theme with the next scene (shown at once behind the page)
+    await a.page.waitForFunction(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme === 'dark' && document.querySelector<HTMLElement>('.k-root')!.dataset.motion === 'ingen');
+    await a.page.locator('.k-set .k-ov-back').click();
+    await a.page.waitForFunction(() => document.querySelector<HTMLElement>('.k-set')!.hidden);
+    await a.page.locator('.k-ov .k-ov-back').click();
+    await a.page.waitForFunction(() => document.querySelector<HTMLElement>('.k-ov')!.hidden);
+    await a.page.waitForFunction(() => document.querySelector<HTMLElement>('.k-theme')?.dataset.theme === 'stille',null,{timeout:30_000});
+    // stored as A's overrides; B and the shared settings are untouched
+    const idOf = (page: Page) => page.evaluate(() => localStorage.getItem('immich-family-frame:device-id'));
+    const [idA, idB] = [await idOf(a.page), await idOf(b.page)];
+    assert(idA && idB && idA !== idB, 'each browser is its own device');
+    const devices = await fixture.call<AdminDevice[]>(`${admin}/devices`,200);
+    assert.deepEqual(devices.find(d => d.id === idA)?.overrides, {themeId:'stille', appearance:'dark', tempo:'livleg', motion:'ingen'});
+    assert.deepEqual(devices.find(d => d.id === idB)?.overrides, {});
+    assert.deepEqual((await fixture.call<AdminFrame>(admin,200)).settings.appearance, {mode:'light'});
+    await b.page.waitForTimeout(1500);
+    const lb = await look(b.page);
+    assert.equal(lb.scheme, 'light'); assert.equal(lb.motion, 'full'); assert.notEqual(lb.theme, 'stille');
+    // A keeps its overrides across a reload (server record + local cache)
+    await a.page.reload({waitUntil:'domcontentloaded'});
+    await a.page.waitForFunction(() => document.querySelector<HTMLElement>('.k-theme')?.dataset.theme === 'stille' && document.querySelector<HTMLElement>('.k-root')!.dataset.scheme === 'dark',null,{timeout:60_000});
+    // the admin edits B; B follows live (SSE) without a reload, A does not change
+    const other = devices.find(d => d.id === idB)!;
+    await fixture.call<AdminDevice>(`${admin}/devices/${other.id}`,200,'PATCH',{overrides:{appearance:'dark', motion:'redusert'}});
+    await b.page.waitForFunction(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme === 'dark' && document.querySelector<HTMLElement>('.k-root')!.dataset.motion === 'redusert',null,{timeout:15_000});
+    assert.equal((await look(a.page)).motion, 'ingen');
+    // clearing B's override inherits the shared default again
+    await fixture.call<AdminDevice>(`${admin}/devices/${other.id}`,200,'PATCH',{overrides:{appearance:null, motion:null}});
+    await b.page.waitForFunction(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme === 'light' && document.querySelector<HTMLElement>('.k-root')!.dataset.motion === 'full',null,{timeout:15_000});
+  } finally { await a.context.close(); await b.context.close(); }
+
+  // Home Assistant's dark mode drives a device that follows it (embedded dashboard, postMessage + ?scheme=)
+  await put({...original, motion:'full', matchContent:false, appearance:{mode:'home_assistant'}, evening:{...original.evening, mode:'never', themeId:null}});
+  const ctx = await browser.newContext({viewport:{width:1200,height:650}});
+  try {
+    const page = await ctx.newPage();
+    assert(haOrigin);
+    await page.goto(haOrigin);
+    const left = await (await page.locator('#left').elementHandle())!.contentFrame();
+    assert(left);
+    await left.waitForFunction(() => !!document.querySelector('.k-theme[data-theme]'),null,{timeout:60_000});
+    const origin = new URL(fixture.frame.displayUrl).origin;
+    const scheme = (value: 'dark' | 'light') => page.locator('#left').evaluate((iframe, data) => {
+      (iframe as HTMLIFrameElement).contentWindow!.postMessage({type:'immich-family-frame:scheme', scheme:data.value}, data.origin);
+    }, {value, origin});
+    const theme = await left.evaluate(() => document.querySelector<HTMLElement>('.k-theme')!.dataset.theme);
+    await scheme('dark');
+    await left.waitForFunction(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme === 'dark');
+    await scheme('light');
+    // a theme with only a dark variant (Kino/Jul) stays dark; the others follow
+    if (!['kino','jul','lysbilete'].includes(theme ?? '')) await left.waitForFunction(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme === 'light');
+    // a message from another origin is ignored
+    await left.evaluate(() => window.postMessage({type:'immich-family-frame:scheme', scheme:'dark'}, '*'));
+    await page.waitForTimeout(500);
+    if (!['kino','jul','lysbilete'].includes(theme ?? '')) assert.equal(await left.evaluate(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme), 'light');
+    // ?scheme=dark from the display URL applies at boot
+    const direct = await ctx.newPage();
+    await direct.goto(`${fixture.frame.displayUrl}?scheme=dark`,{waitUntil:'domcontentloaded'});
+    await direct.waitForFunction(() => document.querySelector<HTMLElement>('.k-root')?.dataset.scheme === 'dark',null,{timeout:60_000});
+  } finally {
+    await ctx.close();
+    await put(original);
+  }
 });

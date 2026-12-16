@@ -9,7 +9,7 @@ const frame = (over: Partial<AdminFrame> = {}): AdminFrame => ({
   id: "f", ownerId: "o", name: "Stova", settings: DEFAULT_FRAME_SETTINGS, immichUrl: "https://immich.example.no", configured: true,
   frameUser: { id: "u", name: "Bileteramme" }, credentialId: "k", albumMode: "all", albums: { total: 6, included: 4, excluded: 2, selected: 0 }, hiddenCount: 0,
   displayToken: "d", displayUrl: "https://frame.example.no/f/d", controlToken: "c", controlYaml: "", syncedAt: "2026-12-15T10:00:00Z", syncError: null,
-  lastSync: { at: "2026-12-15T10:00:00Z", result: { assets: 40, added: 0 }, error: null },
+  lastSync: { at: "2026-12-15T10:00:00Z", result: { assets: 40, added: 0 }, error: null }, devices: [],
   status: { receivedAt: "2026-12-15T10:00:00Z", viewport: { width: 1, height: 1, dpr: 1 }, themeId: "galleriveggen", chapterId: null, visibleAssetIds: [], fps: null, userAgent: "", evening: false },
   ...over,
 });

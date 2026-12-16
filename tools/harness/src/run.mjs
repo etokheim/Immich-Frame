@@ -23,6 +23,8 @@ const onlyNav = flag("only-nav");
 /** Engine UI only: focus mode, toasts and navigation (skips scene entry, transitions, fps, GL and evening). */
 const onlyFocus = flag("only-focus");
 const onlyUi = flag("only-ui") || onlyFocus;
+/** Iterate on appearance (light/dark), evening dim and the settings page only (decision 0019). */
+const onlyAppearance = flag("only-appearance");
 
 const theme = arg("theme", "galleriveggen");
 const VIEWPORTS = [
@@ -91,7 +93,7 @@ for (const vp of viewports) {
   };
 
   let info;
-  if (!onlyNav) {
+  if (!onlyNav && !onlyAppearance) {
   if (!onlyUi) {
   // 1) every scene of every fixture chapter, entered with a cut (entry frames)
   info = await boot();
@@ -457,8 +459,92 @@ for (const vp of viewports) {
   } // !onlyUi
   } // !onlyNav
 
+  // 11) appearance (light/dark variants), evening dim and the per-device settings page (decision 0019)
+  if (!onlyNav && !onlyUi && !flag("skip-appearance")) {
+    const ap = (rec.appearance = { steps: [] });
+    const step = (name, ok, detail) => {
+      ap.steps.push({ name, ok, detail });
+      if (!ok) failures++;
+      if (!ok) console.log(`  appearance FAIL: ${name} ${JSON.stringify(detail)}`);
+    };
+    const look = () => page.evaluate(() => window.H.look());
+    const near = (a, b) => Math.abs(a - b) < 0.01;
+    const sceneKey = (i) => (i ? `${i.chapterId}#${i.index}#${i.kind}` : "");
+    const order = ["c-size-5", "c-new", "c-mix"];
+    // a) always dark
+    await boot({ scheme: "dark", order });
+    await sleep(900);
+    const schemes = await page.evaluate((t) => { const m = window.H.kiosk.runtime.manifest(t); return m.schemes ?? [m.tone]; }, theme);
+    const shown = (wanted) => (schemes.includes(wanted) ? wanted : schemes[0]);
+    let lk = await look();
+    step(`dark appearance shows ${shown("dark")} (${schemes.join("/")})`, lk.theme === theme && lk.scheme === shown("dark") && lk.tone === shown("dark"), lk);
+    await shot("scheme-dark");
+    // b) evening (HA command) on top: photos and paper dim; a dark wall is not dimmed
+    await page.evaluate(() => window.H.kiosk.handleEvent({ type: "control", command: { cmd: "evening", value: true } }));
+    await sleep(2300); // the wall overlay fades in over 2 s
+    lk = await look();
+    const lvl = 0.8;
+    if (lk.scheme === "dark") step("evening on a dark wall dims photos and paper only", lk.evening && lk.dimmed && lk.overlay === 0 && near(lk.photoDim, lvl) && (theme === "kino" || /brightness/.test(lk.paperFilter ?? "")), lk);
+    else step("evening on a light wall: half on the wall, photos to the level", lk.evening && lk.dimmed && near(lk.overlay, (1 - lvl) / 2) && near(lk.photoDim * (1 - lk.overlay), lvl), lk);
+    await shot("scheme-dark-evening");
+    // c) light appearance with evening at 60 %
+    await boot({ scheme: "light", dim: 0.6, order });
+    await sleep(900);
+    lk = await look();
+    step(`light appearance shows ${shown("light")}`, lk.scheme === shown("light"), lk);
+    if (lk.scheme === "light") step("evening on a light wall: overlay 20 %, photos end at 60 %", lk.dimmed && near(lk.overlay, 0.2) && near(lk.photoDim * (1 - lk.overlay), 0.6), lk);
+    else step("evening on a dark-only theme leaves the wall alone", lk.dimmed && lk.overlay === 0 && near(lk.photoDim, 0.6), lk);
+    await shot("scheme-light-evening");
+    // d) a device override switches the appearance live, within the same scene
+    if (schemes.length > 1) {
+      await boot({ scheme: "light", order });
+      await sleep(700);
+      const before = await page.evaluate(() => window.H.info());
+      await page.evaluate(() => window.H.kiosk.setOverrides({ appearance: "dark" }));
+      await sleep(600);
+      lk = await look();
+      const after = await page.evaluate(() => window.H.info());
+      const saved = await page.evaluate(() => [...window.H.api.devices.values()].map((d) => d.overrides));
+      step("device override → dark at once, same scene, saved as this device's override", lk.scheme === "dark" && sceneKey(before) === sceneKey(after) && saved.some((o) => o.appearance === "dark"), { lk, before: sceneKey(before), after: sceneKey(after), saved });
+      await shot("scheme-live-dark");
+    }
+    // e) the settings page from the overview's gear, in each scheme the theme has
+    for (const sc of schemes.length > 1 ? ["light", "dark"] : [schemes[0]]) {
+      await boot({ scheme: sc, order: ["c-mix"], motion: "redusert" });
+      await sleep(500);
+      await page.evaluate(() => window.H.kiosk.overview.open());
+      await page.waitForFunction(() => window.H.kiosk.overview.isOpen);
+      await sleep(500);
+      if (sc === schemes[0]) await shot(`settings-overview-gear-${sc}`);
+      await page.click(".k-ov-gear");
+      await page.waitForFunction(() => window.H.kiosk.settingsPage.isOpen && !document.querySelector(".k-set").getAnimations().some((a) => a.playState === "running"));
+      await sleep(300);
+      await shot(`settings-${sc}`);
+      const paused = await page.evaluate(() => window.H.kiosk.director.pauseReasons);
+      step(`settings page (${sc}) pauses the slideshow`, paused.includes("settings") || paused.includes("overview"), paused);
+      await page.click('[data-row="tempo"] [data-v="roleg"]');
+      await page.click('[data-row="motion"] [data-v="ingen"]');
+      await sleep(400);
+      let eff = await page.evaluate(() => ({ e: window.H.kiosk.effective(), d: window.H.kiosk.device(), log: window.H.api.deviceLog.length, frame: window.H.kiosk.config.settings }));
+      step(`tap applies at once and saves as an override (${sc})`, eff.e.tempo === "roleg" && eff.e.motion === "ingen" && eff.d.overrides.tempo === "roleg" && eff.log > 0 && eff.frame.tempo === "normal", { tempo: eff.e.tempo, motion: eff.e.motion, overrides: eff.d.overrides, log: eff.log });
+      await sleep(200);
+      await shot(`settings-${sc}-changed`);
+      await page.click('[data-row="tempo"] [data-v=""]');
+      await sleep(400);
+      eff = await page.evaluate(() => ({ e: window.H.kiosk.effective(), d: window.H.kiosk.device() }));
+      step(`«Standard» clears the override and inherits again (${sc})`, eff.e.tempo === "normal" && !("tempo" in eff.d.overrides) && eff.d.overrides.motion === "ingen", eff.d.overrides);
+      await page.evaluate(() => { const s = document.querySelector(".k-set-scroll"); s.scrollTop = s.scrollHeight; });
+      await sleep(300);
+      await shot(`settings-${sc}-bottom`);
+      await page.click(".k-set .k-ov-back");
+      await page.waitForFunction(() => !window.H.kiosk.settingsPage.isOpen);
+      step(`back returns to the overview (${sc})`, await page.evaluate(() => window.H.kiosk.overview.isOpen), null);
+    }
+    console.log(`  appearance: ${ap.steps.filter((x) => x.ok).length}/${ap.steps.length}`);
+  }
+
   // 10) navigation (decision 0012), notifications (0013) and the overview (0014), on a touch screen
-  if (!onlyFocus) {
+  if (!onlyFocus && !onlyAppearance) {
     const nav = (rec.nav = { steps: [] });
     const step = (name, ok, detail) => {
       nav.steps.push({ name, ok, detail });

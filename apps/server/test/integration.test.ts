@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { AlbumList, AlbumPage, ControlCommand, DisplayHiddenPhoto, FrameActivity, FrameEvent, FrameOverrides, HistoryPage, KioskConfig, LikedPage, NotificationList, PhotoActivity, ProgrammePage, ProgrammePreview, RecentPage, TimelinePage } from '@frame/shared';
+import type { AdminDevice, AdminFrame, AlbumList, AlbumPage, ControlCommand, DisplayHiddenPhoto, FrameActivity, FrameEvent, FrameOverrides, HistoryPage, KioskConfig, KioskDevice, LikedPage, NotificationList, PhotoActivity, ProgrammePage, ProgrammePreview, RecentPage, TimelinePage } from '@frame/shared';
 import { DEFAULT_FRAME_OVERRIDES, DEFAULT_FRAME_SETTINGS } from '@frame/shared';
 import { ALBUM, KARI, MARIT, OLA, assetId, BIRTHDAY_ALBUM, CHRISTMAS_ALBUM, createFakeImmich, FRAME_KEY, FRAME_USER, LIMITED_KEY, MAY_ALBUM, OWNER_KEY, PRIVATE_ALBUM, SECOND_ALBUM, TRIP_ALBUM } from '@frame/fake-immich';
 import { createServer } from '../src/index.js';
@@ -726,5 +726,61 @@ it('has no frame-wide pause: legacy pause endpoints are gone and a stored pause 
     for (let i = 0; i < 260 && !limited; i++) limited = (await fetch(`${origin}${f.kiosk}/notifications?limit=0`)).status === 429;
     expect(limited).toBe(true);
     await call(`${other.kiosk}/notifications?limit=0`,200);
+  } finally { await sse.close(); }
+});
+
+it('keeps per-device overrides that inherit the frame defaults, and fans device changes out (decision 0019)', async () => {
+  await onboard();
+  const f = await frame();
+  const a = 'deviceA_0123456789', b = 'deviceB_0123456789';
+  const configOf = async (id?: string, extra: HeadersInit = {}) =>
+    await (await call(`${f.kiosk}/config${id ? `?device=${id}` : ''}`,200,'GET',undefined,extra)).json() as KioskConfig;
+  // two browsers of the same display URL register as two devices with default names
+  expect((await configOf(a)).device).toMatchObject({id:a,name:'Eining 1',overrides:{}});
+  expect((await configOf(b)).device).toMatchObject({id:b,name:'Eining 2',overrides:{}});
+  // the admin preview and a plain config fetch are no device
+  expect((await configOf(undefined)).device).toBeUndefined();
+  expect((await configOf('previewDevice_123',{'X-Frame-Preview':'1'})).device).toBeUndefined();
+  await call(`${f.kiosk}/config?device=bad`,400);
+  await call(`${f.kiosk}/devices/previewDevice_123`,403,'PUT',{name:'x'},{'X-Frame-Preview':'1'});
+
+  const sse = nextEvent(await call(`${f.kiosk}/events`,200));
+  try {
+    const put = await (await call(`${f.kiosk}/devices/${a}`,200,'PUT',{name:'Surface',overrides:{themeId:'stille',appearance:'dark',tempo:'roleg',dim:0.6,timeZone:'Europe/Stockholm'}})).json() as KioskDevice;
+    expect(put).toMatchObject({id:a,name:'Surface',overrides:{themeId:'stille',appearance:'dark',tempo:'roleg',dim:0.6,timeZone:'Europe/Stockholm'}});
+    expect(await sse.next('device')).toMatchObject({type:'device',device:{id:a,name:'Surface'}});
+    for (const bad of [{overrides:{themeId:'nope'}},{overrides:{dim:0.1}},{overrides:{tempo:'fast'}},{overrides:{timeZone:'+01:00'}},{overrides:{extra:1}},{name:''}]) {
+      await call(`${f.kiosk}/devices/${a}`,400,'PUT',bad);
+    }
+    // device A's overrides never touch the shared settings or device B
+    const frameAfter = await (await call(f.admin,200)).json() as AdminFrame;
+    expect(frameAfter.settings).toMatchObject({themeId:DEFAULT_FRAME_SETTINGS.themeId,tempo:'normal',timeZone:'Europe/Oslo',appearance:{mode:'schedule'}});
+    expect((await configOf(b)).device!.overrides).toEqual({});
+    expect((await configOf(a)).device!.overrides).toMatchObject({themeId:'stille'});
+
+    // null clears one override (back to inherit); the admin sees and edits the same record
+    await call(`${f.kiosk}/devices/${a}`,200,'PUT',{overrides:{tempo:null}});
+    const listed = await (await call(`${f.admin}/devices`,200)).json() as AdminDevice[];
+    expect(listed.map(d => d.id).sort()).toEqual([a,b].sort());
+    expect(listed.find(d => d.id === a)!.overrides).toEqual({themeId:'stille',appearance:'dark',dim:0.6,timeZone:'Europe/Stockholm'});
+    const patched = await (await call(`${f.admin}/devices/${b}`,200,'PATCH',{name:'Kjøkken',overrides:{motion:'ingen',evening:'always'}})).json() as AdminDevice;
+    expect(patched).toMatchObject({id:b,name:'Kjøkken',overrides:{motion:'ingen',evening:'always'}});
+    expect(await sse.next('device')).toMatchObject({device:{id:a}});
+    expect(await sse.next('device')).toMatchObject({device:{id:b,name:'Kjøkken'}});
+    expect((await configOf(a)).device!.overrides).not.toHaveProperty('motion');
+
+    // a status report updates the device's last report; the frame lists its devices
+    const status = {viewport:{width:1440,height:960,dpr:1.5},themeId:'stille',chapterId:null,visibleAssetIds:[],fps:null,userAgent:'Test',evening:false,deviceId:a,scheme:'dark'};
+    await call(`${f.kiosk}/status`,204,'POST',status);
+    const withDevices = await (await call(f.admin,200)).json() as AdminFrame;
+    expect(withDevices.devices.find(d => d.id === a)!.status).toMatchObject({themeId:'stille',scheme:'dark',viewport:{width:1440}});
+    // settings from older admin clients (no appearance, evening.enabled) still save and upgrade
+    const legacy = {...DEFAULT_FRAME_SETTINGS, appearance:undefined, evening:{enabled:false,start:'20:00',end:'07:00',themeId:'kino',dim:0.8}};
+    const saved = await (await call(f.admin,200,'PATCH',{settings:legacy})).json() as AdminFrame;
+    expect(saved.settings).toMatchObject({evening:{mode:'never',themeId:'kino'},appearance:{mode:'light'}});
+
+    await call(`${f.admin}/devices/${b}`,204,'DELETE');
+    await call(`${f.admin}/devices/${b}`,404,'PATCH',{name:'x'});
+    expect((await (await call(`${f.admin}/devices`,200)).json() as AdminDevice[]).map(d => d.id)).toEqual([a]);
   } finally { await sse.close(); }
 });

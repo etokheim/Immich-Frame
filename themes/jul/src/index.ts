@@ -391,6 +391,9 @@ export default defineTheme({
     backend: "dom",
     role: "main",
     tone: "dark",
+    schemes: ["dark"],
+    // evening dims photos and light paper only (decision 0019)
+    paper: ".ju-print",
     verified: true,
     affinities: [{ occasion: "christmas", score: 1 }],
     scenes: [...SCENE_KINDS],

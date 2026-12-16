@@ -49,13 +49,14 @@ export function Switch({ checked, onChange, label, hint, disabled }: { checked: 
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label, hint, icons = false }: {
+export function Segmented<T extends string>({ value, options, onChange, label, hint, icons = false, disabled = false }: {
   value: T;
   options: readonly { value: T; label: string; icon?: ReactNode }[];
   onChange: (value: T) => void;
   label: string;
   hint?: string;
   icons?: boolean;
+  disabled?: boolean;
 }) {
   const id = useId();
   const selected = options.findIndex(o => o.value === value);
@@ -63,7 +64,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, h
     <div className={`segmented${icons ? " segmented-icons" : ""}`} role="radiogroup"
       aria-label={icons ? label : undefined} aria-labelledby={icons ? undefined : id} aria-describedby={hint ? `${id}-h` : undefined}>
       {options.map((o, index) => (
-        <button key={o.value} type="button" role="radio" aria-checked={index === selected}
+        <button key={o.value} type="button" role="radio" aria-checked={index === selected} disabled={disabled}
           aria-label={o.icon ? o.label : undefined} title={o.icon ? o.label : undefined}
           tabIndex={index === Math.max(selected, 0) ? 0 : -1} onClick={() => onChange(o.value)}
           onKeyDown={e => {

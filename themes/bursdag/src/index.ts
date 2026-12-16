@@ -351,6 +351,9 @@ export default defineTheme({
     backend: "dom",
     role: "main",
     tone: "light",
+    schemes: ["light"],
+    // evening dims photos and light paper only (decision 0019)
+    paper: ".bd-print",
     verified: true,
     affinities: [
       { occasion: "birthday", score: 1 },

@@ -71,14 +71,15 @@ All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame
 
 | Method & path | Body / query | Returns |
 |---|---|---|
-| `GET /config` | – | `KioskConfig` |
+| `GET /config` | optional `?device=<id>` (registers this browser, decision 0019) | `KioskConfig` (with `device` when `?device=` was given, not in preview) |
+| `PUT /devices/{deviceId}` | `UpdateDeviceRequest` (`name?`, `overrides?`) | `KioskDevice`; SSE `device` event to the frame's displays; 403 in preview |
 | `GET /programme` | `?after={chapterId}&count={n≤10}` | `ProgrammePage` |
 | `GET /photo/{assetId}` | – | JPEG/WebP preview (asset must be in the frame's set) |
 | `GET /activity` | `?assetId=` | `PhotoActivity` |
 | `POST /activity` | `CreateActivityRequest` | `FrameActivity` |
 | `DELETE /activity/{id}` | – | 204 (only `isMine`) |
 | `POST /shown` | `ShownReport` | 204 |
-| `POST /status` | `FrameStatusReport` | 204 |
+| `POST /status` | `FrameStatusReport` (optional `deviceId`, `scheme`) | 204; also stored on the device's record |
 | `POST /photo/{assetId}/hide` | – | 204; hides the photo from this frame ([decision 0017](decisions/0017-hidden-photos.md)); 404 for photos outside the frame's set; 429 after 20/min per frame or 120/min per IP |
 | `GET /events` | SSE | `FrameEvent` stream (event name = `type`); 25 s heartbeat comment |
 | `GET /overview/recent` | `?limit=1..60` (24) | `RecentPage` (`OverviewPhoto[]`, newest shares first) |
@@ -97,7 +98,7 @@ The overview and notification routes share a per-frame rate limit (240 requests/
 `Retry-After`). `OverviewPhoto` extends `FramePhoto` with `thumb` (the `?size=thumb` proxy URL) and
 `sharedAt` (first seen; `null` for the initial import). The admin preview's `X-Frame-Preview: 1` turns
 `/notifications/seen` and `DELETE /hidden/{assetId}` into no-ops. The overview v2 routes are computed
-from the local library cache and the `likes` mirror (migration 10); they never call Immich. There is no
+from the local library cache and the `likes` mirror (migration 11); they never call Immich. There is no
 display `/control` route (pause is per display, [decision 0012](decisions/0012-slideshow-navigation.md));
 an old kiosk posting to it gets 404 and keeps its local pause.
 
@@ -111,7 +112,7 @@ applicable day/evening default). A `paused` flag stored by an older server is dr
 should apply it at boot; its absence on an older server means defaults. `KioskConfig.haOrigins` lists
 the origins whose `{type:"immich-family-frame:scheme", scheme}` messages set Home Assistant's dark mode;
 `?scheme=dark|light` on the display URL gives the initial value ([decision 0010](decisions/0010-evening-mode-and-home-assistant.md)).
-In preview mode the kiosk also accepts `{type:"immich-family-frame:preview", settings?, evening?}` from its
+In preview mode the kiosk also accepts `{type:"immich-family-frame:preview", settings?, evening?, scheme?}` from its
 same-origin parent and posts `{type:"immich-family-frame:preview-ready"}` once booted. A
 `{type:"photos_hidden", assetIds}` event drops photos from queued chapters and skips the current scene. Live commands arrive as
 `{type:"control", command: ControlCommand}`. `FrameStatusReport` can include `chapter: {kind, title}`;
@@ -167,7 +168,10 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 | `GET /frames/{frameId}/programme-preview` | Frame access; optional `at` (ISO timestamp with zone, defaults to now) and `count` (1–100, default 10) | `ProgrammePreview`: array of `{kind, title, photoCount}` |
 | `POST /frames/{frameId}/rotate-display-token` | Frame access | `AdminFrame` with new `displayUrl` and `displayToken`; closes existing kiosk SSE |
 | `POST /frames/{frameId}/rotate-control-token` | Frame access | `AdminFrame` with new `controlToken` and `controlYaml` |
-| `GET /frames/{frameId}/status` | Frame access | `LiveFrameStatus` (`receivedAt`, viewport, theme, chapter, visible asset IDs, fps, user agent, evening) or `null` |
+| `GET /frames/{frameId}/status` | Frame access | `LiveFrameStatus` (`receivedAt`, viewport, theme, chapter, visible asset IDs, fps, user agent, evening, device id, scheme) or `null` |
+| `GET /frames/{frameId}/devices` | Frame access | `AdminDevice[]` (also in `AdminFrame.devices`): id, name, overrides, created/updated/last seen, last status (decision 0019) |
+| `PATCH /frames/{frameId}/devices/{deviceId}` | `UpdateDeviceRequest` (`name?`, `overrides?`; a `null` override clears it) | Updated `AdminDevice`; the device follows over SSE (`device` event) |
+| `DELETE /frames/{frameId}/devices/{deviceId}` | Frame access | 204; the device falls back to the frame's defaults and re-registers on its next config fetch |
 | `GET /frames/{frameId}/sync` | Frame access | `SyncResult` (`at` and either `result` or `error`) or `null` before a recorded attempt |
 | `POST /frames/{frameId}/sync` | Frame access | `SyncCounts` (`assets`, `added`) once complete; concurrent requests join the same sync |
 | `POST /control/{frameId}` | `ControlCommand`, `Authorization: Bearer <controlToken>` | 204; no session cookie needed |
