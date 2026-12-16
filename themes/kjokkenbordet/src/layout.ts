@@ -126,13 +126,14 @@ export interface SlotSpec {
 export function place(spec: SlotSpec, box: Rect): Slot {
   let g = geom(aspectOf(spec.photo), spec.style, spec.bw, spec.bh, spec.aspect);
   let r = rotatedSize(g.w, g.h, spec.rot);
-  const k = Math.min(1, box.w / r.w, box.h / r.h);
+  // tape across the corners hangs over the print's sides: keep it on the table as well (room on both sides)
+  const overOf = (w: number) => (spec.deco === "corners" ? Math.min(40, w * 0.075) : 0);
+  const k = Math.min(1, (box.w - 2 * overOf(g.w)) / r.w, box.h / r.h);
   if (k < 1) {
     g = geom(aspectOf(spec.photo), spec.style, g.w * k * 0.999, g.h * k * 0.999, spec.aspect);
     r = rotatedSize(g.w, g.h, spec.rot);
   }
-  // tape across the corners hangs over the print's sides: keep it on the table as well
-  const over = spec.deco === "corners" ? Math.min(40, g.w * 0.075) : 0;
+  const over = overOf(g.w);
   const cx = Math.max(box.x + r.w / 2 + over, Math.min(box.x + box.w - r.w / 2 - over, spec.cx));
   const cy = Math.max(box.y + r.h / 2, Math.min(box.y + box.h - r.h / 2, spec.cy));
   return { photo: spec.photo, style: spec.style, cx, cy, rot: spec.rot, z: spec.z ?? 2, g, deco: spec.deco ?? null, capSide: spec.capSide ?? "centre" };
@@ -289,9 +290,17 @@ export function layoutPair(a: FramePhoto, b: FramePhoto, m: Metrics): Slot[] {
     ];
     // close the gap between them to a hand's width, then centre the pair
     const [l, r] = slots as [Slot, Slot];
-    const rl = rotatedSize(l.g.w, l.g.h, l.rot);
-    const rr = rotatedSize(r.g.w, r.g.h, r.rot);
+    let rl = rotatedSize(l.g.w, l.g.h, l.rot);
+    let rr = rotatedSize(r.g.w, r.g.h, r.rot);
     const gap = Math.max(18, B.w * 0.035);
+    // two rotated prints plus the gap must still lie on the table
+    if (rl.w + rr.w + gap > B.w) {
+      const k = (B.w - gap) / (rl.w + rr.w);
+      l.g = geom(aspectOf(l.photo), style, l.g.w * k * 0.999, l.g.h * k * 0.999, l.g.a);
+      r.g = geom(aspectOf(r.photo), style, r.g.w * k * 0.999, r.g.h * k * 0.999, r.g.a);
+      rl = rotatedSize(l.g.w, l.g.h, l.rot);
+      rr = rotatedSize(r.g.w, r.g.h, r.rot);
+    }
     const mid = (l.cx + rl.w / 2 + r.cx - rr.w / 2) / 2;
     l.cx = mid - gap / 2 - rl.w / 2;
     r.cx = mid + gap / 2 + rr.w / 2;

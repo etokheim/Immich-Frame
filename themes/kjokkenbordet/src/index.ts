@@ -293,7 +293,7 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-nav-primary": "#c4573c",
         "--chrome-nav-primary-fg": "#fff8ef",
         "--chrome-badge-bg": "#fffaf0",
-        "--chrome-toast-top": `${Math.max(8, Math.round(m.pad * 0.35))}px`,
+        "--chrome-toast-top": `${Math.max(16, Math.round(m.pad * 0.55))}px`,
         "--chrome-toast-left": `${Math.round(m.pad * 0.8)}px`,
       };
     },
