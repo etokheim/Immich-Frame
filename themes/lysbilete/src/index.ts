@@ -272,15 +272,18 @@ function create(ctx: ThemeContext): ThemeInstance {
       to.beam!.style.opacity = "0";
       await Promise.all([
         ...textsOut,
-        A(fp, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(3.5%)" }], { duration: 260, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards", essential: true }),
+        A(fp, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-3%)" }], { duration: 240, easing: "cubic-bezier(.5,0,.9,.6)", fill: "forwards", essential: true }),
         A(from.beam!, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards", essential: true }),
         A(to.lamp!, [{ opacity: 0 }, { opacity: 0.34, offset: 0.55 }, { opacity: 0.32 }], { duration: 300, delay: 160, fill: "forwards" }),
       ]);
       tp.style.opacity = "";
       to.beam!.style.opacity = "";
-      // One shallow dip as the slide seats. No repeated or idle flicker; no raster/filter animation.
+      // One shallow dip as the slide seats: the slide drops in from above (as in a carousel projector) and is
+      // opaque almost at once, so mid-frames show a slide over the lamp, never a milky half-fade.
+      // No repeated or idle flicker; no raster/filter animation.
       const drop: Keyframe[] = [
-        { opacity: 0, transform: "translateX(-3.5%)" },
+        { opacity: 0, transform: "translateY(-3%)" },
+        { opacity: 1, transform: "translateY(-1.2%)", offset: 0.18 },
         { opacity: 1, transform: "translateY(3px)", offset: 0.55 },
         { opacity: 0.93, transform: "translateY(-1px)", offset: 0.72 },
         { opacity: 1, transform: "none" },
@@ -306,19 +309,21 @@ function create(ctx: ThemeContext): ThemeInstance {
     outEls.forEach((el, i) =>
       P.push(
         A(el, [{ opacity: 1, transform: `rotate(${rotOf(from, i)}deg)` }, { opacity: 0, transform: `translateX(${-dist}px) rotate(${rotOf(from, i)}deg)` }], {
-          duration: 620,
-          delay: i * 70,
-          easing: "cubic-bezier(.55,0,.8,.4)",
+          // gone before the next layout is lit (base ≥ 560 ms when the table changes): never two layouts at once
+          duration: keepTable ? 620 : 420,
+          delay: i * (keepTable ? 70 : 40),
+          easing: keepTable ? "cubic-bezier(.55,0,.8,.4)" : "cubic-bezier(.3,0,.7,1)",
           fill: "forwards",
           essential: true,
         }),
       ),
     );
-    if (from.kind === "projeksjon") P.push(A(from.beam!, [{ opacity: 1 }, { opacity: 0 }], { duration: 500, fill: "forwards", essential: true }));
-    if (from.kind === "lysbord" && !keepTable) P.push(A(from.table!, [{ opacity: 1 }, { opacity: 0 }], { duration: 600, delay: 250, fill: "forwards", essential: true }));
-    const base = 380;
+    if (from.kind === "projeksjon") P.push(A(from.beam!, [{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: "forwards", essential: true }));
+    // the old table clears before anything new is lit: no double exposure of two layouts
+    if (from.kind === "lysbord" && !keepTable) P.push(A(from.table!, [{ opacity: 1 }, { opacity: 0 }], { duration: 380, delay: 120, fill: "forwards", essential: true }));
+    const base = keepTable ? 380 : 560;
     if (to.kind === "lysbord") {
-      if (!keepTable) P.push(A(to.table!, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 200, easing: "ease-out", fill: "backwards", essential: true }));
+      if (!keepTable) P.push(A(to.table!, [{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: base - 80, easing: "ease-out", fill: "backwards", essential: true }));
       to.items.forEach(({ el }, i) =>
         P.push(
           A(el, [{ opacity: 0, transform: `translateX(${dist}px) rotate(${rotOf(to, i)}deg)` }, { opacity: 1, transform: `rotate(${rotOf(to, i)}deg)` }], {
@@ -334,9 +339,9 @@ function create(ctx: ThemeContext): ThemeInstance {
     } else {
       const tp = to.items[0]!.el;
       if (full) P.push(A(to.lamp!, [{ opacity: 0 }, { opacity: 0.3 }, { opacity: 0 }], { duration: 900, delay: base - 100, fill: "backwards" }));
-      P.push(A(tp, [{ opacity: 0, transform: `translateX(${Math.round(dist * 0.25)}px)` }, { opacity: 1, transform: "none" }], { duration: 700, delay: base + 150, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards", essential: true }));
-      P.push(A(to.beam!, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: base + 150, fill: "backwards", essential: true }));
-      P.push(...textsIn(base + 650));
+      P.push(A(tp, [{ opacity: 0, transform: `translateX(${Math.round(dist * 0.25)}px)` }, { opacity: 1, transform: "none" }], { duration: 700, delay: base, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards", essential: true }));
+      P.push(A(to.beam!, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: base, fill: "backwards", essential: true }));
+      P.push(...textsIn(base + 500));
     }
     await Promise.all(P);
     if (keepTable) to.table!.style.visibility = "";
