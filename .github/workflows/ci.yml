@@ -1,7 +1,8 @@
 name: CI
+# Tests run locally before merge (`npm run verify`, decision 0011): GitHub runners are much slower.
+# This workflow stays available on demand from the Actions tab.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 
