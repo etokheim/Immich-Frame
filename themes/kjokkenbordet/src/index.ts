@@ -311,7 +311,7 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-toast-bg": "linear-gradient(175deg, #fdeeb4 0%, #f8e294 100%)",
         "--chrome-fg": "#2b2118",
         "--chrome-muted": "#76614b",
-        "--chrome-accent": "#c4573c",
+        "--chrome-accent": "#c25339",
         "--chrome-like": "#d4533a",
         "--chrome-danger": "#a83926",
         "--chrome-radius": "14px",

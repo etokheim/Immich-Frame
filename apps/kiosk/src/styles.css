@@ -1759,6 +1759,13 @@ body {
   background-color: var(--chrome-bg);
   color: var(--chrome-fg);
 }
+.k-set-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title tools";
+}
+.k-set-head .k-ov-back {
+  grid-area: tools;
+}
 .k-set::before {
   content: "";
   position: absolute;

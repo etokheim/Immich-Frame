@@ -109,7 +109,7 @@ function create(ctx: ThemeContext): ThemeInstance {
   /**
    * Time until the next scene: one linear scaleX animation over the dwell (compositor-only, no layout),
    * started when the scene has entered. It lives in the theme layer, so the director pauses it with
-   * everything else (focus, pause command, hidden page) and it resumes where it stopped.
+   * everything else (focus, local pause, hidden page) and it resumes where it stopped.
    */
   const startProgress = (ms: number) => {
     progressAnim?.cancel();
