@@ -263,7 +263,9 @@ export class FocusHost {
       // bottom sheet: the photo keeps the top of the frame, the panel is its own full-width surface
       // small frames get the one-row header (title · like · close), so the sheet can stay low
       const ph = Math.round(H < 640 ? Math.max(300, H * 0.54) : Math.min(H - 170, Math.max(H * 0.55, 360)));
-      pn = { x: 0, y: H - ph, w: W, h: ph };
+      // a theme can float the sheet as an inset card (chrome var --chrome-sheet-inset, px; default 0)
+      const inset = Math.max(0, parseFloat(getComputedStyle(this.d.chrome).getPropertyValue("--chrome-sheet-inset")) || 0);
+      pn = { x: inset, y: H - ph - inset, w: W - 2 * inset, h: ph };
       pr = { x: pad, y: pad, w: W - 2 * pad, h: H - ph - pad * 1.6 };
     }
     const m = Math.round(Math.max(8, 16 * u));

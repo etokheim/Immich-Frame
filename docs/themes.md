@@ -93,7 +93,8 @@ themes/<id>/
     colour), `--chrome-scrim` (focus backdrop, any CSS background), `--chrome-line`, `--chrome-field`
     (inputs/buttons), `--chrome-chip`, `--chrome-toast-top` / `--chrome-toast-left` (toast position).
     The engine re-reads `chromeVars()` after every resize. `--chrome-panel-max` (px, default 560) caps the
-    landscape side panel's width.
+    landscape side panel's width; `--chrome-sheet-inset` (px, default 0) floats the portrait/small-frame
+    bottom sheet as an inset card.
   - Beyond the vars, the chrome root carries `data-chrome-theme="<id>"` of the active theme, so a theme
     can skin engine chrome in its own CSS (`.k-chrome[data-chrome-theme="<id>"] .k-chip { … }`), e.g. the
     «Kommentarar» heading `.k-thread-h` (hidden by default). Keep such rules visual; the markup and
