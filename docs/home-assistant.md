@@ -240,6 +240,26 @@ Paste the entries into `automations.yaml` (or under `automation:` in `configurat
 
 Test the last automation by calling `persistent_notification.create` with `notification_id: family_frame_new_photos` and `message: New photos are ready`. Use that ID in whichever HA automation creates the notification. `show_new` asks the kiosk to move to a new-photos chapter if one is available; it doesn't start an Immich sync.
 
+## Follow Home Assistant's dark mode
+
+Set the frame's **Kveldsmodus** to **Følg Home Assistant** in the admin UI. The frame then uses its evening theme and dimming while HA is in dark mode. HA has to tell the frame, because a cross-origin iframe cannot read the dashboard's theme. Until it does, the frame follows its evening schedule. A persisted `evening` override from the control endpoint (`evening_on`/`evening_off`) still wins until `evening_auto` clears it.
+
+The contract for a dashboard or card (for example the Heim dashboard strategy) has two parts:
+
+1. **Initial value in the display URL.** Append `scheme=dark` or `scheme=light` to the display URL when rendering the iframe, e.g. `https://frame.example.org/f/YOUR_DISPLAY_TOKEN?scheme=dark`. Other query values are ignored. Derive it from `hass.themes.darkMode`.
+2. **Live updates by `postMessage`.** When `hass.themes.darkMode` changes, post this to the iframe's window, targeting the frame's origin:
+
+   ```js
+   iframe.contentWindow.postMessage(
+     { type: "immich-family-frame:scheme", scheme: hass.themes.darkMode ? "dark" : "light" },
+     "https://frame.example.org",
+   );
+   ```
+
+   The kiosk accepts the message only when `event.origin` is one of the HA origins in the frame server's frame-ancestors policy (`HA_ORIGIN`, or the `https://…` entries of `FRAME_ANCESTORS`). The server passes these to the kiosk as `KioskConfig.haOrigins`. Messages from other origins, with another `type`, or with a `scheme` other than `dark`/`light` are ignored. Changing the URL also works, but it reloads the frame.
+
+The switch to or from the evening theme happens at the next chapter boundary; dimming changes at once. The frame reports the evening state it resolved in its status (`evening` in the state endpoint below). **Følg eininga** works the same way without HA, using the display device's own dark-mode setting.
+
 ## HTTP contract
 
 Use `Authorization: Bearer <controlToken>` on both endpoints; the display URL token and the admin session cookie don't authorize either. `POST /api/control/{frameId}` accepts the JSON payloads shown above with `Content-Type: application/json`. A `204` means the server accepted the command and dispatched it to connected displays; it is not an acknowledgement from a display. Pause/resume, evening, theme and dim update persisted overrides even if no displays are connected. Next, show-new and reload are live-only and aren't queued. Expect `400` for invalid JSON or values, `401` for missing or wrong credentials, `403` for a rejected browser origin, and `429` with `Retry-After` when rate limited (30 command attempts per minute per authenticated frame, 120 combined requests per minute per IP).

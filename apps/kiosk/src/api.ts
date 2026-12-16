@@ -56,7 +56,7 @@ export interface KioskApi {
   events(onEvent: (e: FrameEvent) => void, onOpen?: (open: boolean) => void): EventStreamHandle;
 }
 
-const EVENT_TYPES: FrameEvent["type"][] = ["activity", "control", "settings", "new_photos", "build", "notifications"];
+const EVENT_TYPES: FrameEvent["type"][] = ["activity", "control", "settings", "new_photos", "build", "notifications", "photos_hidden"];
 
 /** Reads the display token from `/f/{token}` (any prefix before /f/ is tolerated). */
 export function tokenFromPath(pathname: string): string | null {

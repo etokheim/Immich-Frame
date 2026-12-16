@@ -4,8 +4,10 @@
 - Each frame is backed by a **dedicated Immich user** (e.g. "Marit & Ola sin bileteramme"). Family
   members share albums with that user.
 - By default the frame shows **every album the frame user can see**, whether shared with it or owned by
-  it. In the admin UI an album can be excluded or given a theme override (0005).
-- The app gets Immich access **only by an API key** pasted by an admin. The admin UI deep-links to
+  it, minus exclusions; an explicit selection is the alternative (0016). An album can also get a theme
+  override (0005).
+- The app gets Immich access **only by an API key** pasted by an admin (saved once and reusable across
+  frames, 0015). The admin UI deep-links to
   `{immich}/user-settings?isOpen=api-keys` and lists the permissions to grant. We never ask for Immich
   usernames or passwords. Immich is not an OAuth provider for third-party apps.
 - Likes and comments are created through the Immich Activity API *as the frame user*, against an album

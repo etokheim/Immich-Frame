@@ -1,18 +1,20 @@
 import type { ChapterInfo, ControlCommand, FrameOverrides, FrameSettings, FrameStatusReport } from "@frame/shared";
-import { DEFAULT_FRAME_OVERRIDES } from "@frame/shared";
+import { DEFAULT_FRAME_OVERRIDES, resolveEvening } from "@frame/shared";
 
-/** Local "HH:MM" in an IANA zone. */
-export function localHM(date: Date, timeZone: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
-  } catch {
-    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-  }
+export { localHM, inWindow } from "@frame/shared";
+
+/** `?scheme=dark|light` from the display URL (set by an HA dashboard), else null. */
+export function schemeParam(search: string): "dark" | "light" | null {
+  const v = new URLSearchParams(search).get("scheme");
+  return v === "dark" || v === "light" ? v : null;
 }
 
-export function inWindow(hm: string, start: string, end: string): boolean {
-  if (start === end) return false;
-  return start < end ? hm >= start && hm < end : hm >= start || hm < end;
+/** HA dark-mode message: `{type: "immich-family-frame:scheme", scheme: "dark" | "light"}` from an allowed origin. */
+export function haSchemeMessage(e: { origin: string; data: unknown }, allowed: readonly string[]): "dark" | "light" | null {
+  if (!allowed.includes(e.origin)) return null;
+  const d = e.data as { type?: unknown; scheme?: unknown } | null;
+  if (!d || typeof d !== "object" || d.type !== "immich-family-frame:scheme") return null;
+  return d.scheme === "dark" || d.scheme === "light" ? d.scheme : null;
 }
 
 /**
@@ -27,6 +29,12 @@ export class ControlState {
   /** null = day/evening brightness. */
   dim: number | null;
   paused: boolean;
+  /** Display device prefers a dark colour scheme (null = unknown). */
+  systemDark: boolean | null = null;
+  /** Dark mode passed in by Home Assistant (null = not told). */
+  haScheme: "dark" | "light" | null = null;
+  /** Admin preview only: forced day/evening (null = resolve normally). */
+  previewEvening: boolean | null = null;
 
   constructor(
     overrides: Partial<FrameOverrides> | undefined,
@@ -40,12 +48,13 @@ export class ControlState {
     this.paused = o.paused === true;
   }
 
-  /** Evening right now: HA override, else the frame's schedule. */
+  /** Evening right now: preview/HA override, else the frame's evening mode (decision 0010). */
   isEvening(): boolean {
-    if (this.eveningOverride !== null) return this.eveningOverride;
-    const s = this.settings();
-    const ev = s.evening;
-    return ev.enabled && inWindow(localHM(this.now(), s.timeZone), ev.start, ev.end);
+    return resolveEvening(this.settings(), this.now(), {
+      override: this.previewEvening ?? this.eveningOverride,
+      systemDark: this.systemDark,
+      haScheme: this.haScheme,
+    });
   }
 
   /** Brightness 0..1 to apply (1 = no dimming). */

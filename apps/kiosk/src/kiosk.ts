@@ -5,7 +5,7 @@ import type { KioskApi } from "./api.js";
 import { ApiError } from "./api.js";
 import { StateHost, ToastHost } from "./engine/chrome.js";
 import { Director, type DirectorState } from "./engine/director.js";
-import { ControlState, statusReport } from "./engine/control.js";
+import { ControlState, haSchemeMessage, statusReport } from "./engine/control.js";
 import { createEffectHost, type EffectHost } from "./engine/effects.js";
 import { createGLHost, type GLHost } from "./engine/gl.js";
 import { FocusHost } from "./engine/focus.js";
@@ -38,6 +38,10 @@ export interface KioskOptions {
   overviewIdleMs?: number;
   /** Control bar hides after this long without interaction (default 4 s). */
   controlsHideMs?: number;
+  /** Home Assistant's dark mode from the display URL (`?scheme=`); later updates arrive by postMessage. */
+  scheme?: "dark" | "light" | null;
+  /** Admin preview: accept unsaved settings and a forced day/evening from the same-origin parent. */
+  preview?: boolean;
 }
 
 export interface Kiosk {
@@ -60,6 +64,14 @@ export interface Kiosk {
 }
 
 export { localHM, inWindow } from "./engine/control.js";
+
+/** Admin preview → kiosk (same origin): unsaved settings and a forced day/evening. */
+export interface PreviewMessage {
+  type: "immich-family-frame:preview";
+  settings?: FrameSettings;
+  /** true/false forces evening on/off in the preview only; null resolves normally. */
+  evening?: boolean | null;
+}
 
 /** Boots the engine inside `root`. Shared by the production entry and the harness. */
 export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
@@ -146,6 +158,10 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
 
   // persisted HA overrides (pause, evening, theme, dim) apply from the first scene
   const ctl = new ControlState(config.overrides, () => config.settings, now);
+  // Evening inputs beyond the clock: the device's colour scheme and HA's dark mode (decision 0010).
+  const darkQuery = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+  ctl.systemDark = darkQuery ? darkQuery.matches : null;
+  ctl.haScheme = o.scheme ?? null;
   const isEvening = () => ctl.isEvening();
   let evening = isEvening();
 
@@ -352,6 +368,20 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   };
   applyDim();
 
+  const reEvaluateEvening = () => {
+    const ev = isEvening();
+    if (ev !== evening) {
+      // the evening theme takes over at the next chapter boundary (ThemeRuntime.select)
+      evening = ev;
+      applyDim();
+    }
+  };
+  const onScheme = () => {
+    ctl.systemDark = darkQuery ? darkQuery.matches : null;
+    reEvaluateEvening();
+  };
+  darkQuery?.addEventListener("change", onScheme);
+
   const applySettings = (s: FrameSettings) => {
     config = { ...config, settings: s };
     settings.tempo = s.tempo;
@@ -359,6 +389,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     settings.captions = s.captions;
     stage.root.dataset.motion = s.motion;
     director.updateSettings(s);
+    evening = isEvening();
     applyDim();
   };
 
@@ -449,11 +480,53 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
         else if (newer) void notes.refresh(8);
         break;
       }
+      case "photos_hidden":
+        for (const id of e.assetIds) summaries.delete(id);
+        director.dropAssets(e.assetIds);
+        break;
     }
   };
 
   // SSE
   const stream = o.events === false ? null : o.api.events(handleEvent);
+
+  // postMessage: HA dark mode from the dashboard's origin; unsaved settings from the admin preview.
+  const haOrigins = config.haOrigins ?? [];
+  const onMessage = (e: MessageEvent) => {
+    const scheme = haSchemeMessage(e, haOrigins);
+    if (scheme) {
+      ctl.haScheme = scheme;
+      reEvaluateEvening();
+      return;
+    }
+    if (!o.preview || e.origin !== location.origin || e.source !== window.parent) return;
+    const m = e.data as Partial<PreviewMessage> | null;
+    if (!m || m.type !== "immich-family-frame:preview") return;
+    const was = evening;
+    if (m.evening === null || typeof m.evening === "boolean") ctl.previewEvening = m.evening;
+    if (m.settings && typeof m.settings === "object" && m.settings.evening) {
+      const themeChanged = m.settings.themeId !== config.settings.themeId || m.settings.evening.themeId !== config.settings.evening.themeId;
+      applySettings(m.settings);
+      if (themeChanged) director.replanAtNextScene();
+    }
+    reEvaluateEvening();
+    if (was !== evening) director.replanAtNextScene();
+  };
+  if (typeof window !== "undefined") window.addEventListener("message", onMessage);
+  // The admin answers "ready" with its (possibly unsaved) settings; wait briefly so the first chapter
+  // already uses them.
+  let previewSettled: Promise<void> = Promise.resolve();
+  if (o.preview && typeof window !== "undefined" && window.parent !== window) {
+    previewSettled = new Promise<void>((resolve) => {
+      const done = () => { window.removeEventListener("message", first); clearTimeout(timer); resolve(); };
+      const first = (e: MessageEvent) => {
+        if (e.origin === location.origin && (e.data as { type?: string } | null)?.type === "immich-family-frame:preview") setTimeout(done, 0);
+      };
+      const timer = setTimeout(done, 1500);
+      window.addEventListener("message", first);
+    });
+    window.parent.postMessage({ type: "immich-family-frame:preview-ready" }, location.origin);
+  }
 
   // page visibility -> pause (no GPU work while hidden)
   const onVis = () => (document.hidden ? director.pause("hidden") : director.resume("hidden"));
@@ -478,12 +551,8 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
 
   // evening schedule
   const eveningTimer = setInterval(() => {
-    nav.placeBadge(); // the clock's width changes with the minutes
-    const ev = isEvening();
-    if (ev !== evening) {
-      evening = ev;
-      applyDim();
-    }
+    nav.placeBadge(); // the clock width changes over time
+    reEvaluateEvening();
   }, 30000);
 
   // status reporting
@@ -536,6 +605,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
 
   // a persisted HA pause still shows the first scene, then holds it
   if (ctl.paused) director.pause("control");
+  await previewSettled;
   director.start();
   nav.sync();
 
@@ -560,6 +630,8 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       stream?.close();
       ro.disconnect();
       clearInterval(eveningTimer);
+      darkQuery?.removeEventListener("change", onScheme);
+      if (typeof window !== "undefined") window.removeEventListener("message", onMessage);
       if (statusTimer) clearInterval(statusTimer);
       if (pauseTimer) clearTimeout(pauseTimer);
       nav.dispose();

@@ -19,10 +19,12 @@ import { mountOidc, OIDC_START } from './oidc.js';
 import { t } from '@frame/shared/i18n';
 import { readConfig } from './config.js';
 import type { Config } from './config.js';
-import { digest, encrypt, equal, passwordHash, token, verifyPassword } from './crypto.js';
+import { digest, equal, passwordHash, token, verifyPassword } from './crypto.js';
+import { canUseCredential, deleteCredential, mountCredentialRoutes, saveCredential } from './credentials.js';
+import { mountHiddenAdmin, mountHiddenDisplay } from './hidden.js';
 import { controlRateLimit, controlYaml, scheduledEvening } from './home-assistant.js';
-import { settingsOf, overridesOf } from './db.js';
-import type { Frame, User } from './db.js';
+import { albumIncluded, settingsOf, overridesOf } from './db.js';
+import type { Album, Frame, User } from './db.js';
 import { ImmichClient, ImmichError } from './immich.js';
 import * as schema from './schema.js';
 import { ApiError, FrameService, toActivity } from './service.js';
@@ -63,8 +65,14 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const row = db.get<{report:string; received_at:number}>('SELECT report,received_at FROM frame_status WHERE frame_id=?', id);
     return row ? {...JSON.parse(row.report), receivedAt:new Date(row.received_at).toISOString()} : null;
   };
+  const albumCounts = (f: Frame) => {
+    const rows = db.albums(f.id);
+    return {total:rows.length, included:rows.filter(a => albumIncluded(f.album_mode,a)).length, excluded:rows.filter(a => a.excluded).length, selected:rows.filter(a => a.selected).length};
+  };
   const appFrame = (f: Frame): AdminFrame => ({id:f.id, ownerId:f.owner_id, name:f.name, settings:settingsOf(f), immichUrl:f.immich_url ?? config.immichUrl ?? null,
-    configured:!!f.api_key_enc, frameUser: f.immich_user_id ? frameUser(f) : null, displayToken:f.display_token, controlToken:f.control_token,
+    configured:!!(f.credential_id || f.api_key_enc), frameUser: f.immich_user_id ? frameUser(f) : null, credentialId:f.credential_id, albumMode:f.album_mode,
+    albums:albumCounts(f), hiddenCount:db.get<{n:number}>('SELECT count(*) AS n FROM hidden_assets WHERE frame_id=?',f.id)!.n,
+    displayToken:f.display_token, controlToken:f.control_token,
     controlYaml:controlYaml(config.appUrl,f.id), displayUrl:`${config.appUrl}/f/${f.display_token}`,
     syncedAt:f.synced_at === null ? null : new Date(f.synced_at).toISOString(), syncError:f.sync_error,
     lastSync:f.sync_finished_at === null ? null : {at:new Date(f.sync_finished_at).toISOString(),
@@ -199,9 +207,32 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const frames = u.role === 'admin' ? db.all<Frame>('SELECT * FROM frames ORDER BY name,id') : db.all<Frame>('SELECT * FROM frames WHERE owner_id=? ORDER BY name,id',u.id);
     return c.json(frames.map(appFrame));
   });
+  app.use('/api/immich-keys', authenticate);
+  app.use('/api/immich-keys/*', authenticate);
+  mountCredentialRoutes(app,db);
+  /**
+   * Validate a saved key for a frame (or a new frame): the caller may use it, non-admins keep the
+   * frame's Immich destination, and the key still works with every permission.
+   */
+  const checkSavedKey = async (c: Context<AppEnv>, credentialId: string, currentUrl: string | undefined) => {
+    const user = c.get('user'), saved = canUseCredential(db,user,credentialId);
+    if (!saved) throw new ApiError(404,'unknown_key');
+    if (user.role !== 'admin' && saved.immich_url !== currentUrl) throw new ApiError(403,'admin_required_for_immich_url');
+    const {missingPermissions,me} = await service.clientFor(saved.id).validateKey();
+    return {saved, missingPermissions, me};
+  };
   app.post('/api/frames', async c => {
-    const {name} = await body(c, schema.createFrame), id = randomUUID();
-    db.run('INSERT INTO frames(id,owner_id,name,display_token,control_token,settings) VALUES(?,?,?,?,?,?)', id,c.get('user').id,name,token(),token(),JSON.stringify(DEFAULT_FRAME_SETTINGS));
+    const {name,credentialId} = await body(c, schema.createFrame), id = randomUUID();
+    const saved = credentialId ? await checkSavedKey(c,credentialId,config.immichUrl) : null;
+    if (saved && !saved.me) return c.json({error:'immich_missing_permissions',missingPermissions:saved.missingPermissions},403);
+    db.transaction(() => {
+      db.run('INSERT INTO frames(id,owner_id,name,display_token,control_token,settings) VALUES(?,?,?,?,?,?)', id,c.get('user').id,name,token(),token(),JSON.stringify(DEFAULT_FRAME_SETTINGS));
+      if (saved?.me) {
+        if (!db.get('SELECT 1 FROM immich_credentials WHERE id=?',saved.saved.id)) throw new ApiError(404,'unknown_key');
+        db.run('UPDATE frames SET immich_url=?,credential_id=?,immich_user_id=?,immich_user_name=? WHERE id=?',saved.saved.immich_url,saved.saved.id,saved.me.id,saved.me.name,id);
+      }
+    });
+    if (saved) service.syncSoon(id,0);
     return c.json(appFrame(db.frame(id)!), 201);
   });
   app.use('/api/frames/:frameId/*', async (c,next) => {
@@ -212,64 +243,105 @@ export function createServer(options: {config?: Config; now?: () => number; work
   app.get('/api/frames/:frameId', c => c.json(appFrame(c.get('frame'))));
   app.patch('/api/frames/:frameId', async c => {
     const input = await body(c, schema.framePatch), f = c.get('frame');
-    db.run('UPDATE frames SET name=COALESCE(?,name), settings=COALESCE(?,settings), generation=generation+1 WHERE id=?', input.name ?? null, input.settings ? JSON.stringify(input.settings) : null, f.id);
-    if (input.settings) service.publish(f.id,{type:'settings', settings:input.settings});
+    const modeChanged = input.albumMode !== undefined && input.albumMode !== f.album_mode;
+    db.transaction(() => {
+      db.run('UPDATE frames SET name=COALESCE(?,name), settings=COALESCE(?,settings), album_mode=COALESCE(?,album_mode), generation=generation+1 WHERE id=?',
+        input.name ?? null, input.settings ? JSON.stringify(input.settings) : null, input.albumMode ?? null, f.id);
+      // Switching to explicit selection with nothing chosen keeps what the frame shows today.
+      if (modeChanged && input.albumMode === 'selected' && !db.get('SELECT 1 FROM frame_albums WHERE frame_id=? AND visible=1 AND selected=1',f.id)) {
+        db.run('UPDATE frame_albums SET selected=1 WHERE frame_id=? AND visible=1 AND excluded=0',f.id);
+      }
+    });
+    if (input.settings) service.publish(f.id,{type:'settings', settings:settingsOf(db.frame(f.id)!)});
+    if (modeChanged) service.syncSoon(f.id);
     return c.json(appFrame(db.frame(f.id)!));
   });
   app.delete('/api/frames/:frameId', c => {
-    const f = c.get('frame'); db.run('DELETE FROM frames WHERE id=?',f.id); service.forget(f.id); return c.body(null,204);
+    // ?removeKey=1 also deletes the frame's saved Immich key when no other frame uses it.
+    const f = c.get('frame'), removeKey = c.req.query('removeKey') === '1';
+    db.transaction(() => {
+      db.run('DELETE FROM frames WHERE id=?',f.id);
+      if (removeKey && f.credential_id && !db.get('SELECT 1 FROM frames WHERE credential_id=?',f.credential_id)) deleteCredential(db,f.credential_id);
+    });
+    service.forget(f.id); return c.body(null,204);
   });
   app.put('/api/frames/:frameId/immich', async c => {
-    const input = await body(c,schema.immichSettings), f = c.get('frame'), url = input.url ?? f.immich_url ?? config.immichUrl;
-    if (!url) throw new ApiError(400,'immich_url_required');
-    // Only an instance administrator may configure a new network destination.
-    if (c.get('user').role !== 'admin' && url !== (f.immich_url ?? config.immichUrl)) throw new ApiError(403,'admin_required_for_immich_url');
-    const {me,missingPermissions} = await new ImmichClient(url,input.apiKey,8).validateKey();
+    const input = await body(c,z.union([schema.savedKey,schema.immichSettings])), f = c.get('frame'), current = f.immich_url ?? config.immichUrl;
+    let url: string | undefined, apiKey: string | null = null, savedId: string | null = null;
+    let result: Awaited<ReturnType<ImmichClient['validateKey']>>;
+    if ('credentialId' in input) {
+      const saved = await checkSavedKey(c,input.credentialId,current);
+      url = saved.saved.immich_url; savedId = saved.saved.id; result = saved;
+    } else {
+      url = input.url ?? current; apiKey = input.apiKey;
+      if (!url) throw new ApiError(400,'immich_url_required');
+      // Only an instance administrator may configure a new network destination.
+      if (c.get('user').role !== 'admin' && url !== current) throw new ApiError(403,'admin_required_for_immich_url');
+      result = await new ImmichClient(url,apiKey,8).validateKey();
+    }
+    const {me,missingPermissions} = result;
     if (!me) return c.json({error:'immich_missing_permissions',missingPermissions},403);
     const changed = f.immich_url !== url || f.immich_user_id !== me.id;
     db.transaction(() => {
       if (db.frame(f.id)?.generation !== f.generation) throw new ApiError(409,'frame_changed');
       const actor = db.get<User>('SELECT * FROM users WHERE id=?',c.get('user').id);
       if (!actor || (actor.role !== 'admin' && actor.id !== f.owner_id)) throw new ApiError(404,'unknown_frame');
-      if (actor.role !== 'admin' && url !== (f.immich_url ?? config.immichUrl)) throw new ApiError(403,'admin_required_for_immich_url');
+      if (actor.role !== 'admin' && url !== current) throw new ApiError(403,'admin_required_for_immich_url');
+      if (savedId && !db.get('SELECT 1 FROM immich_credentials WHERE id=?',savedId)) throw new ApiError(404,'unknown_key');
+      const credentialId = savedId ?? saveCredential(db,config.secret,{url:url!,key:apiKey!,me,ownerId:actor.id,now:now()});
       if (changed) {
         db.run('DELETE FROM frame_albums WHERE frame_id=?', f.id);
         db.run('DELETE FROM people WHERE frame_id=?', f.id);
         db.run('DELETE FROM assets WHERE frame_id=?', f.id);
+        db.run('DELETE FROM hidden_assets WHERE frame_id=?', f.id);
         db.run('UPDATE frames SET synced_at=NULL, sync_finished_at=NULL, sync_result=NULL, sync_error=NULL WHERE id=?', f.id);
       }
-      db.run('UPDATE frames SET immich_url=?,api_key_enc=?,immich_user_id=?,immich_user_name=?,generation=generation+1 WHERE id=?',url,encrypt(config.secret,input.apiKey,f.id),me.id,me.name,f.id);
+      db.run('UPDATE frames SET immich_url=?,credential_id=?,api_key_enc=NULL,immich_user_id=?,immich_user_name=?,generation=generation+1 WHERE id=?',url!,credentialId,me.id,me.name,f.id);
+      // A replaced key stays saved (listed as unused) until someone removes it.
     });
     if (changed) service.forget(f.id);
     return c.json({...appFrame(db.frame(f.id)!), validation:{missingPermissions}} satisfies SetImmichResponse);
   });
-  const appAlbum = (f: Frame, a: Awaited<ReturnType<ImmichClient['album']>>, excluded: boolean, themeId: string | null): AdminAlbum => {
+
+  const appAlbum = (f: Frame, a: Awaited<ReturnType<ImmichClient['album']>>, row: Pick<Album,'excluded'|'selected'|'theme'|'discovered_at'> | undefined): AdminAlbum => {
     const owner = a.albumUsers.find(u => u.role === 'owner')?.user;
+    // Not yet synced: 'all' mode will pick it up at the next sync, 'selected' mode waits for a choice.
+    const state = row ?? {excluded:0, selected:0, theme:null, discovered_at:f.synced_at === null ? 0 : now()};
     return {id:a.id,name:a.albumName,assetCount:a.assetCount,activityEnabled:a.isActivityEnabled,
-      sharedBy:owner && owner.id !== f.immich_user_id ? {id:owner.id,name:owner.name} : null,excluded,themeId};
+      sharedBy:owner && owner.id !== f.immich_user_id ? {id:owner.id,name:owner.name} : null,
+      excluded:!!state.excluded, selected:!!state.selected, included:albumIncluded(f.album_mode,{...state,visible:1}),
+      isNew:!!state.discovered_at && state.discovered_at > now() - 7 * 86_400_000, themeId:state.theme};
   };
   app.get('/api/frames/:frameId/albums', async c => {
     const f = c.get('frame');
     const albums = await service.listAlbums(service.client(f));
     if (db.frame(f.id)?.generation !== f.generation) throw new ApiError(409,'frame_changed');
     const old = new Map(db.albums(f.id, true).map(a => [a.id,a]));
-    return c.json(albums.map(a => appAlbum(f,a,!!old.get(a.id)?.excluded,old.get(a.id)?.theme ?? null)));
+    return c.json(albums.map(a => appAlbum(f,a,old.get(a.id))));
   });
   app.patch('/api/frames/:frameId/albums/:albumId', async c => {
     const f = c.get('frame'), id = c.req.param('albumId'), input = await body(c,schema.albumPatch);
     const album = (await service.listAlbums(service.client(f))).find(a => a.id === id);
     if (!album) throw new ApiError(404,'unknown_album');
     const old = db.albums(f.id, true).find(a => a.id === id);
-    const excluded = input.excluded ?? !!old?.excluded, themeId = input.themeId === undefined ? old?.theme ?? null : input.themeId;
-    db.transaction(() => {
+    const excluded = input.excluded ?? !!old?.excluded, selected = input.selected ?? !!old?.selected;
+    const themeId = input.themeId === undefined ? old?.theme ?? null : input.themeId;
+    const row = db.transaction(() => {
       if (db.frame(f.id)?.generation !== f.generation) throw new ApiError(409,'frame_changed');
-      db.run(`INSERT INTO frame_albums(frame_id,id,name,activity_enabled,excluded,theme) VALUES(?,?,?,?,?,?)
-        ON CONFLICT(frame_id,id) DO UPDATE SET name=excluded.name,activity_enabled=excluded.activity_enabled,excluded=excluded.excluded,theme=excluded.theme,visible=1`, f.id,id,album.albumName,Number(album.isActivityEnabled),Number(excluded),themeId);
+      db.run(`INSERT INTO frame_albums(frame_id,id,name,activity_enabled,excluded,selected,theme,discovered_at) VALUES(?,?,?,?,?,?,?,?)
+        ON CONFLICT(frame_id,id) DO UPDATE SET name=excluded.name,activity_enabled=excluded.activity_enabled,excluded=excluded.excluded,
+        selected=excluded.selected,theme=excluded.theme,visible=1`, f.id,id,album.albumName,Number(album.isActivityEnabled),Number(excluded),Number(selected),themeId,
+        f.synced_at === null ? 0 : now());
       db.run('UPDATE frames SET generation=generation+1 WHERE id=?',f.id);
+      return db.albums(f.id).find(a => a.id === id)!;
     });
     if (old?.theme !== themeId) service.publish(f.id,{type:'control',command:{cmd:'reload'}});
-    return c.json(appAlbum(f,album,excluded,themeId));
+    const wasIncluded = !!old && albumIncluded(f.album_mode,old), nowIncluded = albumIncluded(f.album_mode,row);
+    if (wasIncluded !== nowIncluded) service.syncSoon(f.id);
+    return c.json(appAlbum(f,album,row));
   });
+
+  mountHiddenAdmin(app,service);
   app.get('/api/frames/:frameId/birthdays', c => c.json(db.all<Birthday>(
     'SELECT id,name,date FROM birthdays WHERE frame_id=? ORDER BY substr(date,6),name,id',c.get('frame').id)));
   app.post('/api/frames/:frameId/birthdays', async c => {
@@ -380,10 +452,12 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (!f) throw new ApiError(404,'unknown_frame');
     c.set('frame',f); await next();
   });
+  mountHiddenDisplay(app,service,config);
   app.get('/api/f/:token/config', c => {
     const f = c.get('frame');
     const result: KioskConfig = {frameId:f.id,name:f.name,locale:'nn',settings:settingsOf(f),overrides:overridesOf(f),frameUser:frameUser(f),buildId:service.buildId,
-      albumThemes:Object.fromEntries(db.albums(f.id).filter(a => !a.excluded && a.theme !== null).map(a => [a.id,a.theme!])),now:new Date(now()).toISOString()};
+      albumThemes:Object.fromEntries(db.includedAlbums(f.id).filter(a => a.theme !== null).map(a => [a.id,a.theme!])),
+      haOrigins:config.ancestors.split(' ').filter(a => /^https?:\/\//.test(a)),now:new Date(now()).toISOString()};
     return c.json(result);
   });
   app.get('/api/f/:token/programme', c => {
@@ -427,8 +501,8 @@ export function createServer(options: {config?: Config; now?: () => number; work
   });
   app.delete('/api/f/:token/activity/:activityId', async c => {
     const f = c.get('frame'), id = c.req.param('activityId'), client = service.client(f);
-    for (const a of db.albums(f.id)) {
-      if (a.excluded || !a.activity_enabled) continue;
+    for (const a of db.includedAlbums(f.id)) {
+      if (!a.activity_enabled) continue;
       const target = (await client.activities(a.id)).find(item => item.id === id);
       if (!target) continue;
       const current = db.frame(f.id);
