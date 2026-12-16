@@ -3,8 +3,6 @@ import type { FrameSettings } from "./frame.js";
 import type { ChapterInfo } from "./programme.js";
 
 export type ControlCommand =
-  | { cmd: "pause" }
-  | { cmd: "resume" }
   | { cmd: "next" }
   | { cmd: "show_new" }
   | { cmd: "evening"; value: boolean | null }
@@ -43,7 +41,6 @@ export interface ControlState {
   last_seen: string | null;
   theme: string | null;
   evening: boolean;
-  paused: boolean;
   dim: number;
   chapter_kind: ChapterInfo["kind"] | null;
   chapter_title: string | null;

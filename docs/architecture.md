@@ -85,12 +85,12 @@ All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame
 | `GET /timeline` | `?cursor=&year=YYYY&limit=1..120` (60) | `TimelinePage` (newest taken first, undated last; `years` on the first page) |
 | `GET /notifications` | `?limit=0..50` (20) | `NotificationList` (`items`, `unread`, `latestSeq`) |
 | `POST /notifications/seen` | `MarkSeenRequest` `{upTo}` | 204; clamps to the newest seq; SSE `notifications` to every display |
-| `POST /control` | `KioskControlRequest` `{cmd:"pause"\|"resume"}` | 204; same persisted override and SSE fan-out as the HA command |
 
-The overview, notification and control routes share a per-frame rate limit (240 requests/min, 429 with
+The overview and notification routes share a per-frame rate limit (240 requests/min, 429 with
 `Retry-After`). `OverviewPhoto` extends `FramePhoto` with `thumb` (the `?size=thumb` proxy URL) and
 `sharedAt` (first seen; `null` for the initial import). The admin preview's `X-Frame-Preview: 1` turns
-`/notifications/seen` and `/control` into no-ops.
+`/notifications/seen` into a no-op. There is no display `/control` route any more (pause is per display,
+[decision 0012](decisions/0012-slideshow-navigation.md)); an old kiosk posting to it gets 404 and keeps its local pause.
 
 The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/index.html` for any token
 and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
@@ -98,7 +98,7 @@ The admin iframe uses `?preview=1`: it skips wake lock and telemetry and marks A
 `X-Frame-Preview: 1`. The server accepts marked `/shown` and `/status` requests for a valid token
 but does not record them. `KioskConfig.overrides` is independent of the owner's settings: `evening`
 (`null` follows the schedule), `theme` (`null` follows automatic selection), `dim` (`null` uses the
-applicable day/evening default), and `paused` (initially `false`). A kiosk that understands this field
+applicable day/evening default). A `paused` flag stored by an older server is dropped. A kiosk that understands this field
 should apply it at boot; its absence on an older server means defaults. `KioskConfig.haOrigins` lists
 the origins whose `{type:"immich-family-frame:scheme", scheme}` messages set Home Assistant's dark mode;
 `?scheme=dark|light` on the display URL gives the initial value ([decision 0010](decisions/0010-evening-mode-and-home-assistant.md)).
@@ -196,9 +196,9 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
     theme boundaries), hidden pages, and SSE commands.
 - **Navigation (`engine/nav.ts`, decision 0012):** horizontal swipe (touch and pointer drag) and arrow keys
   move one scene; a tap on bare wall or the bottom edge band, or a moving mouse, reveals the control bar
-  (‹ · pause/play · Oversikt · ›), which hides after 4 s. The kiosk's pause posts the shared HA pause
-  (`POST /control`) and resumes by itself after `settings.pauseMinutes` without interaction; an HA pause
-  is never auto-resumed. A status cluster (paused pill, unread badge) sits beside the theme's clock.
+  (‹ · pause/play · Oversikt · ›), which hides after 4 s. The kiosk's pause holds this display only (director
+  reason `user`, in memory, never sent to the server) and resumes by itself after `settings.pauseMinutes`
+  without interaction. The HA screen pause (reason `screen`) is separate. A status cluster (paused pill, unread badge) sits beside the theme's clock.
 - **Notifications (`engine/notifications.ts`, decision 0013):** mirrors the server's unread count (boot
   fetch + SSE), exposed to themes as `engine.notifications` / `ThemeInstance.notifications?()`.
 - **Overview (`engine/overview.ts`, decision 0014):** full-screen «Oversikt» with Nyleg delt, Varsel and
@@ -246,8 +246,8 @@ On a fully set-up frame the Immich, Album and Home Assistant sections start fold
 - Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
 - Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
 - E2E (Playwright): `npm run e2e` runs the kiosk suite (boot at 1480×1040 and 560×560, like/comment
-  round-trips, an SSE activity toast, a newly synced chapter, swipe next/prev, the control bar, the shared
-  pause reaching HA state, the notification badge, the overview and marking notifications seen,
+  round-trips, an SSE activity toast, a newly synced chapter, swipe next/prev, the control bar, pause staying
+  on its own display (two pages, reloads), the notification badge, the overview and marking notifications seen,
   birthday/holiday previews) and the admin suite
   (`tools/e2e/src/admin.test.ts`: onboarding, login, frame creation, a limited key's missing permissions,
   the valid key, albums, theme settings reaching the kiosk config, the copied display URL playing photos,

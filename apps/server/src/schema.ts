@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { BUILT_IN_THEMES, EVENING_MODES, upgradeEvening } from '@frame/shared';
-import type { CreateActivityRequest, ControlCommand, FrameSettings, FrameStatusReport, KioskControlRequest, MarkSeenRequest, ShownReport } from '@frame/shared';
+import type { CreateActivityRequest, ControlCommand, FrameSettings, FrameStatusReport, MarkSeenRequest, ShownReport } from '@frame/shared';
 const name = z.string().trim().min(1).max(120);
 const id = z.string().min(1).max(120);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -36,8 +36,6 @@ export const statusReport = z.strictObject({viewport: z.strictObject({width: z.n
 }) satisfies z.ZodType<FrameStatusReport>;
 export const shownReport = z.strictObject({assetIds: z.array(id).max(64), at: z.iso.datetime({offset: true})}) satisfies z.ZodType<ShownReport>;
 export const command = z.discriminatedUnion('cmd', [
-  z.strictObject({cmd: z.literal('pause')}),
-  z.strictObject({cmd: z.literal('resume')}),
   z.strictObject({cmd: z.literal('next')}),
   z.strictObject({cmd: z.literal('show_new')}),
   z.strictObject({cmd: z.literal('reload')}),
@@ -46,4 +44,3 @@ export const command = z.discriminatedUnion('cmd', [
   z.strictObject({cmd: z.literal('dim'), value: z.number().min(0).max(1)}),
 ]) satisfies z.ZodType<ControlCommand>;
 export const markSeen = z.strictObject({upTo: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)}) satisfies z.ZodType<MarkSeenRequest>;
-export const kioskControl = z.strictObject({cmd: z.enum(['pause','resume'])}) satisfies z.ZodType<KioskControlRequest>;

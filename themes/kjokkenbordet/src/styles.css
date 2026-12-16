@@ -702,17 +702,6 @@
   margin: 0;
   gap: 10px;
 }
-/* «Skjul frå ramma» is a secondary action: quiet text, not a third pill next to Lukk and Lik */
-.k-chrome[data-chrome-theme="kjokkenbordet"] .k-hide-row button {
-  background: none !important;
-  border: 0 !important;
-  color: #7a6450 !important;
-  font: 600 15.5px/1 var(--chrome-font) !important;
-  text-decoration: underline;
-  text-decoration-color: rgba(122, 100, 80, 0.45);
-  text-underline-offset: 3px;
-  padding: 0 6px !important;
-}
 .k-chrome[data-chrome-theme="kjokkenbordet"] .k-comments li {
   align-items: flex-start;
   gap: 10px;

@@ -305,13 +305,76 @@ body {
 }
 .k-panel.narrow:not(.tight) .k-likes:not([hidden]) { display: contents; }
 .k-panel.narrow:not(.tight) .k-like { justify-self: start; grid-area: 1 / 1; }
-.k-panel.narrow:not(.tight) .k-hide-row { grid-area: 1 / 2; }
+.k-panel.narrow:not(.tight) .k-more { grid-area: 1 / 2; }
 .k-panel.narrow:not(.tight) .k-liketext:not(:empty) { grid-area: 2 / 1 / auto / -1; }
-.k-hide-row { flex: none; }
-.k-hide-row button:disabled,
+/* ⋯ stays with the photo actions, never with the comment composer. */
+.k-more { flex: none; margin-left: auto; }
+.k-more-b {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0 !important;
+  border-radius: var(--chrome-control-radius, 999px);
+  border: 1px solid var(--chrome-line) !important;
+  color: var(--chrome-muted) !important;
+}
+.k-more-b svg { width: 22px; height: 22px; fill: currentColor; }
+.k-more-b[aria-expanded="true"] {
+  background: var(--chrome-chip) !important;
+  color: var(--chrome-fg) !important;
+}
+.k-menu:not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  max-width: calc(100% - 16px);
+  padding: 6px;
+  border-radius: calc(var(--chrome-radius) + 4px);
+  /* a solid surface (panel backgrounds may be translucent gradients) with an edge that reads on dark panels */
+  border: 1px solid color-mix(in srgb, var(--chrome-fg) 20%, transparent);
+  background: var(--chrome-bg);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.k-menu-i {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 18px 0 14px !important;
+  border-radius: var(--chrome-radius);
+  font: 500 17px/1.2 var(--chrome-font) !important;
+  color: var(--chrome-danger, var(--chrome-like)) !important;
+  text-align: left;
+  white-space: nowrap;
+}
+.k-menu-i svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.k-menu-i:not(:disabled):hover,
+.k-menu-i:focus-visible { background: color-mix(in srgb, var(--chrome-danger, var(--chrome-like)) 10%, transparent) !important; }
+.k-more-b:disabled,
+.k-menu-i:disabled,
 .k-hide-actions button:disabled {
   opacity: .5;
   cursor: default;
+}
+/* the confirmation replaces the panel's content: nothing may show through a translucent panel background */
+.k-panel.confirming > :not(.k-hide-confirm) { visibility: hidden; }
+/* «Skjul» reads as the destructive choice in every theme (themes skin .k-chip with their own colours) */
+.k-chrome .k-hide-confirm .k-hide-actions .k-chip.k-danger {
+  color: var(--chrome-danger, var(--chrome-like)) !important;
+  border-color: color-mix(in srgb, var(--chrome-danger, var(--chrome-like)) 45%, transparent) !important;
+  font-weight: 600 !important;
 }
 .k-hide-confirm:not([hidden]) {
   position: absolute;
@@ -328,8 +391,9 @@ body {
 }
 .k-hide-confirm p { margin: 0; }
 .k-hide-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.k-panel-footer,
-.k-panel.tight .k-photo-actions { display: contents; }
+/* Keep both confirmation labels legible even when a theme compacts quick-reply chips. */
+.k-chrome .k-panel .k-hide-confirm .k-hide-actions .k-chip { font-size: 16px !important; }
+.k-panel-footer { display: contents; }
 .k-panel.tight .k-panel-footer {
   grid-area: form;
   display: flex;
@@ -555,6 +619,7 @@ body {
   white-space: nowrap;
 }
 .k-chip:active,
+.k-more-b:active,
 .k-close:active,
 .k-like:active {
   transform: scale(0.97);
@@ -629,6 +694,11 @@ body {
 .k-panel.compact .k-send {
   height: 52px;
 }
+.k-panel.narrow .k-compose input {
+  padding-inline: 12px;
+  font-size: 16px;
+}
+.k-panel.narrow .k-send { padding-inline: 18px !important; }
 .k-panel.compact .k-thread {
   min-height: 60px;
 }
@@ -656,41 +726,39 @@ body {
   padding: 0 11px !important;
   font-size: 15.5px !important;
 }
-.k-panel.tight .k-liketext {
-  font-size: 17px;
-}
-
-/* tight (small frames): one header row — title · like · close — then the thread, quick replies and composer */
+/* Tight sheets put the photo actions in the header; the liker summary stays with Like. */
 .k-panel.tight {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   grid-template-areas:
-    "head like close"
-    "thread thread thread"
-    "chips chips chips"
-    "form form form";
+    "head like more close"
+    "summary summary summary summary"
+    "thread thread thread thread"
+    "chips chips chips chips"
+    "form form form form";
   column-gap: 10px;
-  row-gap: 9px;
+  row-gap: 6px;
   align-items: center;
 }
-.k-panel.tight .k-panel-top {
+.k-panel.tight .k-panel-top,
+.k-panel.tight .k-photo-actions,
+.k-panel.tight .k-likes:not([hidden]) {
   display: contents;
 }
-.k-panel.tight .k-head {
-  grid-area: head;
-}
+.k-panel.tight .k-head { grid-area: head; }
 .k-panel.tight .k-close {
   grid-area: close;
   padding: 0 12px !important;
 }
-.k-panel.tight .k-likes {
-  grid-area: like;
-  padding: 0;
-}
+.k-panel.tight .k-like { grid-area: like; }
+.k-panel.tight .k-more { grid-area: more; }
 .k-panel.tight .k-liketext {
-  display: none;
+  grid-area: summary;
+  font-size: 16px;
+  line-height: 1.25;
 }
+.k-panel.tight .k-liketext:empty { display: none; }
 .k-panel.tight .k-thread {
   grid-area: thread;
   align-self: stretch;

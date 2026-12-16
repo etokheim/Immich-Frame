@@ -33,13 +33,13 @@ describe("evening resolution in the kiosk", () => {
   });
 
   it("lets the persisted HA override win over every mode, and the preview force win over both", () => {
-    const c = new ControlState({ evening: false, theme: null, dim: null, paused: false }, () => withMode("always"), () => oslo(12));
+    const c = new ControlState({ evening: false, theme: null, dim: null }, () => withMode("always"), () => oslo(12));
     expect(c.isEvening()).toBe(false);
     c.apply({ cmd: "evening", value: null });
     expect(c.isEvening()).toBe(true);
     c.previewEvening = false;
     expect(c.isEvening()).toBe(false);
-    const never = new ControlState({ evening: true, theme: null, dim: null, paused: false }, () => withMode("never"), () => oslo(12));
+    const never = new ControlState({ evening: true, theme: null, dim: null }, () => withMode("never"), () => oslo(12));
     expect(never.isEvening()).toBe(true);
   });
 

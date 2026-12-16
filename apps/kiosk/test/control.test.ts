@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Chapter, FramePhoto, FrameSettings, KioskConfig, ProgrammePage } from "@frame/shared";
+import type { Chapter, ControlCommand, FramePhoto, FrameSettings, KioskConfig, ProgrammePage } from "@frame/shared";
 import { DEFAULT_FRAME_SETTINGS } from "@frame/shared";
 import type { SceneHandle, ScenePlan, ThemeInstance, ThemeModule } from "@frame/theme-api";
 import { ControlState, statusReport } from "../src/engine/control.js";
@@ -23,28 +23,25 @@ describe("ControlState (HA overrides)", () => {
     expect(c.isEvening()).toBe(true);
     now = oslo(7, 0);
     expect(c.isEvening()).toBe(false);
-    expect(c.paused).toBe(false);
     expect(c.forcedTheme).toBeNull();
   });
 
   it("seeds from persisted overrides at boot", () => {
     const now = oslo(12, 0);
-    const c = new ControlState({ evening: true, theme: "kino", dim: 0.4, paused: true }, () => settings, () => now);
+    const c = new ControlState({ evening: true, theme: "kino", dim: 0.4 }, () => settings, () => now);
     expect(c.isEvening()).toBe(true);
     expect(c.forcedTheme).toBe("kino");
     expect(c.brightness(true)).toBe(0.4);
-    expect(c.paused).toBe(true);
-    const off = new ControlState({ evening: false, theme: null, dim: null, paused: false }, () => settings, () => oslo(22, 0));
+    const off = new ControlState({ evening: false, theme: null, dim: null }, () => settings, () => oslo(22, 0));
     expect(off.isEvening()).toBe(false);
     expect(off.brightness(false)).toBe(1);
   });
 
   it("ignores malformed overrides and clamps dim", () => {
-    const c = new ControlState({ evening: "yes" as unknown as boolean, theme: "", dim: 7, paused: 1 as unknown as boolean }, () => settings, () => oslo(12, 0));
+    const c = new ControlState({ evening: "yes" as unknown as boolean, theme: "", dim: 7 }, () => settings, () => oslo(12, 0));
     expect(c.eveningOverride).toBeNull();
     expect(c.forcedTheme).toBeNull();
     expect(c.dim).toBe(1);
-    expect(c.paused).toBe(false);
   });
 
   it("applies commands; evening null returns to the schedule", () => {
@@ -59,10 +56,9 @@ describe("ControlState (HA overrides)", () => {
     expect(c.forcedTheme).toBeNull();
     c.apply({ cmd: "dim", value: -2 });
     expect(c.dim).toBe(0);
-    c.apply({ cmd: "pause" });
-    expect(c.paused).toBe(true);
-    c.apply({ cmd: "resume" });
-    expect(c.paused).toBe(false);
+    // pause is per display (decision 0012): an old server's pause/resume is not a command any more
+    expect(c.apply({ cmd: "pause" } as unknown as ControlCommand)).toEqual({});
+    expect(c).not.toHaveProperty("paused");
   });
 });
 
@@ -169,18 +165,18 @@ describe("evening switch", () => {
   });
 
   it("a persisted HA evening=false override keeps the day theme", async () => {
-    const seq = await run({ evening: false, theme: null, dim: null, paused: false });
+    const seq = await run({ evening: false, theme: null, dim: null });
     expect(seq[3]).toBe("galleriveggen:c2-0");
   });
 
   it("an HA evening=true command switches at the next chapter boundary, not mid-chapter", async () => {
     vi.setSystemTime(oslo(12, 0));
-    const seq = await run({ evening: false, theme: null, dim: null, paused: false }, (c) => c.apply({ cmd: "evening", value: true }));
+    const seq = await run({ evening: false, theme: null, dim: null }, (c) => c.apply({ cmd: "evening", value: true }));
     expect(seq.slice(0, 4)).toEqual(["galleriveggen:c1-0", "galleriveggen:c1-1", "galleriveggen:c1-2", "kino:c2-0"]);
   });
 
   it("a persisted theme override wins from the first scene", async () => {
-    const seq = await run({ evening: null, theme: "kino", dim: null, paused: false });
+    const seq = await run({ evening: null, theme: "kino", dim: null });
     expect(seq[0]).toBe("kino:c1-0");
   });
 });

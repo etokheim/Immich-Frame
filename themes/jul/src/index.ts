@@ -348,6 +348,7 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-muted": "#c3b7a2",
         "--chrome-accent": "#d8b46e",
         "--chrome-like": "#e0574a",
+        "--chrome-danger": "#ff7768",
         "--chrome-radius": "8px",
         "--chrome-control-radius": "999px",
         "--chrome-font": "Inter, 'Segoe UI', system-ui, sans-serif",

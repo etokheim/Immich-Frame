@@ -4,7 +4,6 @@ import type {
   FrameEvent,
   FrameStatusReport,
   KioskConfig,
-  KioskControlRequest,
   NotificationList,
   PhotoActivity,
   RecentPage,
@@ -51,8 +50,6 @@ export interface KioskApi {
   notifications(limit: number): Promise<NotificationList>;
   /** Mark notifications up to `upTo` seen for the whole frame (no-op in the admin preview). */
   markSeen(upTo: number): Promise<void>;
-  /** The frame's own pause button: same persisted state as HA (no-op in the admin preview). */
-  control(req: KioskControlRequest): Promise<void>;
   /** Subscribe to the SSE stream. `onOpen(false)` signals a broken connection (it reconnects itself). */
   events(onEvent: (e: FrameEvent) => void, onOpen?: (open: boolean) => void): EventStreamHandle;
 }
@@ -125,7 +122,6 @@ export function httpApi(token: string, base = "/api", fetchImpl: typeof fetch = 
     },
     notifications: (limit) => call<NotificationList>("GET", `/notifications?limit=${Math.min(50, Math.max(0, limit))}`),
     markSeen: async (upTo) => { if (!preview) await call<void>("POST", "/notifications/seen", { upTo }); },
-    control: async (req) => { if (!preview) await call<void>("POST", "/control", req); },
     events(onEvent, onOpen) {
       if (typeof EventSource === "undefined") return { close() {} };
       const es = new EventSource(`${root}/events`);

@@ -6,7 +6,6 @@ import type {
   FramePhoto,
   FrameStatusReport,
   KioskConfig,
-  KioskControlRequest,
   NotificationList,
   OverviewPhoto,
   ProgrammePage,
@@ -23,7 +22,6 @@ export class MockApi implements KioskApi {
   shownLog: ShownReport[] = [];
   statusLog: FrameStatusReport[] = [];
   calls: string[] = [];
-  controlLog: KioskControlRequest[] = [];
   /** Highest notification seq marked seen (the seed leaves the three newest unread). */
   seenSeq = Math.max(0, this.notificationRows().length - 3);
   private listeners = new Set<(e: FrameEvent) => void>();
@@ -171,12 +169,6 @@ export class MockApi implements KioskApi {
     for (const l of this.listeners) l({ type: "notifications", unread, latestSeq });
   }
 
-  async control(req: KioskControlRequest): Promise<void> {
-    this.controlLog.push(req);
-    await this.delay(undefined);
-    // the server persists it and fans it out to every display (including this one)
-    for (const l of this.listeners) l({ type: "control", command: { cmd: req.cmd } });
-  }
 
   events(onEvent: (e: FrameEvent) => void): EventStreamHandle {
     this.listeners.add(onEvent);

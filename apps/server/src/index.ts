@@ -387,17 +387,15 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const {id} = c.get('frame'); db.run('UPDATE frames SET control_token=? WHERE id=?',token(),id);
     return c.json(appFrame(db.frame(id)!));
   });
-  /** Persist a command's sticky part (same state for HA and the kiosk's own pause button) and fan it out. */
+  /** Persist a command's sticky part and fan it out. Pause is per display and never reaches the server (decision 0012). */
   function applyCommand(f: Frame, command: ControlCommand) {
     const overrides = overridesOf(f);
     switch (command.cmd) {
-      case 'pause': overrides.paused = true; break;
-      case 'resume': overrides.paused = false; break;
       case 'evening': overrides.evening = command.value; break;
       case 'theme': overrides.theme = command.value; break;
       case 'dim': overrides.dim = command.value; break;
     }
-    if (['pause','resume','evening','theme','dim'].includes(command.cmd)) {
+    if (['evening','theme','dim'].includes(command.cmd)) {
       db.run('UPDATE frames SET control_overrides=? WHERE id=?',JSON.stringify(overrides),f.id);
     }
     service.publish(f.id,{type:'control',command});
@@ -434,7 +432,6 @@ export function createServer(options: {config?: Config; now?: () => number; work
       last_seen: status?.receivedAt ?? null,
       theme: status?.themeId ?? null,
       evening,
-      paused: overrides.paused,
       dim: overrides.dim ?? (evening ? settings.evening.dim : 1),
       chapter_kind: status?.chapter?.kind ?? null,
       chapter_title: status?.chapter?.title ?? null,
@@ -540,14 +537,6 @@ export function createServer(options: {config?: Config; now?: () => number; work
     // the admin preview must not clear the household's notifications
     if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
     service.markSeen(f,input.upTo);
-    return c.body(null,204);
-  });
-  app.post('/api/f/:token/control', limited, async c => {
-    const f = c.get('frame'), input = await body(c,schema.kioskControl);
-    if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
-    const current = db.frame(f.id);
-    if (current?.display_token !== f.display_token) throw new ApiError(404,'unknown_frame');
-    applyCommand(current,{cmd:input.cmd});
     return c.body(null,204);
   });
   app.post('/api/f/:token/shown', async c => {

@@ -35,7 +35,6 @@ export class ControlState {
   forcedTheme: string | null;
   /** null = day/evening brightness. */
   dim: number | null;
-  paused: boolean;
   /** Display device prefers a dark colour scheme (null = unknown). */
   systemDark: boolean | null = null;
   /** Dark mode passed in by Home Assistant (null = not told). */
@@ -52,7 +51,6 @@ export class ControlState {
     this.eveningOverride = typeof o.evening === "boolean" ? o.evening : null;
     this.forcedTheme = typeof o.theme === "string" && o.theme ? o.theme : null;
     this.dim = typeof o.dim === "number" && Number.isFinite(o.dim) ? clamp01(o.dim) : null;
-    this.paused = o.paused === true;
   }
 
   /** Evening right now: preview/HA override, else the frame's evening mode (decision 0010). */
@@ -69,18 +67,9 @@ export class ControlState {
     return this.dim ?? (evening ? this.settings().evening.dim : 1);
   }
 
-  /**
-   * Apply a command. Returns what changed so the kiosk can act on it; `pause`/`resume` keep `paused` in
-   * step with the server's persisted override.
-   */
-  apply(c: ControlCommand): { evening?: true; theme?: true; dim?: true; paused?: true } {
+  /** Apply a command. Returns what changed so the kiosk can act on it. Pause is per display, not a command. */
+  apply(c: ControlCommand): { evening?: true; theme?: true; dim?: true } {
     switch (c.cmd) {
-      case "pause":
-        this.paused = true;
-        return { paused: true };
-      case "resume":
-        this.paused = false;
-        return { paused: true };
       case "evening":
         this.eveningOverride = c.value;
         return { evening: true, dim: true };

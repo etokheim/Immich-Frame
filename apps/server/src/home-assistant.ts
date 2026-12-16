@@ -1,8 +1,6 @@
 import { resolveEvening, type ControlCommand, type ControlState, type FrameSettings } from '@frame/shared';
 
 const commands: Record<string, ControlCommand | string> = {
-  pause: {cmd:'pause'},
-  resume: {cmd:'resume'},
   next: {cmd:'next'},
   show_new: {cmd:'show_new'},
   evening_on: {cmd:'evening',value:true},
@@ -14,7 +12,7 @@ const commands: Record<string, ControlCommand | string> = {
   reload: {cmd:'reload'},
 };
 const attributes = [
-  'last_seen', 'theme', 'evening', 'paused', 'dim', 'chapter_kind', 'chapter_title',
+  'last_seen', 'theme', 'evening', 'dim', 'chapter_kind', 'chapter_title',
   'visible_photos', 'fps', 'viewport', 'photos_total', 'last_sync', 'last_sync_error', 'new_photos_24h',
 ] satisfies (keyof ControlState)[];
 

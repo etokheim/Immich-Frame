@@ -8,8 +8,9 @@
   the current scene and playback history.
 - Hiding: from the admin (`POST /api/frames/{id}/hidden`, including «På skjermen no» thumbnails of what
   a live screen shows) and from the display (`POST /api/f/{token}/photo/{assetId}/hide`, display-token
-  scoped, 20 per minute per frame and 120 per minute per IP). The display endpoint is for a kiosk focus
-  panel pill («Skjul frå ramma»), with confirmation and no mutation in the admin preview.
+  scoped, 20 per minute per frame and 120 per minute per IP). The display endpoint is for the kiosk focus
+  panel: «Skjul frå ramma» sits in the ⋯ («Fleire val») menu, not alongside Like as a competing action
+  or down by the comment composer. It keeps its confirmation step and does nothing in the admin preview.
   The display URL already allows reacting as the frame user (0003), and hiding is reversible.
 - Showing again: admin only (`DELETE /api/frames/{id}/hidden/{assetId}`), from a list with thumbnails
   served through an admin-session route (the display proxy refuses hidden photos).

@@ -275,8 +275,6 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     const configRequest = await previewConfig;
     assert.equal(new URL(configRequest.frame().url()).searchParams.get('preview'),'1');
     assert.equal(configRequest.headers()['x-frame-preview'],'1');
-    const preview = page.frameLocator('#skjerm iframe');
-    await preview.locator('.gv-print img').first().waitFor({timeout:30_000});
     await loadedPhotos(configRequest.frame(),1);
     // Wait past the kiosk's initial status report (5 s after boot) before checking the stored status.
     await new Promise(resolve => setTimeout(resolve,5500));

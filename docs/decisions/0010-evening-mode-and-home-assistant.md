@@ -14,7 +14,8 @@
   `null`; then the mode; then the schedule fallback. The admin preview may force day/evening for itself
   only. Theme switches still happen at chapter boundaries.
 - HA can also drive the frame explicitly. There is an authenticated control endpoint and, later, MQTT:
-  `pause`, `resume`, `next`, `show_new`, `evening on/off`, `theme`, `dim`. Commands reach kiosks over
+  `next`, `show_new`, `evening on/off`, `theme`, `dim`, `reload`. The control API has no pause command;
+  pause belongs to an individual display ([0012](0012-slideshow-navigation.md)). Commands reach kiosks over
   Server-Sent Events. The frame reports its status (last seen, viewport, current assets, theme, the
   evening state it actually resolved) for HA and the admin UI.
 - A cross-origin iframe cannot read HA's theme, so HA must tell us; the kiosk accepts scheme messages
