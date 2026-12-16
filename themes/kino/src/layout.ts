@@ -249,3 +249,47 @@ export function layoutScene(kind: string, ps: PhotoShape[], mm: Metrics): SceneL
   }
   return out;
 }
+
+/** Where the engine's status cluster (unread badge, «Pausa» pill) sits in a scene, as chrome vars. */
+export interface BadgeSpot {
+  top: number;
+  right: number;
+  height: number;
+  /** "gutter": dark wall above the photos; "margin": dark wall beside them; "over": on a photo, inset. */
+  where: "gutter" | "margin" | "over";
+}
+
+/**
+ * Kino has no clock to anchor the badge to, so it takes the top-right corner of each scene, but only where
+ * that corner is dark wall. A pill squeezed into the thin gutter touched the top-right photo's edge (and sat
+ * on the edge of full-bleed photos), which read as a fault. When no clear corner is tall or wide enough it
+ * sits wholly inside the top-right photo instead (a deliberate chip), never across a photo edge.
+ * `tiles` are the photo rects, `text` the glyph boxes of the scene's words; `bw` the cluster's width.
+ */
+export function badgeSpot(tiles: Rect[], text: Rect[], fullBleed: boolean, mm: Metrics, bw = 92): BadgeSpot {
+  const { W, H, m } = mm;
+  const H0 = 36;
+  const obstacles = [...tiles, ...text];
+  const edge = Math.max(10, Math.round(m * 0.6));
+  if (!fullBleed) {
+    // 1) the strip above the photos and words in the badge's columns (a pill ≥ 25 px tall, ≥ 2 px clear)
+    const x0 = W - edge - bw;
+    const above = obstacles.filter((r) => r.x < W - edge + 4 && r.x + r.w > x0 - 4);
+    const free = above.length ? Math.min(...above.map((r) => r.y)) : H;
+    if (free >= 30) {
+      const height = Math.min(H0, free - 5);
+      const top = Math.max(2, Math.min(Math.round((free - height) / 2), edge));
+      return { top, right: edge, height, where: "gutter" };
+    }
+    // 2) dark wall beside the photos at the top of the frame
+    const beside = obstacles.filter((r) => r.y < m + H0 + 6);
+    const right = beside.length ? Math.max(...beside.map((r) => r.x + r.w)) : 0;
+    if (W - right >= bw + 2 * 8) return { top: m, right: Math.max(8, Math.round((W - right - bw) / 2)), height: H0, where: "margin" };
+  }
+  // 3) on the top-right photo that can hold it, wholly inside it
+  const inset = Math.max(12, Math.round(m * 0.5));
+  const dist = (r: Rect) => W - (r.x + r.w) + r.y;
+  const roomy = tiles.filter((r) => r.w >= bw + 2 * inset && r.h >= H0 + 2 * inset);
+  const tr = roomy.length ? roomy.reduce((a, r) => (dist(r) < dist(a) ? r : a)) : { x: 0, y: 0, w: W, h: H };
+  return { top: Math.round(tr.y + inset), right: Math.round(W - (tr.x + tr.w) + inset), height: H0, where: "over" };
+}

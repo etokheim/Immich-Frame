@@ -1,7 +1,7 @@
 import "@frame/kiosk/styles.css";
 import { createKiosk, fixedClock, builtinThemes, type Kiosk } from "@frame/kiosk";
 import type { FrameEvent, MotionLevel } from "@frame/shared";
-import { chapters, config, photos, TODAY, USERS, newActivity } from "./fixtures.js";
+import { chapters, config, occasionChapters, photos, TODAY, USERS, newActivity } from "./fixtures.js";
 import { MockApi } from "./mockApi.js";
 
 interface BootOptions {
@@ -51,7 +51,10 @@ const H = {
   },
 
   async boot(o: BootOptions = {}) {
-    const order = o.order ? o.order.map((id) => chapters.find((c) => c.id === id)!).filter(Boolean) : chapters;
+    // occasion themes open with the chapter they are made for; other themes never see occasion fixtures by default
+    const all = [...chapters, ...occasionChapters];
+    const own = occasionChapters.filter((c) => c.forTheme === (o.theme ?? "galleriveggen"));
+    const order = o.order ? o.order.map((id) => all.find((c) => c.id === id)!).filter(Boolean) : [...own, ...chapters];
     const cfg = config({ themeId: o.theme ?? "galleriveggen", motion: o.motion ?? "full", captions: o.captions ?? true });
     if (o.evening) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, mode: "schedule", themeId: "kino", ...o.evening } };
     api = new MockApi(cfg, order);
@@ -182,7 +185,7 @@ const H = {
   /** A point on empty wall (no photo, no text block, no chrome) for tap tests, or null. */
   emptyPoint() {
     const els = kiosk!.director.current!.scene.photoElements().map((p) => p.el);
-    const avoid = [...document.querySelectorAll<HTMLElement>(".gv-txt, .gv-mast, .kn-txt, .k-badge, .k-toast, .gv-cue")];
+    const avoid = [...document.querySelectorAll<HTMLElement>(".gv-txt, .gv-mast, .kn-txt, .k-badge, .k-toast, .gv-cue, [data-txt], [data-mast], [data-text], [data-chrome-anchor]")];
     const W = innerWidth;
     const Hh = innerHeight;
     for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8, 0.9]) {
@@ -192,6 +195,8 @@ const H = {
         const hit = document.elementFromPoint(x, y);
         if (!hit || !hit.closest(".k-themes")) continue;
         if (els.some((e) => e.contains(hit))) continue;
+        // keep clear of a (rotated) print's box: touch adjustment snaps a tap beside its corner onto it
+        if (els.some((e) => { const r = e.getBoundingClientRect(); return x >= r.left - 24 && x <= r.right + 24 && y >= r.top - 24 && y <= r.bottom + 24; })) continue;
         if (avoid.some((a) => { const r = a.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8; })) continue;
         return { x, y };
       }
@@ -247,14 +252,17 @@ const H = {
     };
     const theme = document.querySelector(".k-theme");
     if (theme) {
-      const prints = [...theme.querySelectorAll<HTMLElement>(".gv-print, .kn-tile")];
+      // generic markers for new themes: [data-print] photo elements, [data-txt] free text blocks, [data-cap]
+      // captions inside a print, [data-mast] the masthead, [data-overlap] on a scene that overlaps on purpose;
+      // [data-text] text blocks and [data-chrome-anchor] (Stille/Lysbilete convention)
+      const prints = [...theme.querySelectorAll<HTMLElement>(".gv-print, .kn-tile, [data-print], .kb-print:not(.kb-off)")];
       const rects = prints.map((p) => ({ p, r: p.getBoundingClientRect(), panned: !!p.closest(".gv-pan") && !!document.querySelector(".gv-cue") }));
       for (const { p, r, panned } of rects) {
         if (panned) continue;
         if (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > Hh + 1) res.printsOutside.push(p.dataset.id ?? "?");
       }
       // overlapping prints (intro pile overlaps on purpose)
-      if (!theme.querySelector(".gv-k-nye-bilete, .kn-scene[data-overlap]")) {
+      if (!theme.querySelector(".gv-k-nye-bilete, .kn-scene[data-overlap], .kb-scene[data-overlap], [data-overlap]")) {
         for (let i = 0; i < rects.length; i++)
           for (let j = i + 1; j < rects.length; j++) {
             const a = rects[i]!.r;
@@ -265,7 +273,7 @@ const H = {
           }
       }
       // text: overflow and minimum size
-      const texts = [...theme.querySelectorAll<HTMLElement>(".gv-txt, .gv-txt *, .gv-ins span, .gv-mast *, .gv-cue-label, .kn-txt:not([hidden]), .kn-txt:not([hidden]) *")];
+      const texts = [...theme.querySelectorAll<HTMLElement>(".gv-txt, .gv-txt *, .gv-ins span, .gv-mast *, .gv-cue-label, .kn-txt:not([hidden]), .kn-txt:not([hidden]) *, [data-txt], [data-txt] *, [data-cap] *, [data-mast] *, .kb-t, .kb-t *, [data-text]:not([hidden]) *, [data-chrome-anchor] *, [data-print] [class*=label]:not([hidden])")];
       for (const t of texts) {
         if (!t.childNodes.length || ![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
         const cs = getComputedStyle(t);
@@ -281,7 +289,7 @@ const H = {
       }
       // text blocks vs prints overlap
       // Kino captions marked kn-over sit on a photo on purpose (with a scrim)
-      for (const tb of theme.querySelectorAll<HTMLElement>(".gv-txt, .kn-txt:not([hidden]):not(.kn-over)")) {
+      for (const tb of theme.querySelectorAll<HTMLElement>(".gv-txt, .kn-txt:not([hidden]):not(.kn-over), [data-txt], .kb-blk:not([hidden]), [data-text]:not([hidden])")) {
         const tr = tb.getBoundingClientRect();
         const inner = [...tb.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width && r.height);
         for (const { p, r } of rects) {
@@ -338,7 +346,7 @@ const H = {
       const badge = document.querySelector<HTMLElement>(".k-badge:not([hidden]), .k-paused:not([hidden])") ? document.querySelector<HTMLElement>(".k-status") : null;
       if (badge && !focusOpen) {
         const br = badge.getBoundingClientRect();
-        for (const t of document.querySelectorAll<HTMLElement>(".gv-mast *, .kn-txt:not([hidden])")) {
+        for (const t of document.querySelectorAll<HTMLElement>(".gv-mast *, .kn-txt:not([hidden]), [data-mast] *, .kb-mast *, [data-text]:not([hidden]) *")) {
           if (![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
           // the glyphs, not the (possibly wider) block box
           const range = document.createRange();
@@ -366,6 +374,15 @@ const H = {
       const thread = panel.querySelector<HTMLElement>(".k-thread")!;
       const tr = thread.getBoundingClientRect();
       if (!thread.hidden && tr.height < 50) f.hidden.push(`thread:${Math.round(tr.height)}`);
+      // the newest comment shows whole (a low sheet once hid it, leaving a blank thread)
+      const last = thread.querySelector<HTMLElement>(".k-comments > li:last-child:not(.k-empty)");
+      if (!thread.hidden && last) {
+        // its text (glyph box, not the padded item box) lies inside the thread
+        const range = document.createRange();
+        range.selectNodeContents(last);
+        const lr = range.getBoundingClientRect();
+        if (getComputedStyle(last).visibility === "hidden" || lr.top < tr.top - 1 || lr.bottom > tr.bottom + 1) f.hidden.push("newest-comment");
+      }
       res.focus = f;
     }
     return res;

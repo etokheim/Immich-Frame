@@ -117,9 +117,11 @@ async function signIn(page: Page) {
 }
 async function loadedPhotos(target: Page | import('playwright').Frame, min: number) {
   await target.waitForFunction(n => {
-    const ids = new Set(Array.from(document.querySelectorAll<HTMLImageElement>('.gv-print[data-id] img'))
+    // Galleriveggen prints, or [data-print] prints of a content-matched theme (a birthday or Christmas
+    // chapter on today's real clock goes to Bursdag/Jul)
+    const ids = new Set(Array.from(document.querySelectorAll<HTMLImageElement>('.gv-print[data-id] img, [data-print][data-id] img'))
       .filter(img => img.naturalWidth > 0 && img.getBoundingClientRect().width > 0)
-      .map(img => img.closest<HTMLElement>('.gv-print')?.dataset.id));
+      .map(img => img.closest<HTMLElement>('.gv-print, [data-print]')?.dataset.id));
     return ids.size >= n && !document.querySelector('.k-state:not([hidden])');
   },min,{timeout:30_000});
 }

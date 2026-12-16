@@ -15,7 +15,8 @@ after(async () => {
   try { await browser?.close(); } finally { await fixture?.close(); }
 });
 
-const scene = '.k-themes .gv-print[data-id] img';
+// any theme: a photo element carries data-id (Galleriveggen, Kino, Jul, …) or data-print (Lysbilete, Stille)
+const scene = '.k-themes [data-id] img, .k-themes [data-print] img';
 function waitForDecodedPhoto(page: Page) {
   return page.waitForFunction(selector => [...document.querySelectorAll<HTMLImageElement>(selector)]
     .some(img => img.naturalWidth > 0 && img.getBoundingClientRect().width > 0), scene, {timeout:15_000});

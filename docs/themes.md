@@ -92,9 +92,12 @@ themes/<id>/
     `--chrome-font`, `--chrome-font-display`, `--chrome-shadow`, and optionally `--chrome-like` (heart
     colour), `--chrome-scrim` (focus backdrop, any CSS background), `--chrome-line`, `--chrome-field`
     (inputs/buttons), `--chrome-chip`, `--chrome-toast-top` / `--chrome-toast-left` (toast position).
-    The engine re-reads `chromeVars()` after every resize. `--chrome-panel-max` (px, default 560) caps the
+    The engine re-reads `chromeVars()` after every resize and after every scene enters, so a var may
+    follow the current scene (Kino places its badge per scene). `--chrome-panel-max` (px, default 560) caps the
     landscape side panel's width; `--chrome-sheet-inset` (px, default 0) floats the portrait/small-frame
-    bottom sheet as an inset card.
+    bottom sheet as an inset card. On frames under 640 px tall the sheet is sized for one comment and grows
+    only when the newest comment would not fit whole; near-square small frames put a tall photo beside a
+    slim side panel (`.k-panel.slim`) when that makes it clearly larger.
   - Beyond the vars, the chrome root carries `data-chrome-theme="<id>"` of the active theme, so a theme
     can skin engine chrome in its own CSS (`.k-chrome[data-chrome-theme="<id>"] .k-chip { … }`), e.g. the
     «Kommentarar» heading `.k-thread-h` (hidden by default). Keep such rules visual; the markup and
@@ -111,7 +114,9 @@ themes/<id>/
     bottom edge band) toggles the control bar, so keep hit boxes to the photos themselves.
   - Mark your clock with `data-chrome-anchor="clock"`: the engine's status cluster (unread badge and the
     «Pausa» pill) sits just left of its first line. Without an anchor it uses the
-    `--chrome-badge-top` / `--chrome-badge-right` corner (default 16 px / 18 px).
+    `--chrome-badge-top` / `--chrome-badge-right` corner (default 16 px / 18 px), sized by
+    `--chrome-badge-height`. Keep that corner on bare wall or wholly inside a photo, never across a photo
+    edge (Kino's `badgeSpot` picks the dark gutter, a side margin, or an inset spot on the top-right photo).
   - `engine.notifications` is the unread state (`{unread, latest}`); `ThemeInstance.notifications?(state)`
     is called after `create()` and on every change. Return `true` to render your own indicator (the engine
     then hides its badge), and call `engine.openOverview("varsel")` when it is tapped.
@@ -137,11 +142,18 @@ themes/<id>/
 - **Live activity:** `onActivity` may decorate a photo that is on screen, for example with a small heart
   bloom.
 
+## Content matching («Tilpass tema til bileta»)
+With `settings.matchContent` on, the engine may hand a chapter to the theme whose `affinities` fit it best
+(`apps/kiosk/src/engine/affinity.ts`; see «Content matching» below for thresholds, precedence and the rate
+limit). Lysbilete takes vintage chapters and chapters whose photos all predate 2000; Jul and Bursdag take
+their occasions. Switches happen only at chapter boundaries.
+
 ## Testing a theme
 `npm run harness -- --theme <id> [--viewports 860x560,600x800] [--skip-fps]` serves `tools/harness/page`
 (Vite), mounts the real engine with an in-memory mock of the Kiosk API (`tools/harness/page/mockApi.ts`)
 and the fixture chapters in `tools/harness/page/fixtures.ts`: a `new` chapter from Marit, an
-`on_this_day` chapter, a `mix` chapter and `album_story` chapters of 1–8 photos with mixed orientations.
+`on_this_day` chapter, a `mix` chapter, `album_story` chapters of 1–8 photos with mixed orientations and a
+`vintage` chapter (re-dated 1978–1994; the harness checks it is handed to Lysbilete).
 Time is fixed to 2026-12-14 12:00 and the RNG is seeded. In headless Chromium with SwiftShader GL it
 captures, for each decision 0006 viewport:
 - every scene of every fixture chapter (entered with `hint: "cut"`);
@@ -172,5 +184,18 @@ before calling a theme done. A real-device check on the Surface Pro 2 is require
 | `galleriveggen` | main (default, light) | dom | Phase 1–2 |
 | `kino` | main / evening (dark) | gl | Phase 4 |
 | `kjokkenbordet` | main (light) | dom | Phase 5 |
-| `lysbilete` | chapter (vintage affinity) | dom | Phase 5 |
-| `stille` | main (calm, minimal motion) | dom | Phase 5 |
+| `lysbilete` | chapter (vintage affinity, dark) | dom | Phase 5 (implemented) |
+| `stille` | main (calm, one photo, minimal motion) | dom | Phase 5 (implemented) |
+| `kjokkenbordet` | main (light) | dom | Phase 5 (implemented) |
+| `jul` | main (dark) + content match `occasion: christmas` | dom | Phase 5 |
+| `bursdag` | main (light) + content match `birthday` | dom | Phase 5 |
+
+## Content matching
+With «Tilpass tema til bileta» (`settings.matchContent`) on, `ThemeRuntime.select` hands a chapter to the
+theme made for it (`apps/kiosk/src/engine/affinity.ts`). Precedence: album override → HA `theme` command →
+content match → evening theme → main theme. Only a theme whose affinity scores ≥ 0.95 for the chapter (and
+higher than the main theme's own) takes over, so generic affinities never steal chapters from the owner's
+choice; in the evening only a `tone: "dark"` match takes over. Hand-offs happen at chapter boundaries and at
+most once per 4 minutes; a run of matching chapters stays in the matched theme, and the next chapter goes
+back to the main theme. Declare an affinity with every condition it needs (`collection`, `occasion`,
+`takenBefore`); all named conditions must hold.

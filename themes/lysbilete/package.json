@@ -1,0 +1,21 @@
+{
+  "name": "@frame/theme-lysbilete",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@frame/shared": "*",
+    "@frame/theme-api": "*"
+  },
+  "devDependencies": {
+    "vite": "^8.0.0",
+    "vitest": "^4.0.0"
+  }
+}

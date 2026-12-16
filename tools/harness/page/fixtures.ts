@@ -137,6 +137,22 @@ export const chapters: Chapter[] = [
     photos: [P(29), P(40), P(12), P(31), P(59), P(36), P(57), P(11)],
     themeOverride: null,
   },
+  // old photos (decision 0004 `vintage`): the content-matched chapter theme (Lysbilete) takes it over when
+  // «Tilpass tema til bileta» is on. The sketch photos are re-dated to 1978–1994 for it.
+  {
+    id: "c-vintage",
+    info: info("vintage", { title: "Gamle bilete", yearRange: [1978, 1994] }),
+    photos: [
+      [2, "1978-07-14T14:10:00"],
+      [10, "1981-08-02T11:00:00"],
+      [3, "1983-03-27T19:30:00"],
+      [26, "1985-10-17T12:00:00"],
+      [5, "1987-08-08T16:20:00"],
+      [40, "1990-08-29T10:00:00"],
+      [24, "1994-11-05T13:45:00"],
+    ].map(([i, takenAt]) => ({ ...P(i as number), takenAt: takenAt as string, isNew: false })),
+    themeOverride: null,
+  },
 ];
 
 export function config(overrides: Partial<KioskConfig["settings"]> = {}): KioskConfig {
@@ -189,3 +205,27 @@ export function seedActivity(): Map<string, FrameActivity[]> {
 export function newActivity(type: "like" | "comment", assetId: string, user: { id: string; name: string }, comment: string | null): FrameActivity {
   return act(type, assetId, user, comment, 0);
 }
+
+/**
+ * Occasion chapters (decision 0004) for the occasion themes. Booting a theme puts its own chapter first;
+ * other themes see them only through an explicit `order` (the content-matching check).
+ */
+const JUL = { id: "a-jul", name: "Jul på hytta" };
+const julDates = ["2021-12-24T16:40:00", "2025-12-21T11:05:00", "2015-12-24T19:30:00", "2015-12-23T10:12:00", "2019-12-21T20:15:00", "2022-12-27T13:20:00", "2020-12-25T09:30:00", "2018-12-26T14:00:00", "2023-12-22T12:00:00"];
+const BURSDAG_DATES = ["2023-12-12T15:31:01", "2024-12-14T12:10:00", "2020-12-13T18:29:03", "2019-12-15T10:41:22", "2022-12-14T14:00:00", "2021-12-13T16:30:00", "2018-12-14T11:00:00"];
+export const occasionChapters: Array<Chapter & { forTheme: string }> = [
+  {
+    id: "c-jul",
+    forTheme: "jul",
+    info: info("occasion", { occasion: "christmas", title: "God jul" }),
+    photos: [0, 1, 3, 5, 21, 31, 33, 26, 59].map((i, k) => ({ ...P(i), takenAt: julDates[k]!, albumId: JUL.id, albumName: JUL.name, description: i === 0 ? "Pepparkakebaking" : i === 3 ? "Julaftan på hytta" : P(i).description })),
+    themeOverride: null,
+  },
+  {
+    id: "c-bursdag",
+    forTheme: "bursdag",
+    info: info("birthday", { occasion: "birthday", title: "Ingrid fyller 7", person: { id: "b-ingrid", name: "Ingrid" } }),
+    photos: [4, 2, 6, 5, 36, 40, 21].map((i, k) => ({ ...P(i), takenAt: BURSDAG_DATES[k]! })),
+    themeOverride: null,
+  },
+];

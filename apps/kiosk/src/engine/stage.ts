@@ -15,6 +15,7 @@ import type { EffectHost } from "./effects.js";
 import type { GLHost } from "./gl.js";
 import type { ImageCache } from "./images.js";
 import type { Motion } from "./motion.js";
+import { bestMatch, MatchLimiter } from "./affinity.js";
 import { thumbHashDataUrl } from "./thumbhash.js";
 import { LRU, timeout } from "./util.js";
 
@@ -141,6 +142,8 @@ export interface ThemeRuntimeOptions {
   /** GL backend (created lazily unless `create` is false; null without WebGL). */
   gl?: (create?: boolean) => GLHost | null;
   fallbackId?: string;
+  /** Clock for the content-match rate limit (default: Date.now). */
+  now?: () => number;
 }
 
 /** Owns theme activation, CSS injection, chrome variables and the theme root (implements ThemeHost). */
@@ -163,19 +166,27 @@ export class ThemeRuntime implements ThemeHost {
     return !!id && id in this.o.modules;
   }
 
+  private matches = new MatchLimiter();
+
+  /**
+   * Theme for a chapter: album override → HA theme command → content match → evening theme → main theme.
+   * In the evening only a dark matched theme takes over (decision 0005; see `affinity.ts`).
+   */
   select(chapter: Chapter): string {
     const cfg = this.o.config();
-    const candidates = [
-      chapter.themeOverride,
-      chapter.info.album ? cfg.albumThemes[chapter.info.album.id] : null,
-      this.o.forcedTheme(),
-      this.o.eveningTheme(),
-      cfg.settings.themeId,
-      this.o.fallbackId ?? "galleriveggen",
-    ];
-    for (const c of candidates) if (this.has(c)) return c;
-    return Object.keys(this.o.modules)[0]!;
+    const fixed = [chapter.themeOverride, chapter.info.album ? cfg.albumThemes[chapter.info.album.id] : null, this.o.forcedTheme()];
+    for (const c of fixed) if (this.has(c)) return c;
+    const evening = this.o.eveningTheme();
+    const base = [evening, cfg.settings.themeId, this.o.fallbackId ?? "galleriveggen"].find((c) => this.has(c)) ?? Object.keys(this.o.modules)[0]!;
+    if (cfg.settings.matchContent) {
+      const manifests = Object.values(this.o.modules).map((m) => m.manifest);
+      const match = bestMatch(manifests, chapter, base, { darkOnly: this.has(evening) });
+      if (match && this.has(match) && this.matches.allow(match, (this.o.now ?? Date.now)(), this.currentId)) return match;
+    }
+    this.matches.release();
+    return base;
   }
+
 
   async switchTo(id: string, scene: SceneHandle | null, signal: AbortSignal): Promise<ThemeInstance> {
     const prev = this.instance;

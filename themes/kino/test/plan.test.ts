@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Chapter, FramePhoto } from "@frame/shared";
 import { t } from "@frame/shared/i18n";
 import { planChapter, TITLE_KINDS, type PlanData } from "../src/plan.js";
-import { layoutScene, metrics } from "../src/layout.js";
+import { badgeSpot, layoutScene, metrics } from "../src/layout.js";
 import { coverUV } from "../../../apps/kiosk/src/engine/gl.js";
 
 let seed = 7;
@@ -125,4 +125,39 @@ describe("GL cover UVs", () => {
           expect((r.w * pa) / r.h).toBeCloseTo(400 / 300, 5);
         }
   });
+});
+
+describe("badge corner", () => {
+  const VPS: Array<[number, number]> = [
+    [1480, 1040],
+    [990, 690],
+    [860, 560],
+    [560, 560],
+    [600, 800],
+  ];
+  const kinds = ["heilskjerm", "kinosplitt", "triptyk", "mosaikk", "kapittel", "ein-dag-som-i-dag", "nye-bilete"];
+  const shapes = [ph("a", 1400, 933), ph("b", 768, 1024), ph("c", 1000, 1000), ph("d", 1400, 933)];
+  for (const [W, H] of VPS) {
+    it(`never straddles a photo edge at ${W}×${H}`, () => {
+      const mm = metrics(W, H, true);
+      for (const kind of kinds) {
+        for (let n = 1; n <= 4; n++) {
+          const lay = layoutScene(kind, shapes.slice(0, n), mm);
+          const b = badgeSpot(lay.tiles, [], lay.fullBleed, mm);
+          const r = { x: W - b.right - 92, y: b.top, w: 92, h: b.height };
+          expect(b.height).toBeGreaterThanOrEqual(25);
+          expect(r.y).toBeGreaterThanOrEqual(0);
+          expect(r.x + r.w).toBeLessThanOrEqual(W);
+          for (const t of lay.tiles) {
+            const ix = Math.min(r.x + r.w, t.x + t.w) - Math.max(r.x, t.x);
+            const iy = Math.min(r.y + r.h, t.y + t.h) - Math.max(r.y, t.y);
+            if (ix <= 0 || iy <= 0) continue;
+            // touching a photo means sitting wholly inside it, with a margin
+            expect(b.where).toBe("over");
+            expect(r.x >= t.x + 4 && r.y >= t.y + 4 && r.x + r.w <= t.x + t.w - 4 && r.y + r.h <= t.y + t.h - 4).toBe(true);
+          }
+        }
+      }
+    });
+  }
 });

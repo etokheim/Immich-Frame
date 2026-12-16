@@ -1,0 +1,185 @@
+/* Stille — one photo at a time on a quiet stone-white wall. Scoped under [data-theme="stille"].
+   Only opacity and transform animate; shadows are static. */
+
+[data-theme="stille"] {
+  --st-ink: #2b2824;
+  --st-muted: #625c54;
+  --st-faint: #8a8378;
+  color: var(--st-ink);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+[data-theme="stille"] [hidden] {
+  display: none !important;
+}
+
+[data-theme="stille"] .st-wall {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 100% at 50% 38%, #f2efea 0%, #ece8e1 62%, #e4dfd7 100%);
+}
+/* the wall takes a breath of the photo's colour: two static layers, only their opacity changes */
+[data-theme="stille"] .st-tint {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+[data-theme="stille"] .st-scenes,
+[data-theme="stille"] .st-scene {
+  position: absolute;
+  inset: 0;
+}
+
+[data-theme="stille"] .st-photo {
+  position: absolute;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  background: #dcd6cc;
+  /* a hairline and a long, soft contact shadow: the print rests flat on the wall */
+  box-shadow: 0 0 0 1px rgba(43, 40, 36, 0.06), 0 1px 2px rgba(43, 34, 24, 0.12), 0 22px 44px -30px rgba(43, 34, 24, 0.55);
+}
+[data-theme="stille"] .st-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ------------------------------------------------------------------ words */
+[data-theme="stille"] .st-words {
+  position: absolute;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+[data-theme="stille"] .st-chapter {
+  gap: 0;
+}
+[data-theme="stille"] .st-title {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: var(--st-title);
+  line-height: 1.12;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--st-lines, 2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme="stille"] .st-meta {
+  font-size: var(--st-meta);
+  line-height: 1.4;
+  color: var(--st-muted);
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme="stille"] .st-kicker {
+  font-size: var(--st-kicker);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--st-faint);
+  margin-bottom: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme="stille"] .st-display {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  font-size: var(--st-display);
+  line-height: 1.04;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+[data-theme="stille"] .st-chapter .st-meta {
+  margin-top: 10px;
+  white-space: normal;
+}
+/* the side column: chapter lines may wrap; a caption's parts each get a line */
+[data-theme="stille"] [data-side="1"] .st-meta {
+  white-space: normal;
+}
+[data-theme="stille"] [data-side="1"] .st-parts .st-sep {
+  display: none;
+}
+[data-theme="stille"] [data-side="1"] .st-parts .st-part {
+  display: block;
+}
+
+/* ------------------------------------------------------------------ clock */
+[data-theme="stille"] .st-clock {
+  position: absolute;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--st-muted);
+}
+[data-theme="stille"] .st-time {
+  font-size: var(--st-time);
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  color: var(--st-ink);
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="stille"] .st-day {
+  font-size: var(--st-day);
+  line-height: 1.45;
+  white-space: nowrap;
+}
+/* a toast or the control bar takes the stage: the clock steps back */
+.k-root[data-toast] [data-theme="stille"] .st-clock {
+  opacity: 0.35;
+}
+
+/* live like on the photo */
+[data-theme="stille"] .st-heart {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18%;
+  aspect-ratio: 1;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+[data-theme="stille"] .st-heart svg {
+  width: 100%;
+  height: 100%;
+  fill: #faf9f6;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35));
+}
+
+/* engine chrome in Stille's language: square-ish cards, quiet rules */
+.k-chrome[data-chrome-theme="stille"] .k-thread-h {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--chrome-muted);
+}
+
+/* live activity: keep the toast in the left half so it never reaches the badge or the clock on narrow frames */
+.k-chrome[data-chrome-theme="stille"] .k-toast {
+  max-width: min(520px, calc(50% - 40px), calc(100% - 2 * var(--chrome-toast-left)));
+}

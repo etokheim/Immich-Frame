@@ -183,3 +183,14 @@
 [data-motion="ingen"] [data-theme="kino"] .kn-scrim {
   transition: none;
 }
+
+/* engine status cluster: the pill follows the dark gutter it sits in (--chrome-badge-height 25–36 px) */
+.k-chrome[data-chrome-theme="kino"] .k-badge {
+  padding: 0 14px 0 12px;
+  gap: 6px;
+  font-size: clamp(16px, calc(var(--chrome-badge-height, 36px) * 0.6), 21px);
+}
+.k-chrome[data-chrome-theme="kino"] .k-paused {
+  padding: 0 14px 0 12px;
+  font-size: clamp(16px, calc(var(--chrome-badge-height, 36px) * 0.5), 18px);
+}
