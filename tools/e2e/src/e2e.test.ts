@@ -211,26 +211,32 @@ async function fakeUpdates(page: Page) {
   assert.ok(first.photos.every(p => p.isNew));
   assert.ok(programme.chapters.slice(1).every(c => c.info.kind !== 'new'));
 
-  const scene = page.locator('.k-themes .gv-k-nye-bilete:visible').first();
-  const appeared = await scene.waitFor({timeout:5_000}).then(() => true, () => false);
+  // Verify the two-photo scene, not a class name emitted by a particular theme.
+  const newScene = (timeout: number) => page.waitForFunction(({selector, ids}) => {
+    const visible = new Set([...document.querySelectorAll<HTMLImageElement>(selector)].flatMap(img => {
+      const cell = img.closest<HTMLElement>('[data-id]');
+      if (!cell?.dataset.id || !img.naturalWidth || img.getBoundingClientRect().width < 1) return [];
+      if (!img.checkVisibility({opacityProperty:true, visibilityProperty:true})) return [];
+      return [cell.dataset.id];
+    }));
+    return visible.size === ids.length && ids.every(id => visible.has(id));
+  }, {selector:photoSelector, ids:added}, {timeout});
+  const appeared = await newScene(5_000).then(() => true, () => false);
   if (!appeared) {
     await fixture.call(`/api/control/${fixture.frame.id}`,204,'POST',{cmd:'show_new'},{Authorization:`Bearer ${fixture.frame.controlToken}`});
-    await scene.waitFor({timeout:20_000}).catch(async error => {
-      const dom = await page.evaluate(() => ({
-        scenes: [...document.querySelectorAll('.k-themes [class*="gv-k-"]')].map(e => {
-          const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
-          const prints = [...e.querySelectorAll('.gv-print')].map(p => { const b = p.getBoundingClientRect(); return [Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height), getComputedStyle(p).opacity]; });
-          return {cls: e.className, box: [r.width, r.height], vis: cs.visibility, display: cs.display, op: cs.opacity, prints};
+    await newScene(20_000).catch(async error => {
+      const dom = await page.evaluate(selector => ({
+        prints: [...document.querySelectorAll<HTMLImageElement>(selector)].map(img => {
+          const b = img.getBoundingClientRect();
+          return {box:[b.x,b.y,b.width,b.height], loaded:img.naturalWidth > 0, visible:img.checkVisibility({opacityProperty:true, visibilityProperty:true})};
         }),
         state: document.querySelector('.k-state:not([hidden])')?.getAttribute('data-state') ?? null,
         focus: document.querySelector('[data-focus]') !== null,
-      }));
+      }),photoSelector);
       console.log('show_new debug', JSON.stringify(dom));
       throw error;
     });
   }
-  const shown = await scene.locator('.gv-print').evaluateAll(prints => prints.map(el => (el as HTMLElement).dataset.id).sort());
-  assert.deepEqual(shown,added);
   console.log(`SSE toast and two-photo new scene verified (${appeared ? 'natural progression' : 'show_new control'})`);
 }
 
