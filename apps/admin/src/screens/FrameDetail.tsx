@@ -13,7 +13,6 @@ import { BirthdaysSection, DisplaySection, HaSection, HiddenSection, SyncSection
 export const STEPS = [
   { id: "immich", label: "frame.step.immich" },
   { id: "album", label: "frame.step.albums" },
-  { id: "skjulte", label: "frame.step.hidden" },
   { id: "tema", label: "frame.step.theme" },
   { id: "bursdagar", label: "frame.step.birthdays" },
   { id: "skjerm", label: "frame.step.display" },
@@ -149,12 +148,12 @@ export function FrameDetail({ id }: { id: string }) {
             ? t("summary.immich", { name: frame.frameUser.name, host: hostOf(frame.immichUrl) }) : "")} />
           <AlbumsSection frame={frame} themes={themes} onFrame={setFrame} reload={reload} onProblem={openAlbums}
             collapse={collapse("album", albumSummary(frame))} />
-          <HiddenSection frame={frame} onChanged={reload} />
           <ThemeSection frame={frame} themes={themes} onFrame={setFrame} onDraft={setDraft} />
           <BirthdaysSection frame={frame} />
           <DisplaySection frame={frame} onFrame={setFrame} draft={draft} />
           <HaSection frame={frame} onFrame={setFrame} collapse={collapse("home-assistant", t("summary.ha"))} />
           <SyncSection frame={frame} onFrame={setFrame} />
+          <HiddenSection frame={frame} onChanged={reload} />
         </div>
       </div>
       <Rename frame={frame} open={renaming} onClose={() => setRenaming(false)} onFrame={setFrame} />
