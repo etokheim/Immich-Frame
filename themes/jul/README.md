@@ -42,5 +42,5 @@ gold pause button and a quiet dark badge (no red pill next to the clock).
 ## Performance notes
 - One board texture tile (six boards with faint grain) is drawn once per activation into a data URL.
 - Snow: ≤ 36 small divs, one linear WAAPI transform each, removed when the transition ends.
-- Harness SwiftShader FPS during transitions ≈ 53–57 (indicative only); a real-device check on the
+- Harness SwiftShader FPS during transitions ≈ 59–60 at all five viewports (indicative only); a real-device check on the
   Surface Pro 2 is still required.
