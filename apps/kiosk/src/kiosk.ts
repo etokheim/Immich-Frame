@@ -225,6 +225,8 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     onEntered: () => {
       states.set(null);
       if (lastState !== "offline") states.offline(false);
+      // a theme may place chrome per scene (e.g. Kino's badge corner): re-read its vars after every scene
+      runtime.applyChromeVars();
       if (runtime.instance !== badgeTheme) pushNotifications();
       else nav.placeBadge();
       nav.sync();
