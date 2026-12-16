@@ -26,6 +26,7 @@ import { controlRateLimit, controlYaml, scheduledEvening } from './home-assistan
 import { albumIncluded, settingsOf, overridesOf } from './db.js';
 import type { Album, Frame, User } from './db.js';
 import { ImmichClient, ImmichError } from './immich.js';
+import * as overview from './overview.js';
 import * as schema from './schema.js';
 import { ApiError, FrameService, toActivity } from './service.js';
 
@@ -502,6 +503,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (db.frame(f.id)?.display_token !== f.display_token || !x) throw new ApiError(404,'unknown_asset');
     if (!x.activity_enabled) throw new ApiError(403,'activity_disabled');
     const activity = await service.client(f).createActivity({type:input.type,assetId:input.assetId,albumId:x.album_id,...(input.type === 'comment' ? {comment:input.comment} : {})});
+    if (db.frame(f.id)?.generation === f.generation) service.recordLike(f.id,x.album_id,activity);
     return c.json(toActivity(f,x.album_id,activity),201);
   });
   app.delete('/api/f/:token/activity/:activityId', async c => {
@@ -514,7 +516,9 @@ export function createServer(options: {config?: Config; now?: () => number; work
       if (current?.display_token !== f.display_token || current.generation !== f.generation) throw new ApiError(404,'unknown_activity');
       if (!target.assetId || !db.photo(f.id,target.assetId)) throw new ApiError(404,'unknown_activity');
       if (target.user.id !== f.immich_user_id) throw new ApiError(403,'activity_not_owned');
-      await client.deleteActivity(id); return c.body(null,204);
+      await client.deleteActivity(id);
+      db.run('DELETE FROM likes WHERE frame_id=? AND id=?',f.id,id);
+      return c.body(null,204);
     }
     throw new ApiError(404,'unknown_activity');
   });
@@ -534,6 +538,22 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (year !== undefined && !/^\d{4}$/.test(year)) throw new ApiError(400,'invalid_year');
     return c.json(service.timeline(c.get('frame'),intQuery(c,'limit',60,1,120),cursor,year === undefined ? undefined : Number(year)));
   });
+  const cursorQuery = (c: Context) => {
+    const cursor = c.req.query('cursor');
+    if (cursor !== undefined && (cursor.length > 400 || !/^[A-Za-z0-9_-]+$/.test(cursor))) throw new ApiError(400,'invalid_cursor');
+    return cursor;
+  };
+  // Overview v2 (decision 0020): albums, likes and history, all from the local library cache.
+  app.get('/api/f/:token/overview/albums', limited, c => c.json(overview.albums(service,c.get('frame'))));
+  app.get('/api/f/:token/overview/albums/:albumId', limited, c =>
+    c.json(overview.albumPage(service,c.get('frame'),c.req.param('albumId') ?? '',intQuery(c,'limit',60,1,120),cursorQuery(c))));
+  app.get('/api/f/:token/overview/liked', limited, c => {
+    const who = c.req.query('who') ?? 'all', sort = c.req.query('sort') ?? 'newest';
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(who)) throw new ApiError(400,'invalid_who');
+    if (sort !== 'newest' && sort !== 'most') throw new ApiError(400,'invalid_sort');
+    return c.json(overview.liked(service,c.get('frame'),who,sort,intQuery(c,'limit',36,1,60),cursorQuery(c)));
+  });
+  app.get('/api/f/:token/overview/history', limited, c => c.json(overview.history(service,c.get('frame'),intQuery(c,'limit',20,1,50),cursorQuery(c))));
   app.get('/api/f/:token/notifications', limited, c => c.json(service.notifications(c.get('frame'),intQuery(c,'limit',20,0,50))));
   app.post('/api/f/:token/notifications/seen', limited, async c => {
     const f = c.get('frame'), input = await body(c,schema.markSeen);

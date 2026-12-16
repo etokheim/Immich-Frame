@@ -85,12 +85,20 @@ All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame
 | `GET /timeline` | `?cursor=&year=YYYY&limit=1..120` (60) | `TimelinePage` (newest taken first, undated last; `years` on the first page) |
 | `GET /notifications` | `?limit=0..50` (20) | `NotificationList` (`items`, `unread`, `latestSeq`) |
 | `POST /notifications/seen` | `MarkSeenRequest` `{upTo}` | 204; clamps to the newest seq; SSE `notifications` to every display |
+| `GET /overview/albums` | – | `AlbumList` (included albums with eligible photos, cover thumbnail, count) |
+| `GET /overview/albums/{albumId}` | `?cursor=&limit=1..120` (60) | `AlbumPage` (newest taken first; `album` on the first page); 404 for albums not shown |
+| `GET /overview/liked` | `?who=all\|mine\|{userId}&sort=newest\|most&cursor=&limit=1..60` (36) | `LikedPage` (`LikedPhoto[]` with `likes`, `likedBy`; `people` on the first page) |
+| `GET /overview/history` | `?cursor=&limit=1..50` (20) | `HistoryPage` (likes/comments by others and batches of new shares, newest first) |
+| `GET /hidden` | – | `DisplayHiddenPhoto[]` (≤ 200; [decision 0020](decisions/0020-overview-v2.md)) |
+| `GET /hidden/{assetId}/photo` | – | thumbnail of a photo hidden from this frame (404 otherwise) |
+| `DELETE /hidden/{assetId}` | – | 204; shows the photo again; 404 if not hidden; 429 after 20/min per frame or 120/min per IP |
 | `POST /control` | `KioskControlRequest` `{cmd:"pause"\|"resume"}` | 204; same persisted override and SSE fan-out as the HA command |
 
 The overview, notification and control routes share a per-frame rate limit (240 requests/min, 429 with
 `Retry-After`). `OverviewPhoto` extends `FramePhoto` with `thumb` (the `?size=thumb` proxy URL) and
 `sharedAt` (first seen; `null` for the initial import). The admin preview's `X-Frame-Preview: 1` turns
-`/notifications/seen` and `/control` into no-ops.
+`/notifications/seen`, `/control` and `DELETE /hidden/{assetId}` into no-ops. The overview v2 routes are
+computed from the local library cache and the `likes` mirror (migration 10); they never call Immich.
 
 The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/index.html` for any token
 and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
