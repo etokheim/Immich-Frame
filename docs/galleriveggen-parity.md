@@ -59,6 +59,9 @@ Legend: ☐ open · ☑ done · ✗ deliberately not copied (reason given).
 - ☑ Like line «Ola likte dette» in muted sans.
 - ☑ Comments flow from the top of a flexible thread; chips and composer anchored to the panel bottom.
 
+- ✗ Portrait/small bottom sheet: quick replies stay a 2 × 2 grid (the mockup fits one row at 600 px with
+  smaller pills) and the «KOMMENTARAR» heading drops when the sheet is short; both keep text ≥ 15 px.
+
 ## Avatars
 - ☑ Initial + deterministic colour per Immich user id (`avatarColor`, theme + engine palettes) in focus comments,
   toasts, hero credit and the Nye bilete by-line. Colours differ from the mockup's hand-picked ones by design.
