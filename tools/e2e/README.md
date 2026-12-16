@@ -17,7 +17,13 @@ writes screenshots to `tools/harness/out/admin/{1280x800,390x844}/`. Contact she
 Chromium revision and SwiftShader flags as the theme harness. Each suite starts a new frame
 server on a kernel-assigned loopback port with a private temporary `DATA_DIR`; fake Immich also
 gets its own loopback port. The fake suite covers touch focus, likes, comments, polled SSE
-activity, asset sync and new-chapter playback. Each suite checks boot at 1480×1040 and 560×560.
+activity, asset sync and new-chapter playback. The kiosk suite checks boot at 1480×1040 and 560×560.
+
+`npm run e2e:ops -w @frame/e2e` (after a build) runs the ops tests separately. The soak advances 48
+real transitions by fast-forwarding only between settled scenes, and compares post-GC heap and DOM
+samples after warmup. The offline test uses the built worker and verifies cache replacement on deploy,
+reload and playback with the network disabled, fallback when Immich alone is unavailable, and removal
+of cached previews after a token rotation is observed. Both tests run in `npm run e2e` and CI.
 
 The live suite reads `~/src/immich-frame-fixtures/.scoped-key` and checks `album.json` against the
 pinned Hermes test album. The production server is restricted to that album with `IMMICH_ALBUM_IDS`.

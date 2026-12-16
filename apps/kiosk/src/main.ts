@@ -1,6 +1,7 @@
 import "./styles.css";
 import { createKiosk } from "./kiosk.js";
 import { httpApi, tokenFromPath } from "./api.js";
+import { enableOffline } from "./engine/offline.js";
 import { schemeParam } from "./engine/control.js";
 import { builtinThemes } from "./themes.js";
 import { t } from "@frame/shared/i18n";
@@ -16,6 +17,7 @@ async function boot() {
     return;
   }
   const preview = params.get("preview") === "1";
+  if (!preview && import.meta.env.PROD) await enableOffline();
   const api = httpApi(token, undefined, undefined, preview);
   try {
     await createKiosk({ root, api, themes: builtinThemes, statusIntervalMs: preview ? 0 : undefined,

@@ -9,6 +9,7 @@ export interface CollectionAlbum { id: string; name: string; description: string
 export interface CandidatePhoto {
   photo: FramePhoto; theme: string | null; favorite: boolean;
   albums?: readonly CollectionAlbum[];
+  capture?: { duplicateId?: string | null; stackId?: string; device?: string; time?: number };
   gps?: {latitude: number; longitude: number};
 }
 export interface Candidate { info: ChapterInfo; photos: CandidatePhoto[]; weight: number; album?: CollectionAlbum }

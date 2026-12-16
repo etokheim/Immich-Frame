@@ -44,7 +44,10 @@
   `occasion`, `trip`, `vintage`, `mix`. See [decision 0004](decisions/0004-collections.md).
 - **Scheduler:** builds a rolling **programme**, a queue of chapters, per frame. Prioritizes due new,
   birthday, occasion and on-this-day chapters, then rotates album stories, trips, vintage and mix.
-  It excludes recent `shown` and queued assets when possible and carries cooldowns and rotation across
+  It excludes recent `shown` and queued assets when possible. Immich duplicate IDs, stack IDs, and
+  captures within two seconds from the same owner and camera make/model are treated as near duplicates
+  within a chapter and across the last 24 scheduled/reported photos. Tiny libraries can repeat an exact
+  photo without switching to a near-duplicate variant. It carries cooldowns and rotation across
   known cursors. Selection is deterministic for the frame's seed and the current inputs.
 - **Image proxy:** `GET /api/f/{token}/photo/{assetId}` streams Immich `preview` (≤1440 px);
   `?size=thumb` streams Immich `thumbnail` (≈250 px) for overview grids. Never originals. It refuses
@@ -207,7 +210,14 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 - **Focus mode:** engine-owned flow (open, pause, like, comments, quick replies, send, close). It is skinned
   by the theme via CSS custom properties and an optional theme renderer.
 - **Resilience:**
-  - on fetch errors, keep showing cached chapters;
+  - on fetch errors, keep showing cached chapters. The production service worker (`/f/` scope, HTTPS or
+    localhost) can also boot offline after a successful online warmup. It precaches the versioned app
+    shell and caches previews and metadata from up to six recent programme chapters for up to two
+    display tokens per browser storage partition (32 MiB per token, ≤ 2 MiB per photo, up to seven days
+    since a successful programme fetch). Offline playback uses only available previews. Admin previews,
+    activity, control, telemetry and SSE are never served from this cache. A new build replaces the
+    cache; known revoked tokens or hidden photos are removed on online responses/events. An offline
+    browser cannot learn about revocation until it reconnects; clear the site data on shared devices.
   - reload itself when the server's build id changes;
   - Screen Wake Lock where available;
   - pixel-shift protection: no static chrome stays put for hours.
@@ -247,4 +257,6 @@ On a fully set-up frame the Immich, Album and Home Assistant sections start fold
   cleanup directly against Immich. See [`tools/e2e`](../tools/e2e/README.md).
 - Harness: `tools/harness` renders every theme × scene × collection × viewport, then screenshots and checks
   for console errors and layout overflow.
-- Soak: kiosk runs for 30 min accelerated. Heap and DOM-node growth are asserted.
+- Soak: the fake-backed Chromium E2E suite accelerates the director dwell clock for 48 real scene
+  transitions. It checks programme and scene progression, and samples post-GC JS heap and DOM nodes
+  after warmup. The ops suite also verifies a cold reload from the worker with the network disabled.

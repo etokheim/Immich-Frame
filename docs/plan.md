@@ -8,7 +8,7 @@ Model split: **[O]** Opus (visual/design), **[C]** Codex (server, integration, t
 Three mockups (`design/sketches/`), the decisions in `docs/decisions/`, the Immich facts verified in
 `docs/immich-api.md`, and the contracts (`packages/shared`, `packages/theme-api`).
 
-## Phase 1: Foundation ◐  (branch `redesign/v2`)
+## Phase 1: Foundation ☑
 Goal: a frame that shows real Immich photos from the test album in Galleriveggen, end to end, with tests.
 - [C] `apps/server`:
   - config, `node:sqlite` DB + migrations, local auth and onboarding (first user = admin);
@@ -50,7 +50,7 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
   - live smoke against the test Immich (scoped key) shows the album in the kiosk;
   - like and comment visible in Immich.
 
-## Phase 2: Admin UI and polish ☐
+## Phase 2: Admin UI and polish ☑
 - [O] `apps/admin`, React, Nynorsk:
   - onboarding, login, frames, frame detail (key deep link and permission checklist, albums with
     exclude/theme override, theme and settings, display URL/rotate, HA control snippet, live status,
@@ -64,21 +64,21 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
 - [O] Galleriveggen polish from a real-device check on the Surface Pro 2 (needs the owner to open the URL;
   fps reported via status).
 
-## Phase 3: Collections and content-matched themes ☐
+## Phase 3: Collections and content-matched themes ☑
 - [C] Collections `birthday` (per-frame registrations; Immich people are optional), `album_story`,
   `occasion` (date + album-name keywords), `trip` (time/place clustering), `vintage`; deterministic
   scheduling and repeat avoidance, admin programme preview, and tests with synthetic libraries.
 - [O] Director: theme matching by affinities at chapter boundaries, rate-limited, with chapter transitions;
   album theme overrides.
 
-## Phase 4: Kino and evening mode ☐
+## Phase 4: Kino and evening mode ☑
 - [O] GL backend (tiles as quads, full-frame shader transitions: light leak, liquid glass, noise wipe,
   zoom-through, tile morph) and the `kino` theme from sketch B, with the review fixes (light leak must not
   burn out faces; the comment panel must not clip).
 - [C] Evening schedule and dimming, the HA control endpoint documented with HA YAML (rest_command), and
   status sensors. MQTT discovery is optional and later.
 
-## Navigation and overview ◐  (branch `feat/navigation-overview`)
+## Navigation and overview ☑
 Owner request: quick next/previous, a pause button, a home screen to browse and see likes/comments.
 - Decisions 0012 (swipe + control bar, shared pause, idle resume), 0013 (notifications), 0014 (overview).
 - [C] Server: `notifications` table fed by the activity poller, per-frame seen seq, `/overview/recent`,
@@ -97,11 +97,13 @@ Owner request: quick next/previous, a pause button, a home screen to browse and 
 - [O] `kjokkenbordet` (sketch C, with review fixes: calmer wood, larger photos, chrome kept clear of prints),
   `lysbilete` (slide projector, vintage affinity), `stille` (calm single photo), occasion themes (bursdag, jul).
 
-## Phase 6: Operations ☐  (deployment on hold per owner)
-- Offline cache (Service Worker, last N chapters), soak test in CI, deployment to the homelab `workstation`
-  cluster via GitOps (only when the owner says go).
+## Phase 6: Operations ◐
+- ☑ GitOps deployment to the homelab `workstation` cluster at [frame.tokhe.im](https://frame.tokhe.im).
+- ☑ Nightly encrypted SQLite backup.
+- ◐ Kiosk service worker (app shell and last six programme chapters) and accelerated browser soak in
+  CI: implemented on `feat/round3-ops`, not yet merged or deployed.
 
-## Phase 1 progress log
+## Progress log
 - 2026-12-14: server + kiosk + Galleriveggen + harness merged into `redesign/v2` (tests: server 17, kiosk 29,
   theme 10; harness clean at 5 viewports; live smoke vs real Immich passed). Live observation found:
   bare-wall mid-transition frame, meaningless mix title cards, inconsistent per-print dates, narrow hero
@@ -117,7 +119,11 @@ Owner request: quick next/previous, a pause button, a home screen to browse and 
   rule, evening modes (system / Home Assistant scheme), hidden photos (admin + display endpoint), live
   preview with unsaved settings and viewport sizes; login gallery wall redrawn. Migrations 5–8.
 - Known open theme items: on-this-day edge cut at 600×800/560×560, small 560×560 focus photo, companion
-  prints in pairs sometimes undersized, near-duplicate photos can repeat within a few minutes.
+  prints in pairs sometimes undersized.
+- 2026-12-16: Phases 1–4 and Navigation/Overview are merged to `master` and running at
+  [frame.tokhe.im](https://frame.tokhe.im); nightly encrypted SQLite backups are in place. Round 3
+  ops adds offline kiosk playback, an accelerated Chromium soak against fake Immich, and scheduler
+  repeat avoidance for Immich duplicate groups, stacks and close captures from the same camera.
 
 ## Open questions / to verify
 - ~~`people` for non-owner frame user~~ — verified: owner-only (docs/immich-api.md).

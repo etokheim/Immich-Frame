@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -68,7 +68,8 @@ function client(origin: string, key?: string) {
 type Activity = components['schemas']['ActivityResponseDto'];
 type Frame = {id:string; displayToken:string; controlToken:string; displayUrl:string; settings:typeof DEFAULT_FRAME_SETTINGS};
 
-export async function provision(live: boolean, haOrigin?: string) {
+export async function provision(live: boolean, options: { offlineOps?: boolean; haOrigin?: string } = {}) {
+  const { haOrigin } = options;
   // The live target comes from LIVE_IMMICH_URL / LIVE_IMMICH_ALBUM_ID; the external fixture manifest must agree.
   const fixtures = process.env.LIVE_FIXTURES_DIR ?? join(homedir(),'src','immich-frame-fixtures');
   const albumId = live ? liveAlbum : ALBUM;
@@ -97,7 +98,11 @@ export async function provision(live: boolean, haOrigin?: string) {
     const album = await api<{id:string;isActivityEnabled:boolean}>(`/api/albums/${albumId}`,200);
     if (album.id !== albumId || !album.isActivityEnabled) throw new Error('Fixture album mismatch or activity disabled');
 
+    const kioskDist = options.offlineOps ? join(dir,'kiosk-dist') : undefined;
+    if (kioskDist) await cp(join(root,'apps/kiosk/dist'),kioskDist,{recursive:true});
     const server = await launch(['apps/server/dist/server.mjs'], {
+      // Isolate the deployed worker and disable the server's disk cache to exercise Immich outages.
+      ...(kioskDist ? {KIOSK_DIST:kioskDist,IMAGE_CACHE_MB:'0'} : {}),
       NODE_ENV:'production', HOST:'127.0.0.1', PORT:'0', DATA_DIR:dir, APP_SECRET:secret(),
       IMMICH_URL:upstream, IMMICH_ALBUM_IDS:albumId, ACTIVITY_POLL_MS:String(live ? 60_000 : activityPollMs),
       ...(haOrigin ? { HA_ORIGIN: haOrigin } : {}),
@@ -119,7 +124,7 @@ export async function provision(live: boolean, haOrigin?: string) {
     const synced = await sync();
     if (synced.assets < 2 || synced.added !== 0) throw new Error('Initial sync must seed at least two existing photos as old');
     return {frame, kiosk, call, close, albumId, synced, sync, actorId:actor.id,
-      fakeAdmin:fake ? client(fake.origin) : null,
+      fakeAdmin:fake ? client(fake.origin) : null, kioskDist, stopUpstream:fake?.stop,
       activities:(assetId:string) => api<Activity[]>(`/api/activities?${new URLSearchParams({albumId,assetId})}`,200),
       deleteActivity:(id:string) => api(`/api/activities/${encodeURIComponent(id)}`,204,'DELETE'),
     };

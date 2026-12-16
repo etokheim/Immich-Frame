@@ -450,6 +450,11 @@ export function createServer(options: {config?: Config; now?: () => number; work
   app.use('/api/f/:token/*', async (c,next) => {
     const f = db.get<Frame>('SELECT * FROM frames WHERE display_token=?',c.req.param('token') ?? '');
     if (!f) throw new ApiError(404,'unknown_frame');
+    if (c.req.method === 'GET') {
+      const catalogue = c.req.path.endsWith('/config') || c.req.path.endsWith('/programme');
+      const hidden = catalogue ? db.all<{asset_id:string}>('SELECT asset_id FROM hidden_assets WHERE frame_id=? ORDER BY asset_id',f.id) : [];
+      c.header('X-Frame-Cache-Epoch', `${service.buildId}:${f.generation}:${digest(JSON.stringify(hidden)).slice(0,16)}`);
+    }
     c.set('frame',f); await next();
   });
   mountHiddenDisplay(app,service,config);
@@ -585,6 +590,11 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const index = await readFile(join(config.kioskDist,'index.html'),'utf8').catch(e => { if (e.code === 'ENOENT') return null; throw e; });
     return c.html(index ?? `<!doctype html><html lang="nn"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${t('app.name')}</title><h1>${t('app.name')}</h1><p>${t('state.loading')}</p></html>`);
   });
+  app.get('/kiosk/sw.js', c => {
+    c.header('Service-Worker-Allowed', '/f/');
+    return fileResponse(c,join(config.kioskDist,'sw.js'),'text/javascript; charset=utf-8');
+  });
+  app.get('/kiosk/offline.html', c => fileResponse(c,join(config.kioskDist,'index.html'),'text/html; charset=utf-8'));
   app.get('/kiosk/assets/:file', c => {
     const file = c.req.param('file');
     if (!/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(file) || basename(file) !== file) return c.notFound();
