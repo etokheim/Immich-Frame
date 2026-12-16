@@ -1,0 +1,314 @@
+/* Bursdag: a birthday wall. Warm paper, a pennant garland in muted colours, instant prints pinned up by
+   hand and a few pieces of confetti. Motion is transform/opacity only; shadows are static layers. */
+[data-theme="bursdag"] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #2c2620;
+  background: #f5efe4;
+  -webkit-font-smoothing: antialiased;
+}
+[data-theme="bursdag"] [hidden] {
+  display: none !important;
+}
+[data-theme="bursdag"] .bd-wall {
+  position: absolute;
+  inset: 0;
+  background:
+    var(--bd-grain, none),
+    radial-gradient(90% 70% at 50% 28%, #fcf9f3, #f4eee3 65%, #ebe3d4);
+}
+[data-theme="bursdag"] .bd-garland {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  overflow: visible;
+  z-index: 4;
+  pointer-events: none;
+}
+[data-theme="bursdag"] .bd-string {
+  fill: none;
+  stroke: #8d7c67;
+  stroke-width: 1.3;
+}
+[data-theme="bursdag"] .bd-scenes,
+[data-theme="bursdag"] .bd-scene {
+  position: absolute;
+  inset: 0;
+}
+[data-theme="bursdag"] .bd-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+[data-theme="bursdag"] .bd-confetti i {
+  position: absolute;
+  display: block;
+  opacity: 0.85;
+}
+
+/* ---------- instant prints ---------- */
+[data-theme="bursdag"] .bd-print {
+  position: absolute;
+  transform-origin: 50% 40%;
+  z-index: 2;
+}
+[data-theme="bursdag"] .bd-shadow {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 1px 1px rgba(60, 40, 20, 0.16), 0 16px 26px -14px rgba(60, 40, 20, 0.5);
+}
+[data-theme="bursdag"] .bd-card {
+  position: absolute;
+  inset: 0;
+  padding: var(--m) var(--m) var(--mb);
+  background: linear-gradient(170deg, #ffffff, #faf7f1);
+}
+[data-theme="bursdag"] .bd-ph {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #e8e0d2;
+}
+[data-theme="bursdag"] .bd-ph img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+[data-theme="bursdag"] .bd-cap {
+  position: absolute;
+  left: var(--m);
+  right: var(--m);
+  bottom: 0;
+  height: calc(var(--mb) - var(--m) * 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: 500 max(16px, calc(14px + 5px * var(--u, 1))) / 1 Inter, sans-serif;
+  color: #6a5f50;
+  white-space: nowrap;
+  overflow: hidden;
+}
+[data-theme="bursdag"] .bd-likes {
+  color: #b0493e;
+}
+/* a round-headed pin in a party colour */
+[data-theme="bursdag"] .bd-pin {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--m) * 0.5 - 7px);
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, rgba(255, 255, 255, 0.65), transparent 42%), var(--pin, #c2564a);
+  box-shadow: 0 2px 2px rgba(60, 40, 20, 0.35);
+}
+[data-theme="bursdag"] .bd-pop-heart {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  color: #fff;
+}
+[data-theme="bursdag"] .bd-pop-heart svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- masthead under the garland ---------- */
+[data-theme="bursdag"] .bd-mast {
+  position: absolute;
+  left: var(--pad);
+  right: var(--pad);
+  top: calc(var(--gh) + 8px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  z-index: 8;
+  pointer-events: none;
+}
+[data-theme="bursdag"] .bd-placard {
+  min-width: 0;
+  max-width: 62%;
+}
+[data-theme="bursdag"] .bd-pk {
+  font: 600 15px/1.25 Inter, sans-serif;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #b0493e;
+}
+[data-theme="bursdag"] .bd-pt {
+  margin-top: 4px;
+  font: italic 500 calc(30px + 20px * var(--u, 1)) / 1.02 "Cormorant Garamond", Georgia, serif;
+  color: #2f2822;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-theme="bursdag"] .bd-pk:empty,
+[data-theme="bursdag"] .bd-pt:empty {
+  display: none;
+}
+[data-theme="bursdag"] .bd-clock {
+  text-align: right;
+  flex: none;
+}
+[data-theme="bursdag"] .bd-time {
+  font: 300 calc(30px + 20px * var(--u, 1)) / 1 Inter, sans-serif;
+  letter-spacing: -0.01em;
+  color: #2f2822;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="bursdag"] .bd-day {
+  margin-top: 5px;
+  font: 400 17px/1.3 Inter, sans-serif;
+  color: #6f6455;
+}
+
+/* ---------- greeting and labels ---------- */
+[data-theme="bursdag"] .bd-txt {
+  position: absolute;
+  z-index: 3;
+}
+[data-theme="bursdag"] .bd-greet-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+}
+[data-theme="bursdag"] .bd-greet-below {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+[data-theme="bursdag"] .bd-g-k {
+  font: 600 15px/1.3 Inter, sans-serif;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #b0493e;
+}
+[data-theme="bursdag"] .bd-g-hello {
+  position: relative;
+  font: italic 500 calc(26px + 14px * var(--u, 1)) / 1.1 "Cormorant Garamond", Georgia, serif;
+  color: #a5463c;
+}
+[data-theme="bursdag"] .bd-g-t {
+  position: relative;
+  margin-top: calc(4px + 6px * var(--u, 1));
+  font: 600 96px/0.98 "Cormorant Garamond", Georgia, serif;
+  color: #2a231d;
+  letter-spacing: -0.005em;
+  overflow-wrap: anywhere;
+}
+[data-theme="bursdag"] .bd-g-l {
+  position: relative;
+  margin-top: calc(8px + 6px * var(--u, 1));
+  font: italic 500 calc(24px + 12px * var(--u, 1)) / 1.1 "Cormorant Garamond", Georgia, serif;
+  color: #5a4f42;
+}
+/* the turning age as a large outlined numeral behind the name */
+[data-theme="bursdag"] .bd-num {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-54%);
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-weight: 600;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(176, 73, 62, 0.42);
+  pointer-events: none;
+  user-select: none;
+}
+[data-theme="bursdag"] .bd-label-rule {
+  width: 40px;
+  height: 1.5px;
+  margin-bottom: calc(10px + 6px * var(--u, 1));
+  background: #c2564a;
+}
+[data-theme="bursdag"] .bd-label-t {
+  font: italic 500 calc(24px + 12px * var(--u, 1)) / 1.08 "Cormorant Garamond", Georgia, serif;
+  color: #2f2822;
+}
+[data-theme="bursdag"] .bd-label-d {
+  margin-top: 6px;
+  font: 400 calc(16px + 3px * var(--u, 1)) / 1.35 Inter, sans-serif;
+  color: #6f6455;
+}
+[data-theme="bursdag"] .bd-label-below {
+  text-align: center;
+}
+
+/* ---------- transitions ---------- */
+[data-theme="bursdag"] .bd-fall {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow: hidden;
+  pointer-events: none;
+}
+[data-theme="bursdag"] .bd-fall i {
+  position: absolute;
+  top: -14px;
+  border-radius: 1px;
+  will-change: transform;
+}
+.k-root[data-toast] [data-theme="bursdag"] .bd-placard {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+/* ---------- engine chrome (focus panel, toasts) ---------- */
+.k-chrome[data-chrome-theme="bursdag"] .k-panel[data-side="bottom"] {
+  border-radius: 14px;
+  box-shadow: var(--chrome-shadow);
+}
+.k-chrome[data-chrome-theme="bursdag"] .k-focus-print {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(60, 40, 20, 0.2), 0 30px 70px -24px rgba(60, 40, 20, 0.55);
+}
+.k-chrome[data-chrome-theme="bursdag"] .k-kicker {
+  font: 600 14px/1.35 var(--chrome-font);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--chrome-accent);
+}
+.k-chrome[data-chrome-theme="bursdag"] .k-title {
+  font-style: italic;
+  font-weight: 500;
+}
+.k-chrome[data-chrome-theme="bursdag"] .k-like {
+  background: #fff !important;
+  border: 1px solid rgba(44, 38, 32, 0.22) !important;
+  color: var(--chrome-fg) !important;
+}
+.k-chrome[data-chrome-theme="bursdag"] .k-like.on {
+  background: #fbecea !important;
+  border-color: rgba(199, 68, 58, 0.4) !important;
+  color: var(--chrome-like) !important;
+}
+.k-chrome[data-chrome-theme="bursdag"] .k-send {
+  background: var(--chrome-accent) !important;
+  color: #fff !important;
+}
+.k-chrome[data-chrome-theme="bursdag"] .k-send:disabled {
+  opacity: 1;
+  background: #e4d9c8 !important;
+  color: #5e5449 !important;
+}
+.k-chrome[data-chrome-theme="bursdag"] .k-toast {
+  border-left: 3px solid #d6aa55;
+}

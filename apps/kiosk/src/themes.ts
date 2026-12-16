@@ -1,9 +1,13 @@
 import type { ThemeModule } from "@frame/theme-api";
 import galleriveggen from "@frame/theme-galleriveggen";
 import kino from "@frame/theme-kino";
+import jul from "@frame/theme-jul";
+import bursdag from "@frame/theme-bursdag";
 
 /** Built-in, verified themes bundled with the kiosk. */
 export const builtinThemes: Record<string, ThemeModule> = {
   [galleriveggen.manifest.id]: galleriveggen,
   [kino.manifest.id]: kino,
+  [jul.manifest.id]: jul,
+  [bursdag.manifest.id]: bursdag,
 };

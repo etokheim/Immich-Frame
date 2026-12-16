@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D · Jul — julekveld</title>
+<style>
+@font-face{font-family:"Cormorant Garamond";font-weight:500 600;src:url(../../../themes/galleriveggen/fonts/cormorant-garamond-latin.woff2) format("woff2")}
+@font-face{font-family:"Cormorant Garamond";font-style:italic;font-weight:400 500;src:url(../../../themes/galleriveggen/fonts/cormorant-garamond-italic-latin.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400 600;src:url(../../../themes/galleriveggen/fonts/inter-latin.woff2) format("woff2")}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#0f1713}
+body{font-family:Inter,system-ui,sans-serif;color:#f2e9d8}
+/* the wall: painted spruce-green boards, a candle's warm pool of light low left, a soft vignette */
+.wall{position:fixed;inset:0;background:
+  radial-gradient(60% 55% at 12% 92%,rgba(255,176,92,.20),rgba(255,176,92,.06) 45%,transparent 70%),
+  radial-gradient(120% 90% at 50% 40%,transparent 55%,rgba(0,0,0,.42)),
+  repeating-linear-gradient(90deg,rgba(0,0,0,.10) 0 1px,transparent 1px 132px),
+  linear-gradient(180deg,#22352c,#1b2b23 60%,#16231c)}
+.mast{position:fixed;left:var(--pad);right:var(--pad);top:calc(var(--pad)*.7);display:flex;justify-content:space-between;align-items:flex-start;gap:24px;z-index:4}
+.kick{font:600 15px/1.2 Inter;letter-spacing:.16em;text-transform:uppercase;color:#d8b46e}
+.ttl{font:italic 500 calc(46px*var(--u) + 10px)/1 "Cormorant Garamond",serif;color:#f6eedf;margin-top:6px}
+.clock{text-align:right}
+.time{font:300 calc(40px*var(--u) + 8px)/1 Inter;letter-spacing:-.01em;color:#f6eedf}
+.day{font:400 17px/1.3 Inter;color:#cfc3ae;margin-top:4px}
+.advent{display:flex;gap:7px;justify-content:flex-end;margin-top:8px}
+.advent i{width:7px;height:20px;border-radius:2px;background:#efe6d3;position:relative;display:block}
+.advent i::before{content:"";position:absolute;left:50%;top:-11px;width:7px;height:10px;margin-left:-3.5px;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff4c8,#ffb347 55%,rgba(255,140,40,0) 75%)}
+.advent i.off::before{display:none}
+.advent i.off{background:#b9b09f;opacity:.55}
+.scene{position:fixed;inset:0}
+.print{position:absolute;transform-origin:50% 0;cursor:pointer}
+.print .mat{position:absolute;inset:0;background:#f4eee2;padding:var(--m) var(--m) var(--mb);box-shadow:0 1px 1px rgba(0,0,0,.35),0 18px 30px -14px rgba(0,0,0,.65)}
+.print img{width:100%;height:100%;object-fit:cover;display:block}
+.print .cap{position:absolute;left:var(--m);right:var(--m);bottom:0;height:var(--mb);display:flex;align-items:center;justify-content:space-between;font:500 16px/1 Inter;color:#5e5446}
+.print .cap b{font-weight:500;color:#a3342c}
+.clip{position:absolute;left:50%;top:-9px;width:12px;height:24px;margin-left:-6px;background:linear-gradient(90deg,#c9b38c,#e3d2b2 45%,#bfa47a);border-radius:2px;box-shadow:0 2px 3px rgba(0,0,0,.4);z-index:2}
+svg.thread{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+svg.thread path{fill:none;stroke:#a8372e;stroke-width:1.6;opacity:.95}
+.card-txt{position:absolute;display:flex;flex-direction:column;justify-content:center}
+.card-txt .star{width:54px;height:54px;margin-bottom:18px}
+.card-txt h1{font:italic 500 calc(88px*var(--u) + 14px)/.95 "Cormorant Garamond",serif;color:#f7efdf}
+.card-txt .sub{font:400 21px/1.4 Inter;color:#d9cdb7;margin-top:18px;max-width:20em}
+.card-txt .rule{width:64px;height:1px;background:#d8b46e;margin:22px 0 0}
+.label{position:absolute;font:400 18px/1.35 Inter;color:#e3d8c4}
+.label em{display:block;font:italic 500 28px/1.1 "Cormorant Garamond",serif;color:#f6eedf;margin-bottom:4px}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;opacity:.85}
+/* focus mode skin */
+.focus{position:fixed;inset:0;z-index:10;display:flex;background:radial-gradient(120% 90% at 30% 20%,#1f3128,#121c17 70%)}
+.focus .ph{flex:1;display:flex;align-items:center;justify-content:center;padding:28px}
+.focus .ph img{max-width:100%;max-height:100%;border:10px solid #f4eee2;box-shadow:0 30px 60px -30px #000}
+.panel{width:min(440px,40vw);background:#17241e;border-left:1px solid rgba(216,180,110,.25);padding:26px 24px;display:flex;flex-direction:column;gap:14px}
+.panel h2{font:italic 500 32px/1.1 "Cormorant Garamond",serif}
+.panel .meta{color:#c8bca7;font-size:16px}
+.panel .like{align-self:flex-start;border:1px solid rgba(216,180,110,.5);background:transparent;color:#f2e9d8;border-radius:999px;padding:12px 20px;font:500 16px Inter;min-height:48px}
+.panel .like.on{background:#c8483c;border-color:#c8483c}
+.panel ul{list-style:none;flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.panel li{background:rgba(255,255,255,.05);border-radius:6px;padding:10px 12px;font-size:16px;line-height:1.4}
+.panel li b{color:#d8b46e;font-weight:600}
+.compose{display:flex;gap:8px}
+.compose input{flex:1;min-height:48px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;padding:0 16px;font:16px Inter}
+.compose button{min-height:48px;padding:0 18px;border-radius:999px;border:0;background:#d8b46e;color:#1b2b23;font:600 16px Inter}
+.close{position:absolute;top:14px;left:14px;min-width:48px;min-height:48px;border-radius:999px;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:22px}
+.dev{position:fixed;right:12px;bottom:12px;z-index:20;display:flex;gap:6px;background:rgba(0,0,0,.45);padding:6px;border-radius:999px}
+.dev button{background:#f2e9d8;color:#1b2b23;border:0;border-radius:999px;padding:8px 12px;font:600 13px Inter;cursor:pointer}
+@media (max-width:760px){.panel{position:absolute;left:12px;right:12px;bottom:12px;width:auto;max-height:58%;border:1px solid rgba(216,180,110,.25);border-radius:10px}.focus{flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="wall"></div>
+<header class="mast">
+  <div><div class="kick" id="kick">Jula · 2019–2025</div><div class="ttl" id="ttl">God jul</div></div>
+  <div class="clock"><div class="time">16:40</div><div class="day">onsdag 16. desember</div><div class="advent" title="3. advent"><i></i><i></i><i></i><i class="off"></i></div></div>
+</header>
+<div class="scene" id="scene"></div>
+<div class="snow" id="snow"></div>
+<div class="focus" id="focus" hidden>
+  <button class="close" id="fclose" aria-label="Lukk">×</button>
+  <div class="ph"><img id="fimg" alt=""></div>
+  <aside class="panel">
+    <h2>Bollebaking på kjøkenet</h2>
+    <div class="meta">14. desember 2021 · Marit, Ola og Ingrid</div>
+    <button class="like" id="like">♡ Lik</button>
+    <ul><li><b>Ola</b> Det luktar nesten bollar heilt hit!</li><li><b>Marit</b> Ingrid insisterte på perlesukker på alle saman.</li><li><b>Kari</b> God jul til dykk alle ❤️</li></ul>
+    <div class="compose"><input placeholder="Skriv ein kommentar …"><button>Send</button></div>
+  </aside>
+</div>
+<div class="dev"><button data-s="kort">Kort</button><button data-s="snor">Snor</button><button data-s="snor2">Snor ×2</button><button data-s="ein">Eitt bilete</button><button id="flurry">Snøfall</button><button id="openf">Fokus</button></div>
+<script>
+const P = n => `../assets/photos/${n}`;
+const PH = {
+  baking:{src:P("00-family-baking.jpg"),a:4/3,date:"14. des. 2021",who:"Bollebaking"},
+  snow:{src:P("01-family-snow.jpg"),a:3/4,date:"27. jan. 2025",who:"Endeleg snø!"},
+  read:{src:P("03-family-reading.jpg"),a:3/4,date:"24. des. 2015",who:"Ola"},
+  baby:{src:P("05-family-baby.jpg"),a:1,date:"23. des. 2015",who:"Vesle Mari"},
+  lights:{src:P("21-picsum-195-1200x1600.jpg"),a:3/4,date:"21. des. 2019",who:"Bergen"},
+  peaks:{src:P("31-picsum-29-2000x1335.jpg"),a:1.5,date:"27. des. 2022",who:"Geiranger"},
+  mug:{src:P("33-picsum-30-2000x1407.jpg"),a:1.42,date:"25. des. 2020",who:"Hytta"},
+};
+let S="kort";
+const sc=document.getElementById("scene");
+function vars(){const W=innerWidth,H=innerHeight,u=Math.max(.42,Math.min(1,Math.min(W/1480,H/1040)));const pad=Math.round(18+30*u);document.body.style.setProperty("--u",u);document.body.style.setProperty("--pad",pad+"px");return{W,H,u,pad}}
+function print(p,x,y,h,rot){const m=Math.max(7,h*.045),mb=m+30,w=p.a*h+2*m,H=h+m+mb;const el=document.createElement("div");el.className="print";el.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${H}px;--m:${m}px;--mb:${mb}px;transform:rotate(${rot}deg)`;el.innerHTML=`<span class="clip"></span><div class="mat"><img src="${p.src}"><div class="cap"><span>${p.date}</span><b>♥ 2</b></div></div>`;el.onclick=()=>openFocus(p);return{el,w,h:H}}
+function outer(p,h){const m=Math.max(7,h*.045);return{w:p.a*h+2*m,h:h+2*m+30}}
+function render(){const{W,H,u,pad}=vars();sc.innerHTML="";const top=pad*.7+(W<700?110:130)*Math.max(.75,u);
+ if(S==="kort"){const p=PH.baking;const land=W/H>1.05;
+   if(land){const bw=W*.56-pad,bh=H-top-pad;let h=Math.min(bh-40,(bw-20)/p.a);const o=outer(p,h);const x=pad+ (bw-o.w)/2,y=top+(bh-o.h)/2;const r=print(p,x,y,h,-1.2);sc.append(r.el);
+     const t=document.createElement("div");t.className="card-txt";t.style.cssText=`left:${W*.6}px;top:${top}px;width:${W*.36}px;height:${bh}px`;t.innerHTML=star()+`<h1>God jul</h1><div class="rule"></div><p class="sub">24 bilete frå jula i familien, 2015 – 2025</p>`;sc.append(t);document.getElementById("ttl").textContent="";document.getElementById("kick").textContent="";}
+   else{const bh=(H-top-pad)*.6;let h=Math.min(bh-40,(W-2*pad)/p.a*.9);const o=outer(p,h);const r=print(p,(W-o.w)/2,top+10,h,-1);sc.append(r.el);const t=document.createElement("div");t.className="card-txt";t.style.cssText=`left:${pad}px;top:${top+o.h+30}px;width:${W-2*pad}px;align-items:center;text-align:center`;t.innerHTML=`<h1>God jul</h1><p class="sub">24 bilete frå jula, 2015 – 2025</p>`;sc.append(t);document.getElementById("ttl").textContent="";document.getElementById("kick").textContent="";}
+ } else if(S==="snor"||S==="snor2"){document.getElementById("kick").textContent="Jula · 2019–2025";document.getElementById("ttl").textContent="God jul";
+   const rows=S==="snor"?[[PH.read,PH.mug,PH.lights]]:[[PH.snow,PH.peaks],[PH.baby,PH.mug]];const portrait=W/H<0.9;const R=portrait&&S==="snor"?[[PH.read,PH.mug],[PH.lights]]:rows;
+   const k=R.length,bh=H-top-pad,rowH=bh/k;let svg=`<svg class="thread">`;
+   R.forEach((row,i)=>{const sumA=row.reduce((s,p)=>s+p.a+.09,0);const gap=28*u+10;let h=Math.min(rowH-30-60*u,(W-2*pad-gap*(row.length-1)-40)/sumA);const ws=row.map(p=>outer(p,h).w);const tw=ws.reduce((a,b)=>a+b,0)+gap*(row.length-1);let x=(W-tw)/2;const ty=top+i*rowH+24;const sag=Math.min(26,tw*.025);
+     svg+=`<path d="M ${-10} ${ty-8} Q ${W/2} ${ty+sag*2} ${W+10} ${ty-8}"/>`;
+     row.forEach((p,j)=>{const cx=x+ws[j]/2;const t=cx/W;const yy=(1-t)*(1-t)*(ty-8)+2*(1-t)*t*(ty+sag*2)+t*t*(ty-8);const r=print(p,x,yy-4,h,(j%2?1:-1)*(0.8+j*.3));sc.append(r.el);x+=ws[j]+gap});});
+   sc.insertAdjacentHTML("afterbegin",svg+"</svg>");
+ } else {document.getElementById("kick").textContent="Jula 2015";document.getElementById("ttl").textContent="God jul";const p=PH.read;const bh=H-top-pad;let h=Math.min(bh-20,(W-2*pad)/p.a*.7);const o=outer(p,h);const land=W/H>1.05;const x=land?(W-o.w)/2-W*.08:(W-o.w)/2;const r=print(p,x,top+(bh-o.h)/2,h,0.6);sc.append(r.el);if(land){const l=document.createElement("div");l.className="label";l.style.cssText=`left:${x+o.w+40*u}px;top:${top+(bh-o.h)/2+o.h-90}px;width:${Math.min(320,W-(x+o.w+40*u)-pad)}px`;l.innerHTML=`<em>Ola, julaftan</em>24. desember 2015 · Hytta`;sc.append(l)}}
+}
+function star(){// a straw star (halmstjerne): eight thin spokes with a tied centre
+ let d="";for(let i=0;i<8;i++){const a=i*Math.PI/4;const r=i%2?19:26;d+=`M27 27 L ${27+Math.cos(a)*r} ${27+Math.sin(a)*r} `}return `<svg class="star" viewBox="0 0 54 54"><path d="${d}" stroke="#d8b46e" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="27" cy="27" r="2.6" fill="#a8372e"/></svg>`}
+function flurry(){const s=document.getElementById("snow");s.innerHTML="";for(let i=0;i<28;i++){const f=document.createElement("i");const z=2+Math.random()*4;f.style.cssText=`left:${Math.random()*100}%;width:${z}px;height:${z}px;opacity:${.4+Math.random()*.5}`;s.append(f);f.animate([{transform:"translate(0,0)"},{transform:`translate(${(Math.random()-.5)*80}px,${innerHeight+30}px)`}],{duration:2600+Math.random()*1800,delay:Math.random()*900,easing:"linear",fill:"both"})}
+ [...sc.querySelectorAll(".print")].forEach((p,i)=>p.animate([{opacity:1,transform:p.style.transform},{opacity:0,transform:p.style.transform+" translateY(30px)"}],{duration:900,delay:i*90,fill:"forwards",easing:"ease-in"}));
+ setTimeout(()=>{const order=["kort","snor","snor2","ein"];S=order[(order.indexOf(S)+1)%order.length];render();[...sc.querySelectorAll(".print")].forEach((p,i)=>p.animate([{opacity:0,transform:p.style.transform+" translateY(-40px) rotate(5deg)"},{opacity:1,offset:.35},{transform:p.style.transform+" rotate(-1.5deg)",offset:.7},{opacity:1,transform:p.style.transform}],{duration:1400,delay:i*160,easing:"cubic-bezier(.2,.7,.3,1)",fill:"backwards"}))},1100)}
+function openFocus(p){document.getElementById("fimg").src=p.src;document.getElementById("focus").hidden=false}
+document.getElementById("fclose").onclick=()=>document.getElementById("focus").hidden=true;
+document.getElementById("like").onclick=e=>{e.target.classList.toggle("on");e.target.textContent=e.target.classList.contains("on")?"♥ Likt":"♡ Lik"};
+document.getElementById("openf").onclick=()=>openFocus(PH.baking);
+document.getElementById("flurry").onclick=flurry;
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{S=b.dataset.s;render()});
+const q=new URLSearchParams(location.search);if(q.get("scene"))S=q.get("scene");if(q.get("dev")==="0")document.querySelector(".dev").hidden=true;
+addEventListener("resize",render);render();if(q.get("focus"))openFocus(PH.baking);
+</script>
+</body>
+</html>

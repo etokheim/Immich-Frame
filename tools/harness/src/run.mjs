@@ -134,12 +134,27 @@ for (const vp of viewports) {
           ],
           krossfade: [{ label: "330ms", ms: 330 }],
         };
-  for (const tr of Object.keys(MIDS)) {
+  // occasion themes (DOM, WAAPI only): sampled on the wall clock
+  const OCCASION_MIDS = {
+    jul: {
+      snofall: [{ label: "1300ms", ms: 1300 }],
+      sving: [{ label: "900ms", ms: 900 }],
+      glod: [{ label: "peak", ms: 800 }, { label: "1300ms", ms: 1300 }],
+      krossfade: [{ label: "330ms", ms: 330 }],
+    },
+    bursdag: {
+      konfetti: [{ label: "900ms", ms: 900 }, { label: "1700ms", ms: 1700 }],
+      kast: [{ label: "700ms", ms: 700 }],
+      krossfade: [{ label: "330ms", ms: 330 }],
+    },
+  };
+  const marks = OCCASION_MIDS[theme] ?? MIDS;
+  for (const tr of Object.keys(marks)) {
     await page.evaluate((k) => (window.__runs0 = window.H.kiosk.debug[k]?.runs ?? 0), fxDbg);
     await page.evaluate((h) => window.H.startAdvance(h), tr);
     const t0 = Date.now();
     await page.waitForFunction(() => window.H.kiosk.director.transitioning, null, { timeout: 15000 });
-    for (const mark of MIDS[tr]) {
+    for (const mark of marks[tr]) {
       if (mark.fn) {
         try {
           const h = await page.waitForFunction(mark.fn, null, { timeout: 60000, polling: 16 });
@@ -165,7 +180,11 @@ for (const vp of viewports) {
   if (!flag("skip-fps")) {
     await boot();
     await sleep(800);
-    const FPS_RUN = theme === "kino" ? ["lyslekkasje", "flytande", "zoom", "morf", "flytande"] : ["omheng", "lyssveip", "blekk", "omheng", "lyssveip"];
+    const FPS_RUN =
+      theme === "kino" ? ["lyslekkasje", "flytande", "zoom", "morf", "flytande"]
+      : theme === "jul" ? ["sving", "snofall", "glod", "sving", "snofall"]
+      : theme === "bursdag" ? ["kast", "konfetti", "kast", "konfetti", "kast"]
+      : ["omheng", "lyssveip", "blekk", "omheng", "lyssveip"];
     for (const tr of FPS_RUN) {
       const m = await page.evaluate((h) => window.H.measure(h), tr);
       rec.fps.push(m);
@@ -346,6 +365,29 @@ for (const vp of viewports) {
   }
 
 
+  // 8b) content-matched themes (decision 0005): Galleriveggen hands the occasion chapter to this theme at
+  // the chapter boundary and takes the next chapter back
+  const OCCASION = { jul: "c-jul", bursdag: "c-bursdag" }[theme];
+  if (OCCASION && vp === viewports[0]) {
+    await boot({ theme: "galleriveggen", order: ["c-size-3", OCCASION, "c-mix"] });
+    const seq = [];
+    let i = await page.evaluate(() => window.H.info());
+    seq.push(`${i.theme}:${i.chapterId}#${i.index}`);
+    for (let k = 0; k < 24 && i.chapterId !== "c-mix"; k++) {
+      i = await page.evaluate(() => window.H.advance("cut"));
+      seq.push(`${i.theme}:${i.chapterId}#${i.index}`);
+      if (i.chapterId === OCCASION && i.index === 0) await shot(`match-${theme}-entry`);
+    }
+    const ok =
+      seq.filter((x) => x.includes(":c-size-3#")).every((x) => x.startsWith("galleriveggen:")) &&
+      seq.filter((x) => x.includes(`:${OCCASION}#`)).length > 0 &&
+      seq.filter((x) => x.includes(`:${OCCASION}#`)).every((x) => x.startsWith(`${theme}:`)) &&
+      seq[seq.length - 1] === "galleriveggen:c-mix#0";
+    rec.match = { seq, ok };
+    if (!ok) failures++;
+    console.log(`  content match: ${seq.join(" → ")} → ${ok ? "ok" : "FAIL"}`);
+  }
+
   } // !onlyNav
 
   // 10) navigation (decision 0012), notifications (0013) and the overview (0014), on a touch screen
@@ -393,7 +435,7 @@ for (const vp of viewports) {
 
     let s0 = await until((v) => v.badge !== null);
     step("badge shows the seeded unread count", s0.badge === "3" && s0.unread === 3, s0);
-    if (theme === "galleriveggen") step("badge sits beside the clock", s0.badgeAnchored === "clock", s0.badgeAnchored);
+    if (["galleriveggen", "jul", "bursdag"].includes(theme)) step("badge sits beside the clock", s0.badgeAnchored === "clock", s0.badgeAnchored);
     await shot("nav-badge");
 
     const empty = await tpage.evaluate(() => window.H.emptyPoint());
