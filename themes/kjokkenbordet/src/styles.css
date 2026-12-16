@@ -1,0 +1,840 @@
+/* Kjøkkenbordet — the kitchen table at the cabin. Scoped under [data-theme="kjokkenbordet"].
+   Only transform and opacity animate; every shadow is a static layer. */
+[data-theme="kjokkenbordet"] {
+  --ink: #26365a;
+  --pencil: #6a655f;
+  --coral: #d4533a;
+  --hand: "Caveat", "Segoe Print", "Bradley Hand", cursive;
+  --ui: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --paper: #fbf8f1;
+  font-family: var(--ui);
+  color: #2b2118;
+  background: #6b4a31;
+  overflow: hidden;
+}
+[data-theme="kjokkenbordet"] [hidden] {
+  display: none !important;
+}
+[data-theme="kjokkenbordet"] .kb-table {
+  position: absolute;
+  inset: 0;
+  background: #70503a var(--kb-wood, none) center / cover no-repeat;
+  will-change: transform;
+}
+/* warm lamp from the top left and a soft vignette: static, pre-rendered gradients */
+[data-theme="kjokkenbordet"] .kb-light {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+  background:
+    radial-gradient(80% 65% at 16% 4%, rgba(255, 214, 160, 0.22), rgba(255, 214, 160, 0) 62%),
+    radial-gradient(60% 55% at 50% 50%, rgba(255, 226, 190, 0.06), rgba(255, 226, 190, 0) 100%),
+    radial-gradient(70% 60% at 90% 100%, rgba(30, 12, 2, 0.22), rgba(30, 12, 2, 0) 70%),
+    radial-gradient(140% 120% at 50% 45%, rgba(0, 0, 0, 0) 52%, rgba(22, 9, 1, 0.48) 100%);
+}
+[data-theme="kjokkenbordet"] .kb-scenes,
+[data-theme="kjokkenbordet"] .kb-scene {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- top band: chapter label (left) and clock (right), kept clear of the prints ---------- */
+[data-theme="kjokkenbordet"] .kb-mast {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--head);
+  z-index: 25;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: calc(var(--pad) * 0.42) calc(var(--pad) * 0.9) 0;
+}
+[data-theme="kjokkenbordet"] .kb-clock {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 0.55em;
+  color: #fbf1e0;
+  text-shadow: 0 1px 2px rgba(30, 12, 2, 0.55), 0 0 18px rgba(30, 12, 2, 0.25);
+  white-space: nowrap;
+}
+[data-theme="kjokkenbordet"] .kb-time {
+  font: 700 var(--time-fs) / 1.15 var(--ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+[data-theme="kjokkenbordet"] .kb-day {
+  font: 600 var(--day-fs) / 1.15 var(--ui);
+  color: #f1dfc6;
+}
+/* the chapter's name, written on a strip of masking tape */
+[data-theme="kjokkenbordet"] .kb-label {
+  position: relative;
+  max-width: 52%;
+  margin-top: calc(var(--pad) * 0.05);
+  padding: 0.08em 0.7em 0.12em;
+  font: 700 28px / 1.1 var(--hand);
+  color: var(--ink);
+  transform: rotate(-1.5deg);
+  background:
+    linear-gradient(96deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.12) 60%, rgba(255, 255, 255, 0)),
+    linear-gradient(180deg, rgba(243, 232, 206, 0.95), rgba(230, 214, 182, 0.94));
+  clip-path: polygon(0% 6%, 3% 0%, 6% 8%, 10% 1%, 14% 7%, 100% 2%, 97% 22%, 100% 47%, 97% 72%, 100% 97%, 92% 100%, 86% 93%, 0% 98%, 3% 74%, 0% 50%, 3% 26%);
+  box-shadow: 0 1px 2px rgba(30, 12, 2, 0.3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-theme="kjokkenbordet"] .kb-label span {
+  font: inherit;
+}
+.k-root[data-toast] [data-theme="kjokkenbordet"] .kb-label {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+/* ---------- items on the table ---------- */
+[data-theme="kjokkenbordet"] .kb-item {
+  position: absolute;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+}
+[data-theme="kjokkenbordet"] .kb-sh,
+[data-theme="kjokkenbordet"] .kb-lift {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  pointer-events: none;
+}
+[data-theme="kjokkenbordet"] .kb-sh {
+  box-shadow:
+    0 0 0 0.5px rgba(35, 16, 4, 0.2),
+    1px 1.5px 1.5px rgba(26, 10, 1, 0.42),
+    3px 5px 8px -1px rgba(26, 10, 1, 0.3),
+    8px 15px 28px -8px rgba(26, 10, 1, 0.42);
+}
+[data-theme="kjokkenbordet"] .kb-lift {
+  opacity: 0;
+  box-shadow: 14px 30px 44px -6px rgba(22, 8, 1, 0.42), 5px 12px 18px -4px rgba(22, 8, 1, 0.22);
+}
+
+/* prints */
+[data-theme="kjokkenbordet"] .kb-print {
+  cursor: pointer;
+}
+[data-theme="kjokkenbordet"] .kb-flip {
+  position: absolute;
+  inset: 0;
+}
+[data-theme="kjokkenbordet"] .kb-flip.kb-3d {
+  transform-style: preserve-3d;
+}
+[data-theme="kjokkenbordet"] .kb-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--kb-fibre, none), linear-gradient(165deg, #fffdf8 0%, #f8f3e8 60%, #f0e8d8 100%);
+}
+[data-theme="kjokkenbordet"] .kb-face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), inset -1px -1px 0 rgba(120, 95, 60, 0.12);
+}
+[data-theme="kjokkenbordet"] .kb-3d .kb-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+[data-theme="kjokkenbordet"] .kb-face.kb-back {
+  transform: rotateY(180deg);
+}
+[data-theme="kjokkenbordet"] .kb-ph {
+  position: absolute;
+  overflow: hidden;
+  background: #cdbfa8;
+}
+[data-theme="kjokkenbordet"] .kb-ph img,
+[data-theme="kjokkenbordet"] .kb-aph-in img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+[data-theme="kjokkenbordet"] .kb-ph::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(40, 25, 10, 0.1), inset 0 0 12px rgba(40, 25, 10, 0.12);
+  background: linear-gradient(122deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.04) 100%);
+}
+[data-theme="kjokkenbordet"] .kb-s-glossy .kb-face {
+  background: #222;
+}
+[data-theme="kjokkenbordet"] .kb-s-glossy .kb-face::before {
+  box-shadow: none;
+}
+[data-theme="kjokkenbordet"] .kb-s-glossy .kb-ph::after {
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 30%);
+}
+/* handwriting in blue ballpoint on the white strip */
+[data-theme="kjokkenbordet"] .kb-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--hand);
+  color: var(--ink);
+  line-height: 1;
+  text-align: center;
+  transform: rotate(-1.1deg);
+  white-space: nowrap;
+}
+[data-theme="kjokkenbordet"] .kb-cap b {
+  font-weight: 700;
+}
+[data-theme="kjokkenbordet"] .kb-cap span {
+  font-weight: 600;
+  opacity: 0.88;
+}
+[data-theme="kjokkenbordet"] .kb-cap-print {
+  font-weight: 600;
+  opacity: 0.85;
+  transform: rotate(-0.6deg);
+}
+[data-theme="kjokkenbordet"] .kb-cap-r {
+  align-items: flex-end;
+  padding-right: 6%;
+}
+[data-theme="kjokkenbordet"] .kb-cap-l {
+  align-items: flex-start;
+  padding-left: 6%;
+}
+[data-theme="kjokkenbordet"] .kb-stamp {
+  position: absolute;
+  right: 5%;
+  bottom: 4%;
+  font: 700 16px/1 "Courier New", ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  color: #ffa04a;
+  text-shadow: 0 0 3px rgba(255, 120, 30, 0.75), 0 0 1px rgba(80, 30, 0, 0.6);
+  opacity: 0.94;
+}
+[data-theme="kjokkenbordet"] .kb-stamp-l {
+  left: 5%;
+  right: auto;
+}
+[data-theme="kjokkenbordet"] .kb-sticker {
+  position: absolute;
+  right: -4%;
+  top: -3.5%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: radial-gradient(circle at 34% 28%, #ee8364, #d4533a 62%, #bf4630);
+  color: #fff8ef;
+  font-family: var(--ui);
+  font-weight: 800;
+  line-height: 1.02;
+  transform: rotate(13deg);
+  box-shadow: 0 1px 2px rgba(60, 20, 5, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.22);
+}
+/* washi / masking tape and a paper clip */
+[data-theme="kjokkenbordet"] .kb-tape {
+  position: absolute;
+  pointer-events: none;
+  clip-path: polygon(0% 8%, 4% 0%, 8% 10%, 12% 1%, 17% 9%, 22% 0%, 26% 7%, 100% 3%, 96% 12%, 100% 22%, 97% 34%, 100% 47%, 96% 60%, 100% 72%, 97% 84%, 100% 96%, 92% 100%, 86% 92%, 80% 100%, 74% 91%, 0% 97%, 3% 85%, 0% 72%, 4% 60%, 0% 47%, 3% 34%, 0% 21%);
+}
+[data-theme="kjokkenbordet"] .kb-tape0 {
+  background: linear-gradient(96deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, 0.12) 60%, rgba(255, 255, 255, 0)), linear-gradient(180deg, rgba(240, 228, 200, 0.78), rgba(226, 210, 176, 0.74));
+}
+[data-theme="kjokkenbordet"] .kb-tape1 {
+  background: linear-gradient(96deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 40%), repeating-linear-gradient(45deg, rgba(214, 166, 154, 0.74) 0 6px, rgba(232, 196, 186, 0.7) 6px 12px);
+}
+[data-theme="kjokkenbordet"] .kb-tape2 {
+  background: linear-gradient(96deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 40%), linear-gradient(180deg, rgba(184, 204, 178, 0.76), rgba(166, 190, 160, 0.72));
+}
+[data-theme="kjokkenbordet"] .kb-clip {
+  position: absolute;
+  pointer-events: none;
+  transform: rotate(-8deg);
+}
+[data-theme="kjokkenbordet"] .kb-clip svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+[data-theme="kjokkenbordet"] .kb-likebadge {
+  position: absolute;
+  left: 5%;
+  bottom: 3%;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(60, 20, 5, 0.35);
+  pointer-events: none;
+}
+[data-theme="kjokkenbordet"] .kb-likebadge svg {
+  width: 21px;
+  height: 21px;
+  fill: var(--coral);
+}
+[data-theme="kjokkenbordet"] .kb-pop-heart {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(36%, 150px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 3;
+}
+[data-theme="kjokkenbordet"] .kb-pop-heart svg {
+  width: 100%;
+  height: 100%;
+  fill: #fff;
+}
+/* the back of a print: plain paper with a pencilled note */
+[data-theme="kjokkenbordet"] .kb-back.kb-note {
+  background: linear-gradient(160deg, #f3eee3, #e9e1d1);
+}
+[data-theme="kjokkenbordet"] .kb-back.kb-note::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  background: repeating-linear-gradient(-38deg, rgba(120, 110, 95, 0.08) 0 2px, rgba(0, 0, 0, 0) 2px 26px);
+}
+[data-theme="kjokkenbordet"] .kb-pencil {
+  position: absolute;
+  left: 12%;
+  right: 8%;
+  top: 14%;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--hand);
+  font-weight: 600;
+  color: var(--pencil);
+  transform: rotate(-4deg);
+  line-height: 1.05;
+  z-index: 1;
+}
+[data-theme="kjokkenbordet"] .kb-blank .kb-face {
+  background: var(--kb-fibre, none), linear-gradient(165deg, #f5efe3, #e9e0cf);
+}
+
+/* ---------- the envelope ---------- */
+[data-theme="kjokkenbordet"] .kb-env-sh {
+  border-radius: 4px;
+}
+[data-theme="kjokkenbordet"] .kb-env-back .kb-sh {
+  box-shadow: 1px 2px 2px rgba(26, 10, 1, 0.4), 4px 8px 14px -2px rgba(26, 10, 1, 0.32), 12px 22px 40px -10px rgba(26, 10, 1, 0.44);
+}
+[data-theme="kjokkenbordet"] .kb-env-liner,
+[data-theme="kjokkenbordet"] .kb-flap-i {
+  background:
+    repeating-linear-gradient(45deg, rgba(44, 66, 98, 0.5) 0 1.4px, rgba(0, 0, 0, 0) 1.4px 6px),
+    repeating-linear-gradient(-45deg, rgba(44, 66, 98, 0.5) 0 1.4px, rgba(0, 0, 0, 0) 1.4px 6px),
+    #e6dcc6;
+}
+[data-theme="kjokkenbordet"] .kb-env-liner {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+}
+[data-theme="kjokkenbordet"] .kb-env-liner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(40, 22, 8, 0.55), rgba(40, 22, 8, 0.18) 45%, rgba(40, 22, 8, 0.05));
+}
+[data-theme="kjokkenbordet"] .kb-flap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 57%;
+  transform-origin: 50% 0;
+  transform: perspective(1000px) rotateX(180deg);
+  transform-style: preserve-3d;
+  z-index: 1;
+}
+[data-theme="kjokkenbordet"] .kb-flap-o,
+[data-theme="kjokkenbordet"] .kb-flap-i {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+[data-theme="kjokkenbordet"] .kb-flap-o {
+  background: linear-gradient(180deg, #d9bb8f, #cba97c);
+}
+[data-theme="kjokkenbordet"] .kb-flap-i {
+  transform: rotateX(180deg);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+[data-theme="kjokkenbordet"] .kb-flap-i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgba(40, 22, 8, 0.25), rgba(40, 22, 8, 0) 60%);
+}
+[data-theme="kjokkenbordet"] .kb-seal {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e27a5f, #c4472f 70%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateX(-50%);
+}
+[data-theme="kjokkenbordet"] .kb-seal svg {
+  width: 56%;
+  height: 56%;
+  fill: #fff3e6;
+}
+[data-theme="kjokkenbordet"] .kb-env-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+[data-theme="kjokkenbordet"] .kb-env-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--hand);
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 0.95;
+  transform: rotate(-2deg);
+  white-space: nowrap;
+}
+[data-theme="kjokkenbordet"] .kb-env-text small {
+  font-weight: 600;
+  opacity: 0.82;
+  margin-top: 0.3em;
+}
+[data-theme="kjokkenbordet"] .kb-heart {
+  color: var(--coral);
+}
+[data-theme="kjokkenbordet"] .kb-stampbox {
+  position: absolute;
+  right: 5%;
+  top: 8%;
+  width: 12%;
+  aspect-ratio: 0.82;
+  background: #f6efe2;
+  padding: 3px;
+  -webkit-mask: radial-gradient(circle at 3px 3px, transparent 1.6px, #000 1.8px) -3px -3px / 6px 6px;
+  mask: radial-gradient(circle at 3px 3px, transparent 1.6px, #000 1.8px) -3px -3px / 6px 6px;
+}
+[data-theme="kjokkenbordet"] .kb-stampbox i {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(170deg, #5d7f99 0%, #7fa2b5 45%, #e9dcc0 46%, #e9dcc0 100%);
+}
+[data-theme="kjokkenbordet"] .kb-stampbox i::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 16%;
+  height: 28%;
+  background: #b34a35;
+  border-radius: 50% 50% 0 0;
+}
+
+/* ---------- the album (Ein dag som i dag) ---------- */
+[data-theme="kjokkenbordet"] .kb-board-sh {
+  inset: -1.4%;
+  border-radius: 7px;
+}
+[data-theme="kjokkenbordet"] .kb-board {
+  position: absolute;
+  inset: -1.4%;
+  border-radius: 7px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.05) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    linear-gradient(160deg, #4d6250, #3c4f40);
+}
+[data-theme="kjokkenbordet"] .kb-pages {
+  position: absolute;
+  inset: 0;
+  perspective: 2400px;
+}
+[data-theme="kjokkenbordet"] .kb-page,
+[data-theme="kjokkenbordet"] .kb-face2 {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--kb-fibre, none), radial-gradient(130% 100% at 50% 50%, #f8f1e3 0%, #eee4cd 100%);
+}
+[data-theme="kjokkenbordet"] .kb-page {
+  left: 0;
+}
+[data-theme="kjokkenbordet"] .kb-leaf {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  transform-origin: 0 50%;
+  transform-style: preserve-3d;
+}
+[data-theme="kjokkenbordet"] .kb-face2 {
+  left: 0;
+  width: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+[data-theme="kjokkenbordet"] .kb-face2.kb-lb {
+  transform: rotateY(180deg);
+}
+[data-theme="kjokkenbordet"] .kb-endpaper {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(130% 100% at 50% 50%, #f6efe0 0%, #ebe0c8 100%);
+}
+[data-theme="kjokkenbordet"] .kb-endnote {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 44%;
+  text-align: center;
+  font-family: var(--hand);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+  transform: rotate(-3deg);
+}
+[data-theme="kjokkenbordet"] .kb-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(60, 35, 10, 0.35), rgba(60, 35, 10, 0.08));
+}
+[data-theme="kjokkenbordet"] .kb-shade.kb-under {
+  background: linear-gradient(90deg, rgba(60, 35, 10, 0.4), rgba(60, 35, 10, 0) 70%);
+}
+[data-theme="kjokkenbordet"] .kb-spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 60;
+  background: linear-gradient(90deg, rgba(40, 25, 10, 0), rgba(40, 25, 10, 0.14) 40%, rgba(40, 25, 10, 0.28) 50%, rgba(40, 25, 10, 0.14) 60%, rgba(40, 25, 10, 0));
+}
+[data-theme="kjokkenbordet"] .kb-spine-l {
+  background: linear-gradient(90deg, rgba(40, 25, 10, 0.34), rgba(40, 25, 10, 0));
+}
+[data-theme="kjokkenbordet"] .kb-ptitle,
+[data-theme="kjokkenbordet"] .kb-psub,
+[data-theme="kjokkenbordet"] .kb-plabel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--hand);
+  line-height: 1;
+  white-space: nowrap;
+}
+[data-theme="kjokkenbordet"] .kb-ptitle,
+[data-theme="kjokkenbordet"] .kb-plabel {
+  font-weight: 700;
+  color: var(--ink);
+}
+[data-theme="kjokkenbordet"] .kb-psub {
+  font-weight: 600;
+  color: #8a5a3c;
+}
+[data-theme="kjokkenbordet"] .kb-plabel em {
+  font-style: normal;
+  font-weight: 600;
+  color: #8a5a3c;
+}
+[data-theme="kjokkenbordet"] .kb-aph {
+  position: absolute;
+  background: #fffdf7;
+  box-shadow: 0 1px 2px rgba(60, 35, 10, 0.28), 0 4px 10px -4px rgba(60, 35, 10, 0.35);
+  cursor: pointer;
+}
+[data-theme="kjokkenbordet"] .kb-aph-in {
+  position: absolute;
+  inset: 4%;
+  overflow: hidden;
+  background: #cdbfa8;
+}
+[data-theme="kjokkenbordet"] .kb-c {
+  position: absolute;
+  width: var(--cs);
+  height: var(--cs);
+}
+[data-theme="kjokkenbordet"] .kb-tl {
+  left: -4px;
+  top: -4px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  background: linear-gradient(135deg, #3b332c 40%, #221c18);
+}
+[data-theme="kjokkenbordet"] .kb-tr {
+  right: -4px;
+  top: -4px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  background: linear-gradient(225deg, #3b332c 40%, #221c18);
+}
+[data-theme="kjokkenbordet"] .kb-bl {
+  left: -4px;
+  bottom: -4px;
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
+  background: linear-gradient(45deg, #3b332c 40%, #221c18);
+}
+[data-theme="kjokkenbordet"] .kb-br {
+  right: -4px;
+  bottom: -4px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background: linear-gradient(315deg, #3b332c 40%, #221c18);
+}
+
+/* =====================================================================
+   Engine chrome skinned as the sketch: a note card on the table for the
+   focus panel, a yellow sticky note for live activity, paper controls.
+   ===================================================================== */
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-panel {
+  gap: 12px;
+  padding: clamp(14px, 2vw, 24px);
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-focus-print {
+  /* a print with a white border: the panel's paper, a contact shadow */
+  background: var(--kb-fibre, none), linear-gradient(165deg, #fffdf8, #f3ecde);
+  border-radius: 2px;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3), 0 34px 60px -8px rgba(0, 0, 0, 0.55);
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-kicker {
+  font: 600 15px/1.3 var(--chrome-font);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--chrome-muted);
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-title {
+  font: 700 clamp(32px, 3vw, 44px) / 1 var(--chrome-font-display);
+  color: #26365a;
+  margin: 0 0 -2px;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-meta {
+  font: 500 16px/1.35 var(--chrome-font);
+  color: #6b5640;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-new {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--chrome-accent);
+  color: #fff;
+  font: 800 15px/1.2 var(--chrome-font);
+  letter-spacing: 0;
+  text-transform: none;
+  vertical-align: 1px;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-close {
+  background: #efe3cf !important;
+  border: 0 !important;
+  color: #4a3826 !important;
+  font: 700 16px/1 var(--chrome-font) !important;
+  padding: 0 16px !important;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-like {
+  background: #fff !important;
+  border: 2px solid #ecd9c3 !important;
+  color: #6b4b34 !important;
+  font: 800 17px/1 var(--chrome-font) !important;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-like svg {
+  fill: none;
+  stroke: #c9533b;
+  stroke-width: 2.2;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-like.on {
+  background: #fbe4dc !important;
+  border-color: #f0b9a8 !important;
+  color: #b53f28 !important;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-like.on svg {
+  fill: var(--chrome-like);
+  stroke: var(--chrome-like);
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-liketext {
+  font: 500 16px/1.3 var(--chrome-font);
+  color: #5e4a37;
+}
+/* comments as speech bubbles (sketch) */
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-comments {
+  gap: 10px;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-comments li {
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-comments li + li {
+  border-top: 0;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-comments li > div {
+  min-width: 0;
+  background: #f2e7d4;
+  border-radius: 4px 16px 16px 16px;
+  padding: 7px 12px 8px;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-comments li.k-empty {
+  background: none;
+  font: 600 22px/1.2 var(--chrome-font-display);
+  color: #8b7660;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-comments .k-av {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  font: 800 14px/1 var(--chrome-font);
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-cn {
+  font: 700 15.5px/1.3 var(--chrome-font);
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-cn span {
+  font-weight: 500;
+  color: #7a6450;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-ct {
+  font: 500 17px/1.35 var(--chrome-font);
+  color: #2b2118;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-chips {
+  gap: 8px;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-chip {
+  background: #f3e6d1 !important;
+  border: 1.5px solid #e4d0b2 !important;
+  color: #4c3624 !important;
+  font: 700 16px/1 var(--chrome-font) !important;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-compose input {
+  height: 52px;
+  padding: 0 18px;
+  font: 500 17px/1 var(--chrome-font);
+  background: #fff;
+  border: 2px solid #e2cfb3;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-compose input:focus {
+  border-color: #c79a6a;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-send {
+  height: 52px;
+  padding: 0 22px !important;
+  background: #c4573c !important;
+  color: #fff !important;
+  font: 800 16px/1 var(--chrome-font) !important;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-send:disabled {
+  opacity: 1;
+  background: #e2c3b6 !important;
+  color: #7a4a3a !important;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-panel.tight .k-chip,
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-panel.narrow .k-chip {
+  padding: 0 10px !important;
+  font-size: 15.5px !important;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-panel.tight .k-title,
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-panel.compact .k-title {
+  font-size: 30px;
+}
+/* live activity: a yellow sticky note taped in the top band */
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-toast {
+  max-width: min(460px, calc(50% - 40px), calc(100% - 2 * var(--chrome-toast-left)));
+  gap: 12px;
+  padding: 16px 14px 11px 12px;
+  border-left: 0;
+  border-radius: 2px 2px 6px 3px;
+  font-size: clamp(17px, 1.5vw, 21px);
+  transform: rotate(-1.2deg);
+  box-shadow: 0 2px 3px rgba(40, 20, 5, 0.25), 0 12px 22px -8px rgba(40, 20, 5, 0.45);
+  overflow: visible;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-toast::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 84px;
+  height: 22px;
+  margin-left: -42px;
+  transform: rotate(-3deg);
+  background: linear-gradient(96deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 30%), linear-gradient(180deg, rgba(240, 228, 200, 0.8), rgba(226, 210, 176, 0.76));
+  clip-path: polygon(0% 8%, 4% 0%, 8% 10%, 12% 1%, 17% 9%, 100% 3%, 96% 22%, 100% 47%, 96% 72%, 100% 96%, 92% 100%, 0% 97%, 3% 72%, 0% 47%, 3% 21%);
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-toast .k-tt {
+  font-family: var(--chrome-font-display);
+  font-weight: 700;
+  font-size: 1.22em;
+  line-height: 1.02;
+  color: #2a2a3a;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-toast .k-ts {
+  font: 600 max(15.5px, 0.62em) / 1.2 var(--chrome-font);
+  color: #7b6440;
+  margin-top: 3px;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-th {
+  width: 2.8em;
+  height: 2.8em;
+  border: 3px solid #fffdf6;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transform: rotate(-4deg);
+}
+/* control bar and overview on the same paper */
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-nav {
+  border: 0;
+  box-shadow: 0 2px 4px rgba(30, 14, 4, 0.3), 0 18px 36px -12px rgba(30, 14, 4, 0.6);
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-nav-b {
+  font-weight: 700;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-ov-title {
+  font-family: var(--chrome-font-display);
+  font-weight: 700;
+  color: #26365a;
+}
+.k-chrome[data-chrome-theme="kjokkenbordet"] .k-ov-h {
+  font-family: var(--chrome-font-display);
+  font-weight: 700;
+  color: #26365a;
+}

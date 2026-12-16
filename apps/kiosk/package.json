@@ -20,7 +20,8 @@
     "@frame/theme-galleriveggen": "*",
     "@frame/theme-kino": "*",
     "@frame/theme-jul": "*",
-    "@frame/theme-bursdag": "*"
+    "@frame/theme-bursdag": "*",
+    "@frame/theme-kjokkenbordet": "*"
   },
   "devDependencies": {
     "vite": "^8.0.0",
