@@ -581,8 +581,14 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const f = c.get('frame'), report = await body(c,schema.statusReport);
     if (db.frame(f.id)?.display_token !== f.display_token) throw new ApiError(404,'unknown_frame');
     const chapter = report.chapterId ? report.chapter ?? service.programmeChapter(f.id,report.chapterId) : undefined;
-    db.run('INSERT INTO frame_status VALUES(?,?,?) ON CONFLICT(frame_id) DO UPDATE SET report=excluded.report,received_at=excluded.received_at',f.id,JSON.stringify({...report,chapter}),now());
-    if (report.deviceId) recordDeviceStatus(db,f.id,report.deviceId,{...report,chapter},now());
+    // An in-flight report (or a display that missed SSE) can still name a newly hidden photo.
+    // Never let that stale report reintroduce it as the admin frame card's thumbnail.
+    const hiddenIds = new Set(report.visibleAssetIds.length ? db.all<{asset_id:string}>(
+      'SELECT asset_id FROM hidden_assets WHERE frame_id=? AND asset_id IN (SELECT value FROM json_each(?))',
+      f.id, JSON.stringify(report.visibleAssetIds)).map(row => row.asset_id) : []);
+    const saved = {...report,chapter,visibleAssetIds:report.visibleAssetIds.filter(id => !hiddenIds.has(id))};
+    db.run('INSERT INTO frame_status VALUES(?,?,?) ON CONFLICT(frame_id) DO UPDATE SET report=excluded.report,received_at=excluded.received_at',f.id,JSON.stringify(saved),now());
+    if (report.deviceId) recordDeviceStatus(db,f.id,report.deviceId,saved,now());
     return c.body(null,204);
   });
   app.get('/api/f/:token/events', c => {

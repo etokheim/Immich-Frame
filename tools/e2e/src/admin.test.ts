@@ -52,7 +52,11 @@ async function open(viewport: {width:number; height:number}): Promise<{context:B
   page.setDefaultTimeout(20_000);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error' && !expectedResource.test(m.text())) errors.push(m.text()); });
+  page.on('console', m => {
+    if (m.type() !== 'error' || expectedResource.test(m.text())) return;
+    const url = m.location().url;
+    errors.push(url ? `${m.text()} (${new URL(url).pathname.replace(/\/api\/f\/[^/]+/, '/api/f/[redacted]')})` : m.text());
+  });
   return {context, page, errors};
 }
 /**
@@ -530,7 +534,8 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     const frame = await (await page.request.get(`${origin}/api/frames/${hytta}`)).json() as {displayToken:string};
     const kiosk = `${origin}/api/f/${frame.displayToken}`;
     const programme = await (await page.request.get(`${kiosk}/programme?count=3`)).json() as {chapters:{photos:{id:string}[]}[]};
-    const [first, second, third] = programme.chapters.flatMap(c => c.photos.map(p => p.id));
+    const [first, second, third] = [...new Set(programme.chapters.flatMap(c => c.photos.map(p => p.id)))];
+    assert.ok(first && second && third, 'the fixture must supply three distinct photos');
     assert.equal((await page.request.post(`${kiosk}/photo/${first}/hide`)).status(),204);
     // A real screen reports two photos, which also completes setup for the collapse check below.
     assert.equal((await page.request.post(`${kiosk}/status`,{data:{viewport:{width:1480,height:1040,dpr:1},themeId:'galleriveggen',chapterId:null,
@@ -589,9 +594,12 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     // «Standard» clears one override
     await inheritTempo.click();
     await card.getByText('Eitt val er endra på denne eininga').waitFor();
-    // the frame's latest report is the real screen again (the collapse check below reads it)
+    // A report already in flight may still name the second (hidden) photo. Keep the screen's status
+    // for the collapse check, but ensure the hidden photo cannot become a broken admin card thumbnail.
     assert.equal((await page.request.post(`${kiosk}/status`,{data:{viewport:{width:1480,height:1040,dpr:1},themeId:'galleriveggen',chapterId:null,
       visibleAssetIds:[second,third],fps:58,userAgent:'e2e',evening:false}})).status(),204);
+    const status = await (await page.request.get(`${origin}/api/frames/${hytta}/status`)).json() as {visibleAssetIds:string[]};
+    assert.deepEqual(status.visibleAssetIds,[third]);
 
     // Revisiting a set-up frame: settled sections are folded to one-line summaries.
     await page.reload();
