@@ -1,0 +1,385 @@
+/* Jul: a Christmas evening. Spruce-painted boards, a candle's pool of light, cream prints clipped to a red
+   wool thread. Everything that moves animates transform/opacity only; shadows are static layers. */
+[data-theme="jul"] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #f3eadb;
+  background: #17241d;
+  -webkit-font-smoothing: antialiased;
+}
+[data-theme="jul"] [hidden] {
+  display: none !important;
+}
+
+/* ---------- the wall ---------- */
+[data-theme="jul"] .ju-wall {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(58% 52% at 10% 96%, rgba(255, 178, 96, 0.2), rgba(255, 178, 96, 0.06) 45%, transparent 72%),
+    radial-gradient(42% 36% at 94% 4%, rgba(255, 214, 160, 0.07), transparent 70%),
+    radial-gradient(125% 95% at 50% 42%, transparent 52%, rgba(0, 0, 0, 0.42)),
+    var(--ju-boards, none),
+    linear-gradient(180deg, #23362c, #1c2c24 58%, #16231c);
+}
+[data-theme="jul"] .ju-scenes,
+[data-theme="jul"] .ju-scene {
+  position: absolute;
+  inset: 0;
+}
+[data-theme="jul"] .ju-threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+[data-theme="jul"] .ju-threads path {
+  fill: none;
+  stroke: #ad3a30;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+}
+
+/* ---------- prints ---------- */
+[data-theme="jul"] .ju-print {
+  position: absolute;
+  transform-origin: 50% 0;
+  z-index: 2;
+}
+[data-theme="jul"] .ju-shadow {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.35), 0 20px 34px -14px rgba(0, 0, 0, 0.7);
+}
+[data-theme="jul"] .ju-mat {
+  position: absolute;
+  inset: 0;
+  padding: var(--m) var(--m) var(--mb);
+  background: linear-gradient(165deg, #f7f2e7, #efe7d8);
+}
+[data-theme="jul"] .ju-ph {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #2a2a24;
+}
+[data-theme="jul"] .ju-ph img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+[data-theme="jul"] .ju-cap {
+  position: absolute;
+  left: var(--m);
+  right: var(--m);
+  bottom: 0;
+  height: calc(var(--mb) - var(--m) * 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: 500 max(16px, calc(14px + 5px * var(--u, 1))) / 1 Inter, sans-serif;
+  color: #5b5142;
+  white-space: nowrap;
+  overflow: hidden;
+}
+[data-theme="jul"] .ju-likes {
+  color: #a8372e;
+}
+/* a birch clothes peg on the thread */
+[data-theme="jul"] .ju-clip {
+  position: absolute;
+  left: 50%;
+  top: -11px;
+  width: 12px;
+  height: 25px;
+  margin-left: -6px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #c4ab82, #e6d6b6 45%, #bea276);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+[data-theme="jul"] .ju-clip::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 9px;
+  height: 2px;
+  background: rgba(110, 86, 52, 0.55);
+}
+[data-theme="jul"] .ju-ribbon {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+[data-theme="jul"] .ju-ribbon path {
+  fill: none;
+  stroke: #ad3a30;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+[data-theme="jul"] .ju-ribbon .ju-nail {
+  fill: #caa35a;
+  stroke: rgba(0, 0, 0, 0.35);
+  stroke-width: 1;
+}
+[data-theme="jul"] .ju-ribbon .ju-eye {
+  fill: #b89a5e;
+}
+[data-theme="jul"] .ju-pop-heart {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  color: #f4eee2;
+}
+[data-theme="jul"] .ju-pop-heart svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- masthead: chapter placard (left), clock and advent candles (right) ---------- */
+[data-theme="jul"] .ju-mast {
+  position: absolute;
+  left: var(--pad);
+  right: var(--pad);
+  top: calc(var(--pad) * 0.62);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  z-index: 8;
+  pointer-events: none;
+}
+[data-theme="jul"] .ju-placard {
+  min-width: 0;
+  max-width: 62%;
+}
+[data-theme="jul"] .ju-pk {
+  font: 600 15px/1.25 Inter, sans-serif;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #d8b46e;
+}
+[data-theme="jul"] .ju-pt {
+  margin-top: 4px;
+  font: italic 500 calc(30px + 22px * var(--u, 1)) / 1.02 "Cormorant Garamond", Georgia, serif;
+  color: #f7efdf;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-theme="jul"] .ju-pk:empty,
+[data-theme="jul"] .ju-pt:empty {
+  display: none;
+}
+[data-theme="jul"] .ju-clock {
+  text-align: right;
+  flex: none;
+}
+[data-theme="jul"] .ju-time {
+  font: 300 calc(30px + 22px * var(--u, 1)) / 1 Inter, sans-serif;
+  letter-spacing: -0.01em;
+  color: #f7efdf;
+  font-variant-numeric: tabular-nums;
+}
+[data-theme="jul"] .ju-day {
+  margin-top: 5px;
+  font: 400 17px/1.3 Inter, sans-serif;
+  color: #cfc3ae;
+}
+[data-theme="jul"] .ju-advent {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 13px;
+  height: 20px;
+}
+[data-theme="jul"] .ju-advent i {
+  position: relative;
+  display: block;
+  width: 8px;
+  height: 19px;
+  margin-top: 1px;
+  border-radius: 1.5px;
+  background: linear-gradient(90deg, #d9cfbb, #f3ecdd 50%, #d4c9b4);
+  opacity: 0.55;
+}
+[data-theme="jul"] .ju-advent i.lit {
+  opacity: 1;
+}
+[data-theme="jul"] .ju-advent i.lit::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -12px;
+  width: 7px;
+  height: 11px;
+  margin-left: -3.5px;
+  border-radius: 50% 50% 45% 45% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 50% 72%, #fff6d2, #ffbf5c 52%, rgba(255, 150, 50, 0) 76%);
+}
+
+/* ---------- opening card and labels ---------- */
+[data-theme="jul"] .ju-txt {
+  position: absolute;
+  z-index: 3;
+}
+[data-theme="jul"] .ju-card-right {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+}
+[data-theme="jul"] .ju-card-below {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+[data-theme="jul"] .ju-star {
+  display: block;
+  margin-bottom: calc(10px + 12px * var(--u, 1));
+}
+[data-theme="jul"] .ju-star path {
+  fill: none;
+  stroke: #d8b46e;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+[data-theme="jul"] .ju-star circle {
+  fill: #ad3a30;
+}
+[data-theme="jul"] .ju-card-k {
+  font: 600 15px/1.3 Inter, sans-serif;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #d8b46e;
+  margin-bottom: calc(6px + 8px * var(--u, 1));
+}
+[data-theme="jul"] .ju-card-t {
+  font: italic 500 72px/0.98 "Cormorant Garamond", Georgia, serif;
+  color: #f8f0e0;
+  overflow-wrap: anywhere;
+}
+[data-theme="jul"] .ju-rule {
+  width: 64px;
+  height: 1px;
+  margin-top: calc(16px + 10px * var(--u, 1));
+  background: #d8b46e;
+}
+[data-theme="jul"] .ju-card-l {
+  margin-top: calc(10px + 4px * var(--u, 1));
+  font: 400 calc(17px + 4px * var(--u, 1)) / 1.35 Inter, sans-serif;
+  color: #cfc2aa;
+}
+[data-theme="jul"] .ju-label-rule {
+  width: 40px;
+  margin: 0 0 calc(10px + 6px * var(--u, 1));
+}
+[data-theme="jul"] .ju-label-t {
+  font: italic 500 calc(24px + 12px * var(--u, 1)) / 1.08 "Cormorant Garamond", Georgia, serif;
+  color: #f7efdf;
+}
+[data-theme="jul"] .ju-label-d {
+  margin-top: 6px;
+  font: 400 calc(16px + 3px * var(--u, 1)) / 1.35 Inter, sans-serif;
+  color: #d3c7b1;
+}
+[data-theme="jul"] .ju-label-below {
+  text-align: center;
+}
+
+/* ---------- transitions ---------- */
+[data-theme="jul"] .ju-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  opacity: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(30% 28% at 50% 50%, rgba(255, 176, 92, 0.58), rgba(242, 150, 70, 0.22) 52%, transparent 80%),
+    radial-gradient(70% 62% at 50% 50%, rgba(255, 160, 80, 0.1), transparent 75%),
+    radial-gradient(125% 105% at 50% 50%, #2c2a1f, #1a221b 62%, #121a15);
+}
+[data-theme="jul"] .ju-glow .ju-star {
+  margin: 0;
+  opacity: 0.9;
+}
+[data-theme="jul"] .ju-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow: hidden;
+  pointer-events: none;
+}
+[data-theme="jul"] .ju-snow i {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #fffaf0;
+  will-change: transform;
+}
+/* the masthead steps aside for a toast */
+.k-root[data-toast] [data-theme="jul"] .ju-placard {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+/* ---------- engine chrome (focus panel, toasts) in the theme's materials ---------- */
+.k-chrome[data-chrome-theme="jul"] .k-panel[data-side="bottom"] {
+  border-radius: 10px;
+  box-shadow: var(--chrome-shadow);
+}
+.k-chrome[data-chrome-theme="jul"] .k-focus-print {
+  background: #f4eee2;
+  box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.85);
+}
+.k-chrome[data-chrome-theme="jul"] .k-kicker {
+  font: 600 14px/1.35 var(--chrome-font);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--chrome-accent);
+}
+.k-chrome[data-chrome-theme="jul"] .k-title {
+  font-style: italic;
+  font-weight: 500;
+}
+.k-chrome[data-chrome-theme="jul"] .k-like {
+  background: transparent !important;
+  border: 1px solid rgba(216, 180, 110, 0.55) !important;
+  color: var(--chrome-fg) !important;
+}
+.k-chrome[data-chrome-theme="jul"] .k-like.on {
+  background: rgba(200, 72, 60, 0.16) !important;
+  border-color: rgba(224, 87, 74, 0.7) !important;
+  color: #f6c9bf !important;
+}
+.k-chrome[data-chrome-theme="jul"] .k-send {
+  background: var(--chrome-accent) !important;
+  color: #16221c !important;
+}
+.k-chrome[data-chrome-theme="jul"] .k-send:disabled {
+  opacity: 1;
+  background: #33463b !important;
+  color: #b7ad9b !important;
+}
+.k-chrome[data-chrome-theme="jul"] .k-toast {
+  border-left: 3px solid #ad3a30;
+}
