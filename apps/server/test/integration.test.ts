@@ -184,6 +184,7 @@ it('validates every control command, broadcasts to both displays, and persists o
     [{cmd:'pause'},{paused:true}], [{cmd:'resume'},{paused:false}], [{cmd:'pause'},{paused:true}],
     [{cmd:'evening',value:true},{evening:true}], [{cmd:'evening',value:null},{evening:null}], [{cmd:'evening',value:false},{evening:false}],
     [{cmd:'theme',value:'galleriveggen'},{theme:'galleriveggen'}], [{cmd:'theme',value:null},{theme:null}], [{cmd:'theme',value:'kjokkenbordet'},{theme:'kjokkenbordet'}],
+    [{cmd:'theme',value:'stille'},{theme:'stille'}], [{cmd:'theme',value:'lysbilete'},{theme:'lysbilete'}],
     [{cmd:'dim',value:1},{dim:1}], [{cmd:'dim',value:0},{dim:0}],
     [{cmd:'next'},{}], [{cmd:'show_new'},{}], [{cmd:'reload'},{}],
   ];

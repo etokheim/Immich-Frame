@@ -379,6 +379,11 @@ input[type="time"], input[type="date"] { min-width: 0; }
 .swatch-bursdag { background: linear-gradient(160deg, #fcf9f3, #f1eadd); }
 .swatch-bursdag::before { content: ""; position: absolute; inset: 0 0 auto; height: 14%; background: linear-gradient(90deg, #d79c94 0 12.5%, #d6aa55 0 25%, #9db39a 0 37.5%, #8ea9c4 0 50%, #c2564a 0 62.5%, #e6cfa6 0 75%, #d79c94 0 87.5%, #9db39a 0); clip-path: polygon(0 0, 100% 0, 100% 10%, 93.75% 100%, 87.5% 10%, 81.25% 100%, 75% 10%, 68.75% 100%, 62.5% 10%, 56.25% 100%, 50% 10%, 43.75% 100%, 37.5% 10%, 31.25% 100%, 25% 10%, 18.75% 100%, 12.5% 10%, 6.25% 100%, 0 10%); }
 .swatch-bursdag .sw-print { border-color: #fff; border-width: 3px 3px 9px; }
+/* Stille: one whole photo on a stone-white wall */
+.swatch-stille { background: radial-gradient(110% 100% at 50% 40%, #f2efea, #e6e1d9); }
+.swatch-stille .sw-print.a { left: 27%; top: 13%; width: 46%; height: 58%; border: 0; padding: 0; box-shadow: 0 8px 14px -10px rgba(40, 30, 20, 0.5); }
+.swatch-stille .sw-print.b, .swatch-stille .sw-print.c { display: none; }
+.swatch-stille .sw-label { left: 27%; bottom: 10%; }
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 28px; }
 .switches { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .evening { display: grid; grid-template-columns: 118px 118px minmax(0, 1.5fr) minmax(0, 1.2fr); gap: 16px; padding: 18px; border-radius: var(--radius); background: #25201c linear-gradient(160deg, #2f2925, #1c1917); color: #eee5d6; }

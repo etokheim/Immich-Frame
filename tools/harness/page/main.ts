@@ -185,7 +185,7 @@ const H = {
   /** A point on empty wall (no photo, no text block, no chrome) for tap tests, or null. */
   emptyPoint() {
     const els = kiosk!.director.current!.scene.photoElements().map((p) => p.el);
-    const avoid = [...document.querySelectorAll<HTMLElement>(".gv-txt, .gv-mast, .kn-txt, .k-badge, .k-toast, .gv-cue, [data-txt], [data-mast]")];
+    const avoid = [...document.querySelectorAll<HTMLElement>(".gv-txt, .gv-mast, .kn-txt, .k-badge, .k-toast, .gv-cue, [data-txt], [data-mast], [data-text], [data-chrome-anchor]")];
     const W = innerWidth;
     const Hh = innerHeight;
     for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8, 0.9]) {
@@ -253,7 +253,8 @@ const H = {
     const theme = document.querySelector(".k-theme");
     if (theme) {
       // generic markers for new themes: [data-print] photo elements, [data-txt] free text blocks, [data-cap]
-      // captions inside a print, [data-mast] the masthead, [data-overlap] on a scene that overlaps on purpose
+      // captions inside a print, [data-mast] the masthead, [data-overlap] on a scene that overlaps on purpose;
+      // [data-text] text blocks and [data-chrome-anchor] (Stille/Lysbilete convention)
       const prints = [...theme.querySelectorAll<HTMLElement>(".gv-print, .kn-tile, [data-print], .kb-print:not(.kb-off)")];
       const rects = prints.map((p) => ({ p, r: p.getBoundingClientRect(), panned: !!p.closest(".gv-pan") && !!document.querySelector(".gv-cue") }));
       for (const { p, r, panned } of rects) {
@@ -272,7 +273,7 @@ const H = {
           }
       }
       // text: overflow and minimum size
-      const texts = [...theme.querySelectorAll<HTMLElement>(".gv-txt, .gv-txt *, .gv-ins span, .gv-mast *, .gv-cue-label, .kn-txt:not([hidden]), .kn-txt:not([hidden]) *, [data-txt], [data-txt] *, [data-cap] *, [data-mast] *, .kb-t, .kb-t *")];
+      const texts = [...theme.querySelectorAll<HTMLElement>(".gv-txt, .gv-txt *, .gv-ins span, .gv-mast *, .gv-cue-label, .kn-txt:not([hidden]), .kn-txt:not([hidden]) *, [data-txt], [data-txt] *, [data-cap] *, [data-mast] *, .kb-t, .kb-t *, [data-text]:not([hidden]) *, [data-chrome-anchor] *, [data-print] [class*=label]:not([hidden])")];
       for (const t of texts) {
         if (!t.childNodes.length || ![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
         const cs = getComputedStyle(t);
@@ -288,7 +289,7 @@ const H = {
       }
       // text blocks vs prints overlap
       // Kino captions marked kn-over sit on a photo on purpose (with a scrim)
-      for (const tb of theme.querySelectorAll<HTMLElement>(".gv-txt, .kn-txt:not([hidden]):not(.kn-over), [data-txt], .kb-blk:not([hidden])")) {
+      for (const tb of theme.querySelectorAll<HTMLElement>(".gv-txt, .kn-txt:not([hidden]):not(.kn-over), [data-txt], .kb-blk:not([hidden]), [data-text]:not([hidden])")) {
         const tr = tb.getBoundingClientRect();
         const inner = [...tb.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width && r.height);
         for (const { p, r } of rects) {
@@ -345,7 +346,7 @@ const H = {
       const badge = document.querySelector<HTMLElement>(".k-badge:not([hidden]), .k-paused:not([hidden])") ? document.querySelector<HTMLElement>(".k-status") : null;
       if (badge && !focusOpen) {
         const br = badge.getBoundingClientRect();
-        for (const t of document.querySelectorAll<HTMLElement>(".gv-mast *, .kn-txt:not([hidden]), [data-mast] *, .kb-mast *")) {
+        for (const t of document.querySelectorAll<HTMLElement>(".gv-mast *, .kn-txt:not([hidden]), [data-mast] *, .kb-mast *, [data-text]:not([hidden]) *")) {
           if (![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
           // the glyphs, not the (possibly wider) block box
           const range = document.createRange();

@@ -187,6 +187,7 @@ export class ThemeRuntime implements ThemeHost {
     return base;
   }
 
+
   async switchTo(id: string, scene: SceneHandle | null, signal: AbortSignal): Promise<ThemeInstance> {
     const prev = this.instance;
     if (prev) {

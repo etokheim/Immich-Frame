@@ -94,13 +94,23 @@ for (const vp of viewports) {
   const seen = new Set();
   await shot(`entry-${info.chapterId}-${info.kind}`);
   seen.add(`${info.chapterId}:${info.index}`);
-  for (let i = 0; i < 40; i++) {
+  // one-photo themes (Stille) have a scene per photo: enough steps to reach the last fixture chapter
+  for (let i = 0; i < 90; i++) {
     info = await page.evaluate(() => window.H.advance("cut"));
     const key = `${info.chapterId}:${info.index}`;
     if (seen.has(key)) break;
     seen.add(key);
+    // «Tilpass tema til bileta»: the vintage chapter is handed to the content-matched Lysbilete theme
+    if (info.chapterId === "c-vintage" && info.index === 0) {
+      rec.match = { vintage: info.theme, ok: info.theme === "lysbilete" };
+      if (!rec.match.ok) failures++;
+    }
     await sleep(info.kind === "ein-dag-som-i-dag" ? 300 : 700);
     await shot(`entry-${info.chapterId}-${info.kind}`);
+  }
+  if (!rec.match) {
+    rec.match = { vintage: null, ok: false };
+    failures++;
   }
 
   // 2) mid-transition frames: intro -> salong (omheng with shared prints) -> otd (lyssveip) -> mix (blekk) -> krossfade.
@@ -110,9 +120,25 @@ for (const vp of viewports) {
   await sleep(800);
   const fxDbg = theme === "kino" ? "gl" : "effects";
   const prog = (min, run = 1) => `(() => { const f = window.H.kiosk.debug.${fxDbg}; return f && f.runs - window.__runs0 === ${run} && f.progress >= ${min}; })()`;
-  const MIDS = theme === "kjokkenbordet"
-    ? { skuv: [{ label: "600ms", ms: 600 }], lyft: [{ label: "650ms", ms: 650 }], samle: [{ label: "900ms", ms: 900 }], flytt: [{ label: "800ms", ms: 800 }], krossfade: [{ label: "330ms", ms: 330 }] } :
-    theme === "kino"
+  // DOM themes without a WebGL effect are sampled on the wall clock (their own transitions, in run order)
+  const DOM_MIDS = {
+    kjokkenbordet: { skuv: [{ label: "600ms", ms: 600 }], lyft: [{ label: "650ms", ms: 650 }], samle: [{ label: "900ms", ms: 900 }], flytt: [{ label: "800ms", ms: 800 }], krossfade: [{ label: "330ms", ms: 330 }] },
+    stille: { tona: [{ label: "900ms", ms: 900 }], pust: [{ label: "1100ms", ms: 1100 }], krossfade: [{ label: "330ms", ms: 330 }] },
+    lysbilete: { karusell: [{ label: "600ms", ms: 600 }], klikk: [{ label: "lamp", ms: 470 }, { label: "drop", ms: 700 }], krossfade: [{ label: "330ms", ms: 330 }] },
+    jul: {
+      snofall: [{ label: "1300ms", ms: 1300 }],
+      sving: [{ label: "900ms", ms: 900 }],
+      glod: [{ label: "peak", ms: 800 }, { label: "1300ms", ms: 1300 }],
+      krossfade: [{ label: "330ms", ms: 330 }],
+    },
+    bursdag: {
+      konfetti: [{ label: "900ms", ms: 900 }, { label: "1700ms", ms: 1700 }],
+      kast: [{ label: "700ms", ms: 700 }],
+      krossfade: [{ label: "330ms", ms: 330 }],
+    },
+  };
+  const MIDS = DOM_MIDS[theme] ??
+    (theme === "kino"
       ? {
           lyslekkasje: [{ label: "early", fn: prog(0.3) }, { label: "peak", fn: prog(0.5) }],
           flytande: [{ label: "mid", fn: prog(0.45) }],
@@ -134,28 +160,13 @@ for (const vp of viewports) {
             { label: "reveal", fn: prog(0.75, 2) },
           ],
           krossfade: [{ label: "330ms", ms: 330 }],
-        };
-  // occasion themes (DOM, WAAPI only): sampled on the wall clock
-  const OCCASION_MIDS = {
-    jul: {
-      snofall: [{ label: "1300ms", ms: 1300 }],
-      sving: [{ label: "900ms", ms: 900 }],
-      glod: [{ label: "peak", ms: 800 }, { label: "1300ms", ms: 1300 }],
-      krossfade: [{ label: "330ms", ms: 330 }],
-    },
-    bursdag: {
-      konfetti: [{ label: "900ms", ms: 900 }, { label: "1700ms", ms: 1700 }],
-      kast: [{ label: "700ms", ms: 700 }],
-      krossfade: [{ label: "330ms", ms: 330 }],
-    },
-  };
-  const marks = OCCASION_MIDS[theme] ?? MIDS;
-  for (const tr of Object.keys(marks)) {
+        });
+  for (const tr of Object.keys(MIDS)) {
     await page.evaluate((k) => (window.__runs0 = window.H.kiosk.debug[k]?.runs ?? 0), fxDbg);
     await page.evaluate((h) => window.H.startAdvance(h), tr);
     const t0 = Date.now();
     await page.waitForFunction(() => window.H.kiosk.director.transitioning, null, { timeout: 15000 });
-    for (const mark of marks[tr]) {
+    for (const mark of MIDS[tr]) {
       if (mark.fn) {
         try {
           const h = await page.waitForFunction(mark.fn, null, { timeout: 60000, polling: 16 });
@@ -182,11 +193,10 @@ for (const vp of viewports) {
     await boot();
     await sleep(800);
     const FPS_RUN =
-      theme === "kjokkenbordet" ? ["skuv", "lyft", "samle", "skuv", "lyft"]
-      : theme === "kino" ? ["lyslekkasje", "flytande", "zoom", "morf", "flytande"]
-      : theme === "jul" ? ["sving", "snofall", "glod", "sving", "snofall"]
-      : theme === "bursdag" ? ["kast", "konfetti", "kast", "konfetti", "kast"]
-      : ["omheng", "lyssveip", "blekk", "omheng", "lyssveip"];
+      { kjokkenbordet: ["skuv", "lyft", "samle", "skuv", "lyft"], jul: ["sving", "snofall", "glod", "sving", "snofall"],
+        bursdag: ["kast", "konfetti", "kast", "konfetti", "kast"], stille: ["tona", "tona", "pust", "tona", "krossfade"],
+        lysbilete: ["karusell", "klikk", "klikk", "klikk", "karusell"] }[theme] ??
+      (theme === "kino" ? ["lyslekkasje", "flytande", "zoom", "morf", "flytande"] : ["omheng", "lyssveip", "blekk", "omheng", "lyssveip"]);
     for (const tr of FPS_RUN) {
       const m = await page.evaluate((h) => window.H.measure(h), tr);
       rec.fps.push(m);
@@ -590,7 +600,7 @@ for (const vp of viewports) {
   const fpsTxt = rec.fps.map((f) => `${f.hint}:${f.fps}`).join(" ");
   const bad = Object.entries(rec.checks).filter(([, v]) => v !== "ok").length;
   const fxTxt = rec.fx ? ` (probe ${rec.fx.probeFps} fps, last pass ${rec.fx.lastFps} fps, guard ${rec.fx.slow ? "on → cheap" : "off"})` : "";
-  console.log(`${vp.name}: ${rec.shots.length} shots, ${bad} with check findings, ${rec.errors.length} console errors, fps ${fpsTxt}${fxTxt}, e2e ${rec.e2e.steps?.filter((s) => s.ok).length}/${rec.e2e.steps?.length}`);
+  console.log(`${vp.name}: ${rec.shots.length} shots, ${bad} with check findings, ${rec.errors.length} console errors, fps ${fpsTxt}${fxTxt}, e2e ${rec.e2e.steps?.filter((s) => s.ok).length}/${rec.e2e.steps?.length}, vintage match ${rec.match ? (rec.match.ok ? "ok" : `FAIL (${rec.match.vintage})`) : "-"}`);
   // keep partial results if a long run is interrupted
   await writeFile(join(outRoot, "summary.json"), JSON.stringify(summary, null, 2));
 }

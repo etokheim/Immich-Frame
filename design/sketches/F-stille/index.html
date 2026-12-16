@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Stille · Immich Family Frame (skisse F)</title>
+<style>
+/* Sketch F — Stille: one photo at a time on a quiet stone-white wall. System fonts stand in for the theme's
+   self-hosted Cormorant Garamond (display) and Inter (small text). */
+:root{
+  --wall:#eeebe5; --ink:#2b2824; --muted:#6f685f; --hair:rgba(43,40,36,.14);
+  --serif:'Cormorant Garamond',Georgia,'Times New Roman',serif;
+  --sans:Inter,'Segoe UI',system-ui,sans-serif;
+  --m:max(22px,min(5.2vw,5.2vh));
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--wall);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased}
+#tint{position:fixed;inset:0;transition:opacity 2.4s ease;pointer-events:none}
+.scene{position:fixed;inset:0}
+.ph{position:absolute;cursor:pointer;box-shadow:0 1px 2px rgba(30,25,20,.12),0 18px 40px -26px rgba(30,25,20,.45)}
+.ph img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.cap{position:absolute;display:flex;flex-direction:column;gap:6px}
+.cap .k{font:500 15px/1.2 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.cap .t{font:italic 500 clamp(26px,3.4vmin,40px)/1.1 var(--serif)}
+.cap .ct{font:italic 500 clamp(36px,6vmin,64px)/1.02 var(--serif)}
+.cap .d{font:400 clamp(17px,2.1vmin,21px)/1.35 var(--sans);color:var(--muted)}
+.clock{position:fixed;top:calc(var(--m)*.55);right:var(--m);text-align:right;color:var(--muted)}
+.clock .tm{font:300 clamp(24px,3.4vmin,34px)/1 var(--sans);letter-spacing:.02em;color:var(--ink);opacity:.72}
+.clock .dy{font:400 16px/1.4 var(--sans)}
+/* focus */
+#focus{position:fixed;inset:0;background:rgba(238,235,229,.97);display:grid;grid-template-columns:1fr minmax(300px,400px);gap:var(--m);padding:var(--m)}
+#focus .big{display:flex;align-items:center;justify-content:center;min-height:0}
+#focus .big img{max-width:100%;max-height:100%;box-shadow:0 20px 50px -30px rgba(0,0,0,.5)}
+.panel{background:#f8f6f2;border-radius:2px;padding:22px;display:flex;flex-direction:column;gap:14px;border-top:2px solid var(--ink);min-height:0}
+.panel h2{font:italic 500 30px/1.1 var(--serif)}
+.panel .meta{font-size:16px;color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 18px;border:1px solid var(--hair);background:#fff;border-radius:999px;font:500 16px var(--sans);cursor:pointer}
+.btn.on{background:var(--ink);color:#fff}
+.thread{flex:1;overflow:auto;border-top:1px solid var(--hair);padding-top:10px;display:flex;flex-direction:column;gap:12px;min-height:60px}
+.thread b{font-weight:600}.thread p{font-size:16px;line-height:1.4}
+.compose{display:flex;gap:8px}.compose input{flex:1;min-height:48px;border:1px solid var(--hair);border-radius:999px;padding:0 16px;font:16px var(--sans);background:#fff}
+@media (max-aspect-ratio:1/1){#focus{grid-template-columns:1fr;grid-template-rows:1fr auto}.panel{max-height:50vh}}
+.dev{position:fixed;left:10px;bottom:10px;display:flex;gap:6px;opacity:.5}
+.dev button{font:13px var(--sans);padding:6px 10px;border:1px solid var(--hair);background:#fff;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="tint"></div>
+<div id="stage"></div>
+<div class="clock"><div class="tm">12:00</div><div class="dy">måndag 14. desember</div></div>
+<div id="focus" hidden>
+  <div class="big"><img alt=""></div>
+  <div class="panel">
+    <h2 class="ft"></h2><div class="meta fm"></div>
+    <div class="row"><button class="btn like">♡ Lik</button><button class="btn" id="close">Lukk</button></div>
+    <div class="thread"><div><b>Ola</b><p>Det luktar nesten bollar heilt hit!</p></div><div><b>Marit</b><p>Ingrid insisterte på perlesukker på alle saman.</p></div></div>
+    <div class="row"><button class="btn">❤️ Så fint!</button><button class="btn">Kva tid var dette?</button></div>
+    <div class="compose"><input placeholder="Skriv ein kommentar …"><button class="btn">Send</button></div>
+  </div>
+</div>
+<div class="dev"><button id="prev">‹</button><button id="next">Neste ›</button><span id="lbl" style="font:13px var(--sans);align-self:center"></span></div>
+<script src="../assets/fixture.js"></script>
+<script>
+// Simulated data: fixture photos, invented titles/places/sharers. Nothing is stored.
+const P = window.FIXTURE_PHOTOS.map((p,i)=>({...p, src:p.src.replace('../assets','../assets'), i}));
+const TITLES = {0:'Bollebaking på kjøkenet',1:'Endeleg snø!',2:'Fjelltur over fjorden',3:'Lesestund før leggetid'};
+const MONTHS=['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
+const fmt = iso => { const d=new Date(iso); return `${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
+// scenes: one photo each; the first of a chapter carries the chapter's words
+const SCENES = [
+  {p:0, kicker:'Frå albumet', ctitle:'Familien', sub:'2014–2025'},
+  {p:1}, {p:2}, {p:3},
+  {p:7, kicker:'Minne · 14. desember', ctitle:'For eitt år sidan'},
+  {p:26}, {p:48}, {p:16},
+];
+const COL = [[200,170,130],[170,190,210],[150,170,140],[190,160,150]];
+let idx = +(new URLSearchParams(location.search).get('scene')||0), cur=null;
+const stage=document.getElementById('stage'), tint=document.getElementById('tint');
+
+function layout(sc){
+  const W=innerWidth,H=innerHeight,m=Math.max(22,Math.min(W,H)*0.052), p=P[sc.p], a=p.width/p.height;
+  const opener=!!sc.ctitle, capH=opener?150:76;
+  // side column when the photo is upright and the frame is wide; else the words go under the photo
+  const side = W/H>1.15 && a<1.05;
+  let box, cap;
+  if(side){ const cw=Math.min(360,W*0.3); box={x:m,y:m,w:W-3*m-cw,h:H-2*m}; cap={x:0,y:0,w:cw,side:true}; }
+  else box={x:m,y:m*1.6,w:W-2*m,h:H-m*2.6-capH};
+  let w=box.w,h=w/a; if(h>box.h){h=box.h;w=h*a;}
+  const x=box.x+(box.w-w)/2, y=box.y+(box.h-h)/2;
+  if(side){ cap.x=x+w+m; cap.y=y+h-160; }
+  else cap={x, y:y+h+Math.round(m*0.5), w};
+  return {r:{x,y,w,h},cap};
+}
+function build(sc){
+  const el=document.createElement('div'); el.className='scene';
+  const p=P[sc.p], L=layout(sc);
+  el.innerHTML=`<div class="ph" style="left:${L.r.x}px;top:${L.r.y}px;width:${L.r.w}px;height:${L.r.h}px"><img src="${p.src}" alt=""></div>
+   <div class="cap" style="left:${L.cap.x}px;top:${L.cap.y}px;max-width:${L.cap.w}px">
+    ${sc.kicker?`<div class="k">${sc.kicker}</div>`:''}${sc.ctitle?`<div class="ct">${sc.ctitle}</div>`:''}
+    ${!sc.ctitle&&TITLES[sc.p]?`<div class="t">${TITLES[sc.p]}</div>`:''}
+    <div class="d">${sc.sub?sc.sub+' · ':''}${fmt(p.taken)}${p.people?' · Delt av Marit':' · Molde'}</div></div>`;
+  el.querySelector('.ph').onclick=()=>openFocus(sc);
+  return el;
+}
+async function show(i, tr='tona'){
+  idx=(i+SCENES.length)%SCENES.length; const sc=SCENES[idx];
+  document.getElementById('lbl').textContent=`${idx+1}/${SCENES.length} · ${tr}`;
+  const nx=build(sc); const img=nx.querySelector('img'); await img.decode().catch(()=>{});
+  const c=COL[idx%COL.length]; tint.style.background=`radial-gradient(90% 80% at 50% 40%, rgba(${c},.10), rgba(${c},.03) 70%)`;
+  const old=cur; cur=nx; stage.appendChild(nx);
+  if(!old){ nx.animate([{opacity:0},{opacity:1}],{duration:1200,easing:'ease-out'}); return; }
+  const oc=old.querySelector('.cap'); oc.animate([{opacity:1},{opacity:0}],{duration:400,fill:'forwards'});
+  const ncap=nx.querySelector('.cap');
+  if(tr==='pust'){ // chapter breath: the wall clears, then the next chapter arrives
+    await old.animate([{opacity:1},{opacity:0}],{duration:900,easing:'ease-in',fill:'forwards'}).finished; old.remove();
+    nx.querySelector('.ph').animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:1400,delay:300,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'});
+    ncap.animate([{opacity:0},{opacity:1}],{duration:900,delay:1100,fill:'backwards'});
+  } else { // tona: the new photo dissolves over the old one; the old lets go late
+    nx.querySelector('.ph').animate([{opacity:0},{opacity:1}],{duration:1600,easing:'ease-in-out',fill:'backwards'});
+    ncap.animate([{opacity:0},{opacity:1}],{duration:800,delay:1200,fill:'backwards'});
+    await old.querySelector('.ph').animate([{opacity:1},{opacity:1,offset:.6},{opacity:0}],{duration:1700,fill:'forwards'}).finished; old.remove();
+  }
+}
+function openFocus(sc){ const f=document.getElementById('focus'),p=P[sc.p]; f.hidden=false; f.querySelector('img').src=p.src;
+  f.querySelector('.ft').textContent=TITLES[sc.p]||fmt(p.taken); f.querySelector('.fm').textContent=`Delt av Marit · Teke ${fmt(p.taken)}`;
+  f.animate([{opacity:0},{opacity:1}],{duration:400}); }
+document.getElementById('close').onclick=()=>document.getElementById('focus').hidden=true;
+document.querySelector('.like').onclick=e=>{e.target.classList.toggle('on');e.target.textContent=e.target.classList.contains('on')?'♥ Likt':'♡ Lik';};
+document.getElementById('next').onclick=()=>show(idx+1, SCENES[(idx+1)%SCENES.length].ctitle?'pust':'tona');
+document.getElementById('prev').onclick=()=>show(idx-1,'tona');
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')document.getElementById('next').click();if(e.key==='ArrowLeft')show(idx-1);if(e.key==='Escape')document.getElementById('close').click();});
+addEventListener('resize',()=>{const n=build(SCENES[idx]);cur.replaceWith(n);cur=n;});
+show(idx,'cut');
+window.SK={show,openFocus:()=>openFocus(SCENES[idx])};
+</script>
+</body>
+</html>

@@ -59,6 +59,21 @@ describe("affinity matching", () => {
     for (const m of Object.values(builtinThemes)) expect(themeScore(m.manifest, chapter("mix"))).toBeLessThan(0.95);
   });
 
+  it("hands vintage and pre-2000 chapters to Lysbilete, keeps it out of new ones and lets Jul win Christmas", () => {
+    const ms = Object.values(builtinThemes).map((m) => m.manifest);
+    const old = chapter("v", { kind: "vintage", yearRange: [1979, 1988] });
+    expect(bestMatch(ms, old, "galleriveggen")).toBe("lysbilete");
+    expect(bestMatch(ms, chapter("otd", { kind: "on_this_day", yearRange: [1984, 1996] }), "galleriveggen")).toBe("lysbilete");
+    expect(bestMatch(ms, chapter("otd", { kind: "on_this_day", yearRange: [1994, 2019] }), "galleriveggen")).toBeNull();
+    expect(bestMatch(ms, chapter("mix", { yearRange: [1979, 1988] }), "galleriveggen")).toBeNull();
+    // Lysbilete is dark: it may take an old chapter in the evening too
+    expect(bestMatch(ms, old, "kino", { darkOnly: true })).toBe("lysbilete");
+    // an old Christmas chapter is Jul's
+    expect(bestMatch(ms, chapter("oldjul", { kind: "occasion", occasion: "christmas", yearRange: [1985, 1990] }), "galleriveggen")).toBe("jul");
+    // Stille is a main theme with no affinities: never content-matched
+    expect(themeScore(builtinThemes.stille!.manifest, old)).toBe(0);
+  });
+
   it("rate-limits hand-offs but keeps a run of matching chapters together", () => {
     const l = new MatchLimiter();
     expect(l.allow("jul", 0, "galleriveggen")).toBe(true);

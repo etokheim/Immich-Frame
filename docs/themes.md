@@ -142,11 +142,18 @@ themes/<id>/
 - **Live activity:** `onActivity` may decorate a photo that is on screen, for example with a small heart
   bloom.
 
+## Content matching («Tilpass tema til bileta»)
+With `settings.matchContent` on, the engine may hand a chapter to the theme whose `affinities` fit it best
+(`apps/kiosk/src/engine/affinity.ts`; see «Content matching» below for thresholds, precedence and the rate
+limit). Lysbilete takes vintage chapters and chapters whose photos all predate 2000; Jul and Bursdag take
+their occasions. Switches happen only at chapter boundaries.
+
 ## Testing a theme
 `npm run harness -- --theme <id> [--viewports 860x560,600x800] [--skip-fps]` serves `tools/harness/page`
 (Vite), mounts the real engine with an in-memory mock of the Kiosk API (`tools/harness/page/mockApi.ts`)
 and the fixture chapters in `tools/harness/page/fixtures.ts`: a `new` chapter from Marit, an
-`on_this_day` chapter, a `mix` chapter and `album_story` chapters of 1–8 photos with mixed orientations.
+`on_this_day` chapter, a `mix` chapter, `album_story` chapters of 1–8 photos with mixed orientations and a
+`vintage` chapter (re-dated 1978–1994; the harness checks it is handed to Lysbilete).
 Time is fixed to 2026-12-14 12:00 and the RNG is seeded. In headless Chromium with SwiftShader GL it
 captures, for each decision 0006 viewport:
 - every scene of every fixture chapter (entered with `hint: "cut"`);
@@ -177,8 +184,9 @@ before calling a theme done. A real-device check on the Surface Pro 2 is require
 | `galleriveggen` | main (default, light) | dom | Phase 1–2 |
 | `kino` | main / evening (dark) | gl | Phase 4 |
 | `kjokkenbordet` | main (light) | dom | Phase 5 |
-| `lysbilete` | chapter (vintage affinity) | dom | Phase 5 |
-| `stille` | main (calm, minimal motion) | dom | Phase 5 |
+| `lysbilete` | chapter (vintage affinity, dark) | dom | Phase 5 (implemented) |
+| `stille` | main (calm, one photo, minimal motion) | dom | Phase 5 (implemented) |
+| `kjokkenbordet` | main (light) | dom | Phase 5 (implemented) |
 | `jul` | main (dark) + content match `occasion: christmas` | dom | Phase 5 |
 | `bursdag` | main (light) + content match `birthday` | dom | Phase 5 |
 
