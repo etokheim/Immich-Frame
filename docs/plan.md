@@ -93,15 +93,31 @@ Owner request: quick next/previous, a pause button, a home screen to browse and 
   test user); Kino's default badge corner slightly overlaps the top-right photo in some layouts (a theme
   could set `--chrome-badge-*` or render its own).
 
-## Phase 5: More themes ☐
-- [O] `kjokkenbordet` (sketch C, with review fixes: calmer wood, larger photos, chrome kept clear of prints),
-  `lysbilete` (slide projector, vintage affinity), `stille` (calm single photo), occasion themes (bursdag, jul).
+## Phase 5: More themes ☑
+- [O] Kjøkkenbordet (sketch C, with review fixes: calmer wood, larger photos, chrome kept clear of prints),
+  Lysbilete (slide projector, vintage affinity), Stille (calm single photo), and Bursdag and Jul (occasion
+  themes). Merged in round 3 (PR #5) and deployed in image `sha-b9eca8b`.
 
-## Phase 6: Operations ◐
+## Phase 6: Operations ☑
 - ☑ GitOps deployment to the homelab `workstation` cluster at [frame.tokhe.im](https://frame.tokhe.im).
 - ☑ Nightly encrypted SQLite backup.
-- ◐ Kiosk service worker (app shell and last six programme chapters) and accelerated browser soak in
-  CI: implemented on `feat/round3-ops`, not yet merged or deployed.
+- ☑ Kiosk service worker (app shell and last six programme chapters) and accelerated browser soak
+  against fake Immich: merged in PR #4 and deployed. The soak runs as part of local `npm run verify`
+  (decision 0011); GitHub CI is on demand only.
+
+## Round 4 (in progress)
+- Per-display pause only; remove frame-wide pause.
+- Revise the focus-sheet action layout.
+- Overview v2: albums, liked photos, most liked photos, notification history, and hidden photos moved
+  into the overview.
+- Per-device settings and timezones; split appearance and evening settings.
+- Admin UI polish.
+- Authentik SSO.
+- Fix the Heim screen-off binding.
+
+## Privacy and testing
+The production frame holds the household’s private library. Agents test only against fake Immich or
+a local test server with Hermes test users, never against the production frame.
 
 ## Progress log
 - 2026-12-14: server + kiosk + Galleriveggen + harness merged into `redesign/v2` (tests: server 17, kiosk 29,
@@ -120,10 +136,11 @@ Owner request: quick next/previous, a pause button, a home screen to browse and 
   preview with unsaved settings and viewport sizes; login gallery wall redrawn. Migrations 5–8.
 - Known open theme items: on-this-day edge cut at 600×800/560×560, small 560×560 focus photo, companion
   prints in pairs sometimes undersized.
-- 2026-12-16: Phases 1–4 and Navigation/Overview are merged to `master` and running at
-  [frame.tokhe.im](https://frame.tokhe.im); nightly encrypted SQLite backups are in place. Round 3
-  ops adds offline kiosk playback, an accelerated Chromium soak against fake Immich, and scheduler
-  repeat avoidance for Immich duplicate groups, stacks and close captures from the same camera.
+- 2026-12-16 (round 3): PR #4 merged offline kiosk service-worker caching of the last six programme
+  chapters, an accelerated Chromium soak against fake Immich, and near-duplicate spacing for Immich
+  duplicate groups, stacks, and close captures from the same camera. PR #5 merged Kjøkkenbordet, Jul,
+  Bursdag, Stille, and Lysbilete. Deployed image `sha-b9eca8b` to `frame.tokhe.im` via homelab #214.
+  Verification now runs locally (`npm run verify`, decision 0011); GitHub CI runs on demand.
 
 ## Open questions / to verify
 - ~~`people` for non-owner frame user~~ — verified: owner-only (docs/immich-api.md).
