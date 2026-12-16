@@ -350,7 +350,36 @@ function create(ctx: ThemeContext): ThemeInstance {
         .then(() => h.remove());
     },
 
-    chromeVars() {
+    chromeVars(): Record<string, string> {
+      if (settings.scheme === "dark") {
+        // dark appearance (decision 0019): slate stone, soft warm text
+        return {
+          "--chrome-bg": "#24231f",
+          "--chrome-panel-bg": "#262521",
+          "--chrome-panel-max": "480",
+          "--chrome-sheet-inset": String(Math.round(Math.max(10, Math.min(18, vp.width * 0.025)))),
+          "--chrome-toast-bg": "#262521",
+          "--chrome-fg": "#ece8e1",
+          "--chrome-muted": "#b5ada2",
+          "--chrome-accent": "#7d9286",
+          "--chrome-like": "#d9776c",
+          "--chrome-radius": "3px",
+          "--chrome-control-radius": "999px",
+          "--chrome-font": "Inter, 'Segoe UI', system-ui, sans-serif",
+          "--chrome-font-display": "'Cormorant Garamond', Georgia, serif",
+          "--chrome-shadow": "0 1px 2px rgba(0,0,0,.35), 0 22px 50px -30px rgba(0,0,0,.7)",
+          "--chrome-scrim": "linear-gradient(180deg, #2a2925, #1f1e1b)",
+          "--chrome-line": "rgba(236,232,225,.18)",
+          "--chrome-field": "#33312c",
+          "--chrome-chip": "#33312c",
+          "--chrome-nav-bg": "rgba(38,37,33,.96)",
+          "--chrome-nav-fg": "#ece8e1",
+          "--chrome-nav-primary": "#ece8e1",
+          "--chrome-nav-primary-fg": "#24231f",
+          "--chrome-toast-top": `${Math.max(12, Math.round(M.m * 0.5))}px`,
+          "--chrome-toast-left": `${Math.round(M.m)}px`,
+        };
+      }
       return {
         "--chrome-bg": "#f7f5f1",
         "--chrome-panel-bg": "#faf9f6",
@@ -399,6 +428,9 @@ export default defineTheme({
     backend: "dom",
     role: "main",
     tone: "light",
+    schemes: ["light", "dark"],
+    // evening dims photos and light paper only (decision 0019)
+    paper: ".st-photo",
     verified: true,
     affinities: [],
     scenes: [...SCENE_KINDS],

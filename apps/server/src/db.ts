@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue } from 'node:sqlite';
-import { DEFAULT_FRAME_OVERRIDES, upgradeEvening, type AlbumMode, type FrameOverrides, type FrameSettings } from '@frame/shared';
+import { DEFAULT_FRAME_OVERRIDES, upgradeSettings, type AlbumMode, type FrameOverrides, type FrameSettings } from '@frame/shared';
 import type { components } from '@frame/immich-types';
 
 type S = components['schemas'];
@@ -21,10 +21,10 @@ export interface Album { frame_id: string; id: string; name: string; description
 export interface Credential { id: string; owner_id: string | null; immich_url: string; fingerprint: string; key_enc: string; immich_user_id: string; immich_user_name: string; created_at: number }
 export interface Asset { id: string; frame_id: string; first_seen_at: number; initial_import: number; gone_at: number | null; data: string; uploader_name: string | null }
 export type SyncAsset = {asset: S['AssetResponseDto']; uploaderName: string | null};
-export const settingsOf = (f: Frame): FrameSettings => {
-  const settings = JSON.parse(f.settings) as FrameSettings;
-  return {...settings, evening: upgradeEvening(settings.evening)};
-};
+export const settingsOf = (f: Frame): FrameSettings => upgradeSettings(JSON.parse(f.settings) as FrameSettings);
+/** A display device of a frame (migration 10, decision 0019). */
+export interface Device { frame_id: string; id: string; name: string; overrides: string; created_at: number; updated_at: number;
+  last_seen: number | null; report: string | null; report_at: number | null }
 /** Is an album shown on the frame under its album mode? (SQL twin: `included()`.) */
 export const albumIncluded = (mode: AlbumMode, a: Pick<Album, 'visible' | 'excluded' | 'selected'>) =>
   !!a.visible && (mode === 'selected' ? !!a.selected : !a.excluded);
@@ -95,6 +95,16 @@ const migrations = [
   `UPDATE frames SET settings=json_set(json_remove(settings,'$.evening.enabled'),'$.evening.mode',
        CASE json_extract(settings,'$.evening.enabled') WHEN 0 THEN 'never' ELSE 'schedule' END)
      WHERE json_type(settings,'$.evening.enabled') IS NOT NULL;`,
+  // 10: appearance (light/dark) split from evening mode, and per-device records with overrides (decision 0019).
+  // The appearance follows the old evening mode; the stored evening theme (Kino) is kept, so a deployed frame
+  // looks the same until its owner changes it.
+  `UPDATE frames SET settings=json_set(settings,'$.appearance',json_object('mode',
+       CASE json_extract(settings,'$.evening.mode') WHEN 'always' THEN 'dark' WHEN 'never' THEN 'light'
+         WHEN 'system' THEN 'system' WHEN 'home_assistant' THEN 'home_assistant' ELSE 'schedule' END))
+     WHERE json_type(settings,'$.appearance') IS NULL;
+   CREATE TABLE IF NOT EXISTS devices(frame_id TEXT NOT NULL REFERENCES frames ON DELETE CASCADE, id TEXT NOT NULL, name TEXT NOT NULL,
+       overrides TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+       last_seen INTEGER, report TEXT, report_at INTEGER, PRIMARY KEY(frame_id,id));`,
 ];
 export class Store {
   readonly db: DatabaseSync;

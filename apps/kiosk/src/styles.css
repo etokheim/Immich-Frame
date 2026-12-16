@@ -133,7 +133,7 @@ body {
   font-size: clamp(19px, 2vw, 28px);
   background: var(--chrome-toast-bg, var(--chrome-bg));
   border-left: 3px solid var(--chrome-accent);
-  color: var(--chrome-fg);
+  color: var(--chrome-toast-fg, var(--chrome-fg));
   border-radius: var(--chrome-radius);
   box-shadow: var(--chrome-shadow);
   pointer-events: none;
@@ -1224,4 +1224,190 @@ body {
 .k-ov-back:active,
 .k-ov-year:active {
   transform: scale(0.97);
+}
+
+/* ---------- overview header: per-device settings (decision 0019) ---------- */
+.k-ov-gear {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-left: auto;
+  padding: 0;
+  border: 1.5px solid var(--chrome-line);
+  border-radius: var(--chrome-control-radius, 999px);
+  background: var(--chrome-field);
+  color: var(--chrome-fg);
+}
+.k-ov-gear svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---------- settings page («Innstillingar», decision 0019): engine-owned, above the overview ---------- */
+.k-set {
+  --ov-pad: clamp(16px, 3.4vw, 48px);
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--chrome-bg);
+  color: var(--chrome-fg);
+}
+.k-set::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--chrome-ov-bg, var(--chrome-scrim));
+}
+.k-set button,
+.k-set input,
+.k-set select {
+  font: inherit;
+  color: inherit;
+}
+.k-set button {
+  cursor: pointer;
+}
+.k-set-body {
+  max-width: 920px;
+  margin: 0 auto;
+  padding-top: clamp(12px, 2.4vh, 28px);
+}
+.k-set-lead {
+  margin: 0 0 14px;
+  font: 500 clamp(17px, 1.9vmin, 20px) / 1.4 var(--chrome-font);
+  color: var(--chrome-muted);
+}
+.k-set-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin: 0 0 6px;
+}
+/* a read-only status line, not pill-shaped so it does not look tappable */
+.k-set-status span {
+  font: 600 17px/1.35 var(--chrome-font);
+}
+.k-set-status span + span::before {
+  content: "·";
+  margin-right: 10px;
+  color: var(--chrome-muted);
+}
+.k-set-row {
+  display: block;
+  padding: clamp(14px, 2.2vh, 22px) 0;
+  border-bottom: 1px solid var(--chrome-line);
+}
+.k-set-hrow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.k-set-h {
+  display: block;
+  margin: 0;
+  font: 600 clamp(22px, 2.6vmin, 28px) / 1.2 var(--chrome-font-display);
+}
+.k-set-mark {
+  padding: 6px 10px;
+  border-radius: var(--chrome-control-radius, 999px);
+  border: 1.5px solid var(--chrome-accent);
+  font: 700 15px/1 var(--chrome-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--chrome-fg);
+}
+.k-set-hint,
+.k-set-note {
+  margin: 6px 0 0;
+  font: 500 17px/1.4 var(--chrome-font);
+  color: var(--chrome-muted);
+}
+.k-set-note {
+  color: var(--chrome-fg);
+  font-style: italic;
+}
+.k-set-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.k-set-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 8px 18px;
+  border: 1.5px solid var(--chrome-line);
+  border-radius: var(--chrome-control-radius, 999px);
+  background: var(--chrome-field);
+  font: 600 17px/1.2 var(--chrome-font) !important;
+  text-align: left;
+}
+/* the accent darkened a little so white text on it stays legible */
+.k-set-opt[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--chrome-accent) 80%, #000);
+  background: color-mix(in srgb, var(--chrome-accent) 80%, #000);
+  color: #fff !important;
+}
+/* dark walls have light accents (amber, gold): dark text on the accent itself */
+.k-root[data-scheme="dark"] .k-set-opt[aria-pressed="true"] {
+  border-color: var(--chrome-accent);
+  background: var(--chrome-accent);
+  color: var(--chrome-bg) !important;
+}
+/* a check as well as the fill: the choice reads without colour */
+.k-set-opt[aria-pressed="true"]::before {
+  content: "✓";
+  font-weight: 700;
+}
+.k-set-inherit {
+  border-style: dashed;
+}
+.k-set-inherit span {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.k-set-inherit span::before {
+  content: "· ";
+}
+.k-set-name input,
+.k-set-zone {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  min-height: 52px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1.5px solid var(--chrome-line);
+  border-radius: calc(var(--chrome-radius) + 4px);
+  background: var(--chrome-field);
+  font: 500 18px/1.2 var(--chrome-font) !important;
+}
+.k-set-reset {
+  min-height: 52px;
+  margin: 20px 0 8px;
+  padding: 0 22px;
+  border: 1.5px solid var(--chrome-line);
+  border-radius: var(--chrome-control-radius, 999px);
+  background: transparent;
+  font: 600 17px/1 var(--chrome-font) !important;
+}
+/* a clearly visible outline on every scheme (the theme's hairline is too faint for a button at 2 m) */
+.k-set-opt:not([aria-pressed="true"]),
+.k-set-reset,
+.k-set-name input,
+.k-set-zone {
+  border-color: color-mix(in srgb, var(--chrome-fg) 38%, transparent);
+}
+.k-set[data-readonly] .k-set-opt,
+.k-set[data-readonly] .k-set-reset {
+  opacity: 0.6;
 }

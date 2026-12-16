@@ -183,7 +183,7 @@ data:
   level: 0.65
 ```
 
-Use a theme ID offered by the frame server and a dim level between `0` and `1` (include both endpoints). `1` requests full brightness; dimming affects the rendered frame, not the physical backlight. A `dim` command sets an explicit level, overriding the schedule's brightness. `evening_auto` clears the evening override and `theme_auto` clears the forced theme; neither clears the dim level. `reload` does not reset overrides. Rotate a leaked control token in the frame admin UI, replace the value in `secrets.yaml` and reload or restart HA; the generated snippet itself does not change.
+Use a theme ID offered by the frame server and a dim level between `0` and `1` (include both endpoints). `1` requests full brightness; dimming affects the rendered photos and light paper (mats, cards), never a dark wall, and not the physical backlight (decision 0019). A `dim` command sets an explicit level for every device of the frame, overriding the evening brightness. `evening_auto` clears the evening override and `theme_auto` clears the forced theme; neither clears the dim level. `reload` does not reset overrides. Rotate a leaked control token in the frame admin UI, replace the value in `secrets.yaml` and reload or restart HA; the generated snippet itself does not change.
 
 ## Example automations
 
@@ -242,7 +242,7 @@ Test the last automation by calling `persistent_notification.create` with `notif
 
 ## Follow Home Assistant's dark mode
 
-Set the frame's **Kveldsmodus** to **Følg Home Assistant** in the admin UI. The frame then uses its evening theme and dimming while HA is in dark mode. HA has to tell the frame, because a cross-origin iframe cannot read the dashboard's theme. Until it does, the frame follows its evening schedule. A persisted `evening` override from the control endpoint (`evening_on`/`evening_off`) still wins until `evening_auto` clears it.
+Set the frame's **Utsjånad** (light/dark variant of the theme) and/or **Kveldsmodus** (dimmed photos, calmer tempo) to **Følg Home Assistant** in the admin UI, or per device on the frame's own settings page (decision 0019). The frame then shows the theme's dark variant and/or dims while HA is in dark mode. HA has to tell the frame, because a cross-origin iframe cannot read the dashboard's theme. Until it does, the frame follows its evening window. A persisted `evening` override from the control endpoint (`evening_on`/`evening_off`) still wins for evening mode until `evening_auto` clears it; it does not change the appearance.
 
 The contract for a dashboard or card (for example the Heim dashboard strategy) has two parts:
 
@@ -258,7 +258,7 @@ The contract for a dashboard or card (for example the Heim dashboard strategy) h
 
    The kiosk accepts the message only when `event.origin` is one of the HA origins in the frame server's frame-ancestors policy (`HA_ORIGIN`, or the `https://…` entries of `FRAME_ANCESTORS`). The server passes these to the kiosk as `KioskConfig.haOrigins`. Messages from other origins, with another `type`, or with a `scheme` other than `dark`/`light` are ignored. Changing the URL also works, but it reloads the frame.
 
-The switch to or from the evening theme happens at the next chapter boundary; dimming changes at once. The frame reports the evening state it resolved in its status (`evening` in the state endpoint below). **Følg eininga** works the same way without HA, using the display device's own dark-mode setting.
+A theme with both variants (Galleriveggen, Kjøkkenbordet, Stille) switches at once; a theme with only one keeps it. An evening theme (Kveldstema, optional) takes over at the next chapter boundary; dimming changes at once. The frame reports the evening state and the scheme it resolved in its status (`evening` in the state endpoint below; each device's report is listed under «Einingar» in the admin). **Følg eininga** works the same way without HA, using the display device's own dark-mode setting.
 
 ## Pause only an embedded display
 

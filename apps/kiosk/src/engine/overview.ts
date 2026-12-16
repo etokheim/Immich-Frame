@@ -3,6 +3,7 @@ import { formatMonthYear, formatTakenDate, relativeTime, t } from "@frame/shared
 import type { KioskApi } from "../api.js";
 import type { Motion } from "./motion.js";
 import type { NotificationModel } from "./notifications.js";
+import { GEAR } from "./settings.js";
 import { avatarColor, escapeHtml, initials } from "./util.js";
 
 const PAGE = 60;
@@ -27,6 +28,8 @@ export interface OverviewDeps {
   closeFocus(): Promise<void>;
   /** Back to the slideshow after this long without interaction (default 2 min). */
   idleMs?: number;
+  /** Open this device's settings page (decision 0019); shows a gear in the header when set. */
+  openSettings?: () => void;
 }
 
 const STEP_PREV = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -72,6 +75,7 @@ export class OverviewHost {
     el.innerHTML = `
       <header class="k-ov-head">
         <h1 class="k-ov-title">${escapeHtml(t("overview.title"))}</h1>
+        ${d.openSettings ? `<button type="button" class="k-ov-gear" data-a="settings" aria-label="${escapeHtml(t("settings.open"))}" title="${escapeHtml(t("settings.open"))}">${GEAR}</button>` : ""}
         <button type="button" class="k-ov-back" data-a="back">${ARROW}<span>${escapeHtml(t("overview.back"))}</span></button>
       </header>
       <div class="k-ov-scroll" data-k="scroll">
@@ -106,6 +110,7 @@ export class OverviewHost {
       const target = e.target as HTMLElement;
       const a = target.closest<HTMLElement>("[data-a]")?.dataset.a;
       if (a === "back") return void this.close();
+      if (a === "settings") return void this.d.openSettings?.();
       if (a === "more-notes") {
         this.notesExpanded = true;
         void this.d.notes.refresh(NOTES_LONG).then(() => this.renderNotes());
@@ -137,7 +142,8 @@ export class OverviewHost {
     const strip = this.q("recent");
     strip.addEventListener("scroll", () => { touch(); this.syncStrip(); }, { passive: true });
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.open_ && !this.d.isFocusOpen()) void this.close();
+      // the settings page on top closes first
+      if (e.key === "Escape" && this.open_ && !this.d.isFocusOpen() && !("settings" in this.d.root.dataset)) void this.close();
     });
   }
 

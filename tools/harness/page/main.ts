@@ -1,6 +1,6 @@
 import "@frame/kiosk/styles.css";
 import { createKiosk, fixedClock, builtinThemes, type Kiosk } from "@frame/kiosk";
-import type { FrameEvent, MotionLevel } from "@frame/shared";
+import type { FrameEvent, MotionLevel, Scheme } from "@frame/shared";
 import { chapters, config, occasionChapters, photos, TODAY, USERS, newActivity } from "./fixtures.js";
 import { MockApi } from "./mockApi.js";
 
@@ -20,6 +20,10 @@ interface BootOptions {
   noGL?: boolean;
   /** Overview idle return (default 2 min). */
   overviewIdleMs?: number;
+  /** Frame appearance: always light / always dark (decision 0019). Default: schedule (light at noon). */
+  scheme?: Scheme;
+  /** Evening mode always on at this photo brightness, without an evening theme (decision 0019). */
+  dim?: number;
 }
 
 interface CheckResult {
@@ -57,6 +61,8 @@ const H = {
     const order = o.order ? o.order.map((id) => all.find((c) => c.id === id)!).filter(Boolean) : [...own, ...chapters];
     const cfg = config({ themeId: o.theme ?? "galleriveggen", motion: o.motion ?? "full", captions: o.captions ?? true });
     if (o.evening) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, mode: "schedule", themeId: "kino", ...o.evening } };
+    if (o.scheme) cfg.settings = { ...cfg.settings, appearance: { mode: o.scheme } };
+    if (o.dim !== undefined) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, mode: "always", themeId: null, dim: o.dim } };
     api = new MockApi(cfg, order);
     if (o.noGL) {
       const orig = HTMLCanvasElement.prototype.getContext;
@@ -76,6 +82,8 @@ const H = {
       statusIntervalMs: 0,
       inactivityMs: 10 * 60000,
       overviewIdleMs: o.overviewIdleMs,
+      // a fresh device per boot: overrides cached in localStorage must not leak between runs
+      deviceId: `harness${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
     });
     await document.fonts.ready;
     await kiosk.director.whenEntered();
@@ -138,6 +146,27 @@ const H = {
     if (lose) ext.loseContext();
     else ext.restoreContext();
     return true;
+  },
+
+  /** Appearance and evening dim as applied (decision 0019). */
+  look() {
+    const r = document.querySelector<HTMLElement>(".k-root")!;
+    const dim = document.querySelector<HTMLElement>(".k-dim")!;
+    const theme = document.querySelector<HTMLElement>(".k-theme");
+    const paper = kiosk!.runtime.manifest()?.paper ?? "img";
+    const el = theme?.querySelector<HTMLElement>(paper);
+    return {
+      scheme: r.dataset.scheme ?? null,
+      tone: r.dataset.tone ?? null,
+      evening: "evening" in r.dataset,
+      dimmed: "dimmed" in r.dataset,
+      // the target opacity (the overlay fades over 2 s; computed opacity would read mid-transition)
+      overlay: Number(dim.style.opacity || 0),
+      photoDim: Number(r.style.getPropertyValue("--k-photo-dim") || 1),
+      paperFilter: el ? getComputedStyle(el).filter : null,
+      theme: kiosk!.runtime.currentId,
+      chromeBg: getComputedStyle(document.querySelector(".k-chrome")!).getPropertyValue("--chrome-bg").trim(),
+    };
   },
 
   /** Rendering state of the stage: backend, lost flag, canvas shown, visible DOM images of the theme. */
@@ -225,6 +254,7 @@ const H = {
       badgeAnchored: document.querySelector<HTMLElement>(".k-badge")?.dataset.anchored ?? null,
       pausedPill: vis(".k-paused"),
       overview: kiosk!.overview.isOpen,
+      settings: kiosk!.settingsPage.isOpen,
       focus: kiosk!.focus.isOpen,
       paused: kiosk!.director.pauseReasons,
       unread: kiosk!.notifications.unread,
@@ -305,7 +335,7 @@ const H = {
     // engine chrome: every visible control ≥ 44 px, text ≥ 15.5 px, inside the frame, no sideways overflow
     {
       const c = { smallTargets: [] as string[], smallText: [] as Array<{ text: string; size: number }>, outside: [] as string[], overflow: [] as string[], overlaps: [] as string[] };
-      const roots = [...document.querySelectorAll<HTMLElement>(".k-nav:not([hidden]), .k-badge:not([hidden]), .k-paused:not([hidden]), .k-ov:not([hidden])")].filter(
+      const roots = [...document.querySelectorAll<HTMLElement>(".k-nav:not([hidden]), .k-badge:not([hidden]), .k-paused:not([hidden]), .k-ov:not([hidden]), .k-set:not([hidden])")].filter(
         (el) => !el.closest("[hidden]") && getComputedStyle(el).display !== "none",
       );
       const focusOpen = !!document.querySelector(".k-focus:not([hidden])");
@@ -313,7 +343,8 @@ const H = {
         const label = (el: Element) => (el.textContent?.trim() || el.getAttribute("aria-label") || el.className || el.tagName).toString().slice(0, 30);
         const ovScroll = root.querySelector<HTMLElement>(".k-ov-scroll");
         const view = ovScroll?.getBoundingClientRect();
-        for (const b of root.querySelectorAll<HTMLElement>("button")) {
+        const page = root.classList.contains("k-ov") || root.classList.contains("k-set");
+        for (const b of root.querySelectorAll<HTMLElement>("button, select, input")) {
           if (b.closest("[hidden]")) continue;
           const r = b.getBoundingClientRect();
           if (!r.width || !r.height) continue;
@@ -322,7 +353,7 @@ const H = {
           if (view && (r.bottom < view.top || r.top > view.bottom)) continue;
           const extra = b.classList.contains("k-badge") || b.classList.contains("k-paused") ? parseFloat(getComputedStyle(b).getPropertyValue("--chrome-badge-hit-extra")) || 12 : 0; // ::before widens the hit area
           if (r.height + extra < 44 || r.width + extra < 44) c.smallTargets.push(`${label(b)}:${Math.round(r.width)}x${Math.round(r.height)}`);
-          if (!root.classList.contains("k-ov") && (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > Hh + 1)) c.outside.push(label(b));
+          if (!page && (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > Hh + 1)) c.outside.push(label(b));
         }
         for (const t of root.querySelectorAll<HTMLElement>("*")) {
           if (![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
@@ -333,12 +364,14 @@ const H = {
           const size = parseFloat(cs.fontSize);
           if (size < (cs.textTransform === "uppercase" ? 14.9 : 15.5)) c.smallText.push({ text: visibleText(t), size });
         }
-        if (root.classList.contains("k-ov")) {
+        if (page) {
           if (ovScroll && ovScroll.scrollWidth > ovScroll.clientWidth + 1) c.overflow.push(`k-ov-scroll:${ovScroll.scrollWidth}>${ovScroll.clientWidth}`);
           const head = root.querySelector<HTMLElement>(".k-ov-head")!;
           const hr = head.getBoundingClientRect();
           const [title, back] = [head.querySelector(".k-ov-title")!, head.querySelector(".k-ov-back")!].map((e) => e.getBoundingClientRect());
-          if (title!.right > back!.left - 4) c.overlaps.push("title×back");
+          const gear = head.querySelector(".k-ov-gear")?.getBoundingClientRect();
+          if (title!.right > (gear ?? back!).left - 4) c.overlaps.push(gear ? "title×gear" : "title×back");
+          if (gear && gear.right > back!.left - 4) c.overlaps.push("gear×back");
           if (back!.right > hr.right + 1 || hr.right > W + 1) c.outside.push("k-ov-back");
         }
       }

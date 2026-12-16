@@ -265,8 +265,42 @@ function create(ctx: ThemeContext): ThemeInstance {
         .then(() => h.remove());
     },
 
-    chromeVars() {
+    chromeVars(): Record<string, string> {
       const inset = Math.round(Math.max(10, Math.min(18, vp.width * 0.025)));
+      if (settings.scheme === "dark") {
+        // the table at night (decision 0019): dark walnut chrome, paper text, the same coral
+        return {
+          "--chrome-bg": "#2a1f17",
+          "--chrome-panel-bg": "linear-gradient(180deg, #33261c, #2a1f17)",
+          "--chrome-panel-max": "460",
+          "--chrome-sheet-inset": String(inset),
+          "--chrome-toast-bg": "linear-gradient(175deg, #fdeeb4 0%, #f8e294 100%)",
+          "--chrome-toast-fg": "#2b2118",
+          "--chrome-fg": "#f6ead8",
+          "--chrome-muted": "#cdb89c",
+          "--chrome-accent": "#d9684b",
+          "--chrome-like": "#ef7a5f",
+          "--chrome-radius": "14px",
+          "--chrome-control-radius": "999px",
+          "--chrome-font": "Figtree, 'Segoe UI', system-ui, sans-serif",
+          "--chrome-font-display": "Caveat, 'Segoe Print', 'Bradley Hand', cursive",
+          "--chrome-shadow": "0 2px 4px rgba(0,0,0,.4), 0 24px 50px -14px rgba(0,0,0,.7)",
+          "--chrome-scrim": "radial-gradient(120% 120% at 40% 45%, rgba(20,11,4,.72), rgba(10,5,1,.9))",
+          "--chrome-ov-bg": "linear-gradient(180deg, #33261c, #241a12)",
+          "--chrome-mat": "#f6efe2",
+          "--chrome-line": "rgba(246,234,216,.18)",
+          "--chrome-field": "#3c2d21",
+          "--chrome-chip": "#3c2d21",
+          "--chrome-nav-bg": "linear-gradient(180deg, #3a2b20, #2c2118)",
+          "--chrome-nav-fg": "#f6ead8",
+          "--chrome-nav-primary": "#d9684b",
+          "--chrome-nav-primary-fg": "#fff8ef",
+          "--chrome-badge-bg": "#3a2b20",
+          "--chrome-badge-fg": "#f6ead8",
+          "--chrome-toast-top": `${Math.max(16, Math.round(m.pad * 0.55))}px`,
+          "--chrome-toast-left": `${Math.round(m.pad * 0.8)}px`,
+        };
+      }
       return {
         // note-card paper for the focus panel, the overview and the control bar; a yellow sticky note for toasts
         "--chrome-bg": "#fbf6ec",
@@ -318,6 +352,9 @@ export default defineTheme({
     backend: "dom",
     role: "main",
     tone: "light",
+    schemes: ["light", "dark"],
+    // evening dims photos and light paper only (decision 0019)
+    paper: ".kb-scene > *, .kb-blk",
     verified: true,
     affinities: [
       { collection: "new", score: 0.9 },

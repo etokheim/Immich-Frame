@@ -615,6 +615,9 @@ export default defineTheme({
       { collection: "trip", score: 0.6 },
     ],
     tone: "dark",
+    schemes: ["dark"],
+    // evening dims photos and light paper only (decision 0019)
+    paper: ".kn-tile",
     verified: true,
     scenes: [...SCENE_KINDS],
     transitions: [...TRANSITIONS],

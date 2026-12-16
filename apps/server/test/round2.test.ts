@@ -300,7 +300,7 @@ describe('evening modes', () => {
     expect((await call<AdminFrame>(f.admin,200,'PATCH',{settings:legacy})).settings.evening.mode).toBe('never');
     const always = {...DEFAULT_FRAME_SETTINGS, evening:{...DEFAULT_FRAME_SETTINGS.evening, mode:'always'}};
     await call(f.admin,200,'PATCH',{settings:always});
-    expect(await state()).toMatchObject({evening:true,dim:0.85});
+    expect(await state()).toMatchObject({evening:true,dim:DEFAULT_FRAME_SETTINGS.evening.dim});
     // The HA override still wins.
     await call(`/api/control/${f.id}`,204,'POST',{cmd:'evening',value:false},auth);
     expect((await state()).evening).toBe(false);

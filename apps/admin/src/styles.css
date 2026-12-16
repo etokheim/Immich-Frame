@@ -391,6 +391,7 @@ input[type="time"], input[type="date"] { min-width: 0; }
 .evening input, .evening select { background-color: rgba(255, 255, 255, 0.08); color: #f6efe3; border-color: rgba(255, 255, 255, 0.18); color-scheme: dark; }
 .evening option { color: var(--ink); background: var(--paper); }
 .evening .dim output { float: right; font-weight: 500; color: #e7b48f; }
+.evening .hint { color: #d2c5b2; }
 .tz { max-width: 360px; }
 .advanced > summary { display: none; }
 .advanced-body > * + * { margin-top: 18px; }
@@ -534,6 +535,23 @@ input[type="time"], input[type="date"] { min-width: 0; }
 .segmented.is-wrap { display: flex; flex-wrap: wrap; border-radius: 18px; gap: 2px; }
 .segmented.is-wrap button { flex: 1 1 auto; }
 .evening-mode { display: grid; gap: 8px; }
+.appearance-mode { margin-bottom: 14px; }
+.devices-note { margin-top: 6px; }
+.evening-window-hint { grid-column: 1 / -1; margin: 0; }
+
+/* «Einingar» (decision 0019): plain list; the shared segmented control can replace the selects later */
+.devices { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.device { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 12px; }
+.device-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.device-id { display: grid; gap: 3px; min-width: 0; }
+.device-name { font-size: 1.05rem; overflow-wrap: anywhere; }
+.device-count { font-size: 0.9rem; color: var(--accent); }
+.device-body { display: grid; gap: 14px; }
+.device-rename { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.device-rename .select-field { flex: 1 1 220px; }
+.device-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px 16px; }
+.device-fields .select-field.is-set > span { color: var(--accent); font-weight: 600; }
+.device .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .evening.no-window { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr); }
 
 .check-row, .radio-row { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; color: var(--ink-2); cursor: pointer; }

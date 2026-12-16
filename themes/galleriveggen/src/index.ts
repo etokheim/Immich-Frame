@@ -431,7 +431,35 @@ function create(ctx: ThemeContext): ThemeInstance {
         .then(() => h.remove());
     },
 
-    chromeVars() {
+    chromeVars(): Record<string, string> {
+      if (settings.scheme === "dark") {
+        // after hours (decision 0019): dark cards on the charcoal wall, parchment text, lifted terracotta
+        return {
+          "--chrome-bg": "#2b2622",
+          "--chrome-panel-bg": "#2e2824",
+          "--chrome-panel-max": "480",
+          "--chrome-sheet-inset": String(Math.round(Math.max(12, Math.min(20, vp.width * 0.03)))),
+          "--chrome-toast-bg": "#2e2824",
+          "--chrome-fg": "#f1e9dc",
+          "--chrome-muted": "#c3b6a4",
+          "--chrome-accent": "#c96f45",
+          "--chrome-like": "#e2786f",
+          "--chrome-radius": "4px",
+          "--chrome-control-radius": "999px",
+          "--chrome-font": "Inter, 'Segoe UI', system-ui, sans-serif",
+          "--chrome-font-display": "'Cormorant Garamond', Georgia, serif",
+          "--chrome-shadow": "0 1px 2px rgba(0,0,0,.4), 0 24px 60px -28px rgba(0,0,0,.75)",
+          "--chrome-scrim": "radial-gradient(120% 90% at 50% 8%, #3a332c, #2a2521 60%, #1b1815)",
+          "--chrome-line": "rgba(241,233,220,.2)",
+          "--chrome-field": "#3a332d",
+          "--chrome-chip": "#3a332d",
+          "--chrome-mat": "#f3eee6",
+          "--chrome-nav-bg": "rgba(43,38,34,.94)",
+          "--chrome-nav-fg": "#f1e9dc",
+          "--chrome-toast-top": `${Math.max(12, Math.round(m.pad * 0.5))}px`,
+          "--chrome-toast-left": `${Math.round(m.pad * 0.7)}px`,
+        };
+      }
       return {
         // paper-white surfaces (mockup): print mat, comment card and toast; full pills for every control
         "--chrome-bg": "#fbf9f5",
@@ -478,6 +506,9 @@ export default defineTheme({
     backend: "dom",
     role: "main",
     tone: "light",
+    schemes: ["light", "dark"],
+    // evening dims photos and light paper only (decision 0019)
+    paper: ".gv-print",
     verified: true,
     affinities: [
       { collection: "on_this_day", score: 0.9 },

@@ -22,6 +22,7 @@ import type { Config } from './config.js';
 import { digest, equal, passwordHash, token, verifyPassword } from './crypto.js';
 import { canUseCredential, deleteCredential, mountCredentialRoutes, saveCredential } from './credentials.js';
 import { mountHiddenAdmin, mountHiddenDisplay } from './hidden.js';
+import { adminDevice, kioskDevice, listDevices, mountDeviceAdmin, mountDeviceDisplay, recordDeviceStatus, touchDevice } from './devices.js';
 import { controlRateLimit, controlYaml, scheduledEvening } from './home-assistant.js';
 import { albumIncluded, settingsOf, overridesOf } from './db.js';
 import type { Album, Frame, User } from './db.js';
@@ -77,7 +78,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     syncedAt:f.synced_at === null ? null : new Date(f.synced_at).toISOString(), syncError:f.sync_error,
     lastSync:f.sync_finished_at === null ? null : {at:new Date(f.sync_finished_at).toISOString(),
       ...(f.sync_error !== null ? {error:f.sync_error,result:null} : {error:null,result:JSON.parse(f.sync_result!) as SyncCounts})},
-    status:frameStatus(f.id) });
+    status:frameStatus(f.id), devices:listDevices(db,f.id).map(adminDevice) });
   const sessionCookie = (c: Context) => ({path:'/', httpOnly:true, sameSite:'Lax' as const, secure:secureCookie(c,config)});
   const dropSession = (c: Context) => {
     const value = getCookie(c, SESSION);
@@ -342,6 +343,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
   });
 
   mountHiddenAdmin(app,service);
+  mountDeviceAdmin(app,service,now);
   app.get('/api/frames/:frameId/birthdays', c => c.json(db.all<Birthday>(
     'SELECT id,name,date FROM birthdays WHERE frame_id=? ORDER BY substr(date,6),name,id',c.get('frame').id)));
   app.post('/api/frames/:frameId/birthdays', async c => {
@@ -459,10 +461,14 @@ export function createServer(options: {config?: Config; now?: () => number; work
   });
   mountHiddenDisplay(app,service,config);
   app.get('/api/f/:token/config', c => {
-    const f = c.get('frame');
+    const f = c.get('frame'), deviceId = c.req.query('device');
+    // `?device=` registers this browser as one of the frame's devices (decision 0019); the admin preview never does
+    if (deviceId !== undefined && !schema.deviceId.safeParse(deviceId).success) throw new ApiError(400,'invalid_device');
+    const device = deviceId && c.req.header('X-Frame-Preview') !== '1' ? kioskDevice(touchDevice(db,f.id,deviceId,now())) : undefined;
     const result: KioskConfig = {frameId:f.id,name:f.name,locale:'nn',settings:settingsOf(f),overrides:overridesOf(f),frameUser:frameUser(f),buildId:service.buildId,
       albumThemes:Object.fromEntries(db.includedAlbums(f.id).filter(a => a.theme !== null).map(a => [a.id,a.theme!])),
-      haOrigins:config.ancestors.split(' ').filter(a => /^https?:\/\//.test(a)),now:new Date(now()).toISOString()};
+      haOrigins:config.ancestors.split(' ').filter(a => /^https?:\/\//.test(a)),now:new Date(now()).toISOString(),
+      ...(device ? {device} : {})};
     return c.json(result);
   });
   app.get('/api/f/:token/programme', c => {
@@ -534,6 +540,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (year !== undefined && !/^\d{4}$/.test(year)) throw new ApiError(400,'invalid_year');
     return c.json(service.timeline(c.get('frame'),intQuery(c,'limit',60,1,120),cursor,year === undefined ? undefined : Number(year)));
   });
+  mountDeviceDisplay(app,service,now,limited as never);
   app.get('/api/f/:token/notifications', limited, c => c.json(service.notifications(c.get('frame'),intQuery(c,'limit',20,0,50))));
   app.post('/api/f/:token/notifications/seen', limited, async c => {
     const f = c.get('frame'), input = await body(c,schema.markSeen);
@@ -566,6 +573,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (db.frame(f.id)?.display_token !== f.display_token) throw new ApiError(404,'unknown_frame');
     const chapter = report.chapterId ? report.chapter ?? service.programmeChapter(f.id,report.chapterId) : undefined;
     db.run('INSERT INTO frame_status VALUES(?,?,?) ON CONFLICT(frame_id) DO UPDATE SET report=excluded.report,received_at=excluded.received_at',f.id,JSON.stringify({...report,chapter}),now());
+    if (report.deviceId) recordDeviceStatus(db,f.id,report.deviceId,{...report,chapter},now());
     return c.body(null,204);
   });
   app.get('/api/f/:token/events', c => {
