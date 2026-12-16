@@ -63,7 +63,10 @@ describe("affinity matching", () => {
     const ms = Object.values(builtinThemes).map((m) => m.manifest);
     const old = chapter("v", { kind: "vintage", yearRange: [1979, 1988] });
     expect(bestMatch(ms, old, "galleriveggen")).toBe("lysbilete");
-    expect(bestMatch(ms, chapter("otd", { kind: "on_this_day", yearRange: [1984, 1996] }), "galleriveggen")).toBe("lysbilete");
+    // an on-this-day chapter of only pre-2000 photos is projected too (Galleriveggen's own 0.9 is a preference)
+    const oldOtd = chapter("otd", { kind: "on_this_day", yearRange: [1984, 1996] });
+    expect(bestMatch(ms, oldOtd, "galleriveggen")).toBe("lysbilete");
+    expect(bestMatch(ms, oldOtd, "stille")).toBe("lysbilete");
     expect(bestMatch(ms, chapter("otd", { kind: "on_this_day", yearRange: [1994, 2019] }), "galleriveggen")).toBeNull();
     expect(bestMatch(ms, chapter("mix", { yearRange: [1979, 1988] }), "galleriveggen")).toBeNull();
     // Lysbilete is dark: it may take an old chapter in the evening too

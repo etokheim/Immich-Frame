@@ -472,7 +472,7 @@ export default defineTheme({
     verified: true,
     affinities: [
       { collection: "vintage", score: 0.95 },
-      { takenBefore: 2000, score: 0.8 },
+      { takenBefore: 2000, score: 0.95 },
     ],
     scenes: [...SCENE_KINDS],
     transitions: [...TRANSITIONS],
