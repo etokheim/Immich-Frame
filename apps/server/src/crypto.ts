@@ -1,8 +1,11 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const scrypt = promisify(scryptCallback);
 const key = (secret: string) => createHash('sha256').update('immich-family-frame/api-keys/v1\0').update(secret).digest();
+/** Keyed fingerprint for de-duplicating secrets without storing an unsalted hash of them. */
+export const fingerprint = (secret: string, value: string) =>
+  createHmac('sha256', createHash('sha256').update('immich-family-frame/key-fingerprint/v1\0').update(secret).digest()).update(value).digest('hex');
 export const token = () => randomBytes(32).toString('base64url');
 export const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 export const equal = (a: string, b: string) => timingSafeEqual(Buffer.from(digest(a), 'hex'), Buffer.from(digest(b), 'hex'));

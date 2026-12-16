@@ -21,6 +21,7 @@ const raw: RawPhoto[] = JSON.parse(fixtureSrc.replace(/^[^=]*=/, "").trim().repl
 export const USERS = {
   marit: { id: "u-marit", name: "Marit" },
   ola: { id: "u-ola", name: "Ola" },
+  kari: { id: "u-kari", name: "Kari" },
   frame: { id: "u-frame", name: "Bestemor" },
 };
 
@@ -43,6 +44,9 @@ const ALBUMS = [
 ];
 const FAMILIEN = { id: "a-familien", name: "Familien" };
 
+/** Immich descriptions (the mockup's titles) for the family photos; the rest have none. */
+const DESCRIPTIONS: Record<number, string> = { 0: "Bollebaking på kjøkenet", 1: "Endeleg snø!", 2: "Fjelltur over fjorden", 3: "Lesestund før leggetid", 4: "Bursdag i hagen", 7: "Pynta i bunad" };
+
 export const photos: FramePhoto[] = raw.map((r, i) => {
   const file = r.src.split("/").pop()!;
   const album = r.people ? FAMILIEN : ALBUMS[i % ALBUMS.length]!;
@@ -62,6 +66,7 @@ export const photos: FramePhoto[] = raw.map((r, i) => {
     place: r.people ? null : { city: CITIES[i % CITIES.length] ?? null, country: "Noreg" },
     isNew: i <= 4,
     focus: null,
+    description: DESCRIPTIONS[i] ?? null,
   };
 });
 
@@ -139,7 +144,7 @@ export function config(overrides: Partial<KioskConfig["settings"]> = {}): KioskC
     frameId: "frame-harness",
     name: "Stova",
     locale: "nn",
-    settings: { ...DEFAULT_FRAME_SETTINGS, evening: { ...DEFAULT_FRAME_SETTINGS.evening, enabled: false }, ...overrides },
+    settings: { ...DEFAULT_FRAME_SETTINGS, evening: { ...DEFAULT_FRAME_SETTINGS.evening, mode: "never" }, ...overrides },
     frameUser: USERS.frame,
     buildId: "harness",
     albumThemes: {},
@@ -176,6 +181,8 @@ export function seedActivity(): Map<string, FrameActivity[]> {
   add(act("like", P(7).id, USERS.marit, null, 60 * 24 * 300));
   add(act("like", P(7).id, USERS.ola, null, 60 * 24 * 300));
   add(act("like", P(29).id, USERS.ola, null, 600));
+  add(act("comment", P(12).id, USERS.kari, "Den dagen gløymer eg aldri. Takk for at du delte!", 35));
+  add(act("like", P(3).id, USERS.kari, null, 20));
   return m;
 }
 

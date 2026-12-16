@@ -74,8 +74,9 @@ export class ImmichClient {
       return (await this.json<Json200<'/search/metadata','post'>>('/search/metadata', 'POST', body, true)).assets;
     });
   }
-  preview(id: string) {
-    return this.request(`/assets/${encodeURIComponent(id)}/thumbnail?size=preview`, async res => {
+  /** `preview` (≤ 1440 px) for the wall and focus mode; `thumbnail` (≈ 250 px) for overview grids. Never the original. */
+  preview(id: string, size: 'preview' | 'thumbnail' = 'preview') {
+    return this.request(`/assets/${encodeURIComponent(id)}/thumbnail?size=${size}`, async res => {
       const limit = 16 * 1024 * 1024;
       const reader = res.body?.getReader();
       if (!reader) throw new ImmichError(502, 'Immich returned an empty preview');

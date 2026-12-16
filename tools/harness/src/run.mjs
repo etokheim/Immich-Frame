@@ -17,6 +17,8 @@ const arg = (name, def) => {
   return i >= 0 ? args[i + 1] : def;
 };
 const flag = (name) => args.includes(`--${name}`);
+/** Iterate on navigation/overview only (skips scenes, transitions, focus, evening, GL). */
+const onlyNav = flag("only-nav");
 
 const theme = arg("theme", "galleriveggen");
 const VIEWPORTS = [
@@ -50,7 +52,7 @@ for (const vp of viewports) {
   const rec = { shots: [], checks: {}, errors: [], fps: [], e2e: {} };
   summary.viewports[vp.name] = rec;
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dpr });
-  const page = await ctx.newPage();
+  let page = await ctx.newPage();
   page.on("console", (m) => {
     if (m.type() === "error" || m.type() === "warning") rec.errors.push(`${m.type()}: ${m.text()}`);
   });
@@ -72,7 +74,7 @@ for (const vp of viewports) {
     if (check) {
       const c = await page.evaluate(() => window.H.checks());
       const bad =
-        c.hOverflow || c.printsOutside.length || c.textOverflow.length || c.smallText.length || c.overlaps.length || (c.focus && (c.focus.panelOverflow || c.focus.hidden.length || c.focus.smallTargets.length || c.focus.clipped.length));
+        c.hOverflow || c.printsOutside.length || c.textOverflow.length || c.smallText.length || c.overlaps.length || (c.focus && (c.focus.panelOverflow || c.focus.hidden.length || c.focus.smallTargets.length || c.focus.clipped.length)) || c.chrome;
       rec.checks[file] = bad ? c : "ok";
     }
     return file;
@@ -84,8 +86,10 @@ for (const vp of viewports) {
     return page.evaluate((o) => window.H.boot(o), { theme, ...opts });
   };
 
+  let info;
+  if (!onlyNav) {
   // 1) every scene of every fixture chapter, entered with a cut (entry frames)
-  let info = await boot();
+  info = await boot();
   await sleep(1500);
   const seen = new Set();
   await shot(`entry-${info.chapterId}-${info.kind}`);
@@ -178,7 +182,15 @@ for (const vp of viewports) {
   {
     await boot({ order: ["c-new", "c-mix"] });
     await sleep(600);
-    const id = await page.evaluate(() => window.H.openFocus());
+    const openFocus = async () => {
+      const id = await page.evaluate(() => window.H.openFocus());
+      await page.locator(".k-focus").waitFor({ state: "visible" });
+      await page.waitForFunction(() => window.H.kiosk.focus.photoId !== null &&
+        !document.querySelector(".k-focus").getAnimations({ subtree: true }).some((a) => a.playState === "running"));
+      return id;
+    };
+    const waitClosed = () => page.waitForFunction(() => !window.H.kiosk.focus.isOpen && !window.H.kiosk.director.pauseReasons.includes("focus"));
+    const id = await openFocus();
     await shot("focus-open");
     const e2e = (rec.e2e = { photo: id, steps: [] });
     const step = (name, ok, detail) => {
@@ -224,18 +236,18 @@ for (const vp of viewports) {
     const last = await page.locator(".k-comments li").last().textContent();
     step("live comment shows in the open thread", last.includes("Kjekt å sjå"), last);
     await page.click(".k-close");
-    await sleep(1100);
+    await waitClosed();
     const closed = await page.evaluate(() => ({ open: window.H.kiosk.focus.isOpen, paused: window.H.kiosk.director.pauseReasons }));
     step("Lukk closes and resumes", !closed.open && !closed.paused.includes("focus"), closed);
     // Esc / tap outside
-    await page.evaluate(() => window.H.openFocus());
+    await openFocus();
     await page.keyboard.press("Escape");
-    await sleep(1000);
-    step("Esc closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
-    await page.evaluate(() => window.H.openFocus());
-    // a point on the scrim in every layout (the portrait/small bottom sheet spans the bottom edge)
-    await page.mouse.click(4, 4);
-    await sleep(1000);
+    await waitClosed();
+    step("Esc closes", true);
+    await openFocus();
+    // Use Playwright hit testing: a corner can be covered while the print is still in flight.
+    await page.locator(".k-focus-scrim").click({ position: { x: 4, y: 4 } });
+    await waitClosed();
     step("tap outside closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
 
     // 5) toast: live activity by someone else
@@ -331,6 +343,202 @@ for (const vp of viewports) {
     ev.ok = ok(ev.schedule) && ok(ev.override);
     if (!ev.ok) failures++;
     console.log(`  evening: schedule ${ev.schedule.join(" → ")} | override ${ev.override.join(" → ")} → ${ev.ok ? "ok" : "FAIL"}`);
+  }
+
+
+  } // !onlyNav
+
+  // 10) navigation (decision 0012), notifications (0013) and the overview (0014), on a touch screen
+  {
+    const nav = (rec.nav = { steps: [] });
+    const step = (name, ok, detail) => {
+      nav.steps.push({ name, ok, detail });
+      if (!ok) failures++;
+      if (!ok) console.log(`  nav FAIL: ${name} ${JSON.stringify(detail)}`);
+    };
+    const tctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dpr, hasTouch: true });
+    const tpage = await tctx.newPage();
+    tpage.on("console", (m) => {
+      if (m.type() === "error" || m.type() === "warning") rec.errors.push(`${m.type()}: ${m.text()}`);
+    });
+    tpage.on("pageerror", (e) => rec.errors.push(`pageerror: ${e.message}`));
+    tpage.on("requestfailed", (r) => rec.errors.push(`requestfailed: ${r.url()}`));
+    const mainPage = page;
+    page = tpage;
+    const cdp = await tctx.newCDPSession(tpage);
+    const st = () => tpage.evaluate(() => window.H.navState());
+    const until = async (fn, ms = 6000) => {
+      const t0 = Date.now();
+      let v;
+      while (Date.now() - t0 < ms) {
+        v = await st();
+        if (fn(v)) return v;
+        await sleep(100);
+      }
+      return v;
+    };
+    const swipe = async (dx, y) => {
+      const x0 = Math.round(vp.width / 2 - dx / 2);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y }] });
+      for (let i = 1; i <= 6; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: Math.round(x0 + (dx * i) / 6), y: y + i }] });
+        await sleep(16);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await tpage.goto(base, { timeout: 120000 });
+    await tpage.waitForFunction(() => document.documentElement.dataset.ready === "1", null, { timeout: 120000 });
+    await tpage.evaluate((o) => window.H.boot(o), { theme, order: ["c-new", "c-mix", "c-size-3", "c-size-4"], motion: "redusert" });
+    await sleep(900);
+
+    let s0 = await until((v) => v.badge !== null);
+    step("badge shows the seeded unread count", s0.badge === "3" && s0.unread === 3, s0);
+    if (theme === "galleriveggen") step("badge sits beside the clock", s0.badgeAnchored === "clock", s0.badgeAnchored);
+    await shot("nav-badge");
+
+    const empty = await tpage.evaluate(() => window.H.emptyPoint());
+    step("found empty wall to tap", !!empty, empty);
+    if (empty) await tpage.touchscreen.tap(empty.x, empty.y);
+    s0 = await until((v) => v.controls, 2000);
+    step("tap on empty wall reveals the controls (not focus mode)", s0.controls && !s0.focus, s0);
+    await sleep(400);
+    await shot("nav-controls");
+    s0 = await until((v) => !v.controls, 7000);
+    step("controls hide after ~4 s without interaction", !s0.controls, s0);
+
+    const key = (i) => (i ? `${i.chapterId}#${i.index}#${i.kind}` : "");
+    const before = (await st()).info;
+    await swipe(-Math.round(vp.width * 0.4), Math.round(vp.height * 0.55));
+    let s1 = await until((v) => v.info && key(v.info) !== key(before) && !v.info.transitioning, 15000);
+    step("swipe right-to-left shows the next scene", key(s1.info) !== key(before) && !s1.focus, { before: key(before), after: key(s1.info) });
+    await sleep(500);
+    await swipe(Math.round(vp.width * 0.4), Math.round(vp.height * 0.55));
+    s1 = await until((v) => v.info && key(v.info) === key(before) && !v.info.transitioning, 15000);
+    step("swipe left-to-right returns to the previous scene", key(s1.info) === key(before) && !s1.focus, key(s1.info));
+    await sleep(500);
+    // a mouse drag works too, and the click it ends with does not open focus mode
+    const pp = await tpage.evaluate(() => window.H.photoPoint(0));
+    await tpage.mouse.move(pp.x, pp.y);
+    await tpage.mouse.down();
+    for (let i = 1; i <= 8; i++) await tpage.mouse.move(pp.x - i * Math.round(vp.width * 0.05), pp.y + i);
+    await tpage.mouse.up();
+    s1 = await until((v) => v.info && key(v.info) !== key(before) && !v.info.transitioning, 15000);
+    await sleep(400);
+    s1 = await st();
+    step("mouse drag from a photo = next, without opening focus", key(s1.info) !== key(before) && !s1.focus, s1);
+    await tpage.keyboard.press("ArrowLeft");
+    s1 = await until((v) => v.info && key(v.info) === key(before) && !v.info.transitioning, 15000);
+    step("ArrowLeft = previous", key(s1.info) === key(before), key(s1.info));
+    await tpage.evaluate(() => window.H.kiosk.nav.hide(true));
+    await sleep(300);
+    // a tap on a photo still opens focus mode
+    const pp2 = await tpage.evaluate(() => window.H.photoPoint(0));
+    await tpage.touchscreen.tap(pp2.x, pp2.y);
+    s1 = await until((v) => v.focus, 4000);
+    step("tap on a photo still opens focus mode", s1.focus && !s1.controls, s1);
+    await sleep(1200);
+    await tpage.click(".k-close");
+    await until((v) => !v.focus, 4000);
+    await sleep(600);
+
+    // pause / play: the shared HA pause state (control request + SSE echo)
+    if (empty) await tpage.touchscreen.tap(empty.x, empty.y);
+    await until((v) => v.controls, 2000);
+    await tpage.tap(".k-nav-pause");
+    s1 = await until((v) => v.paused.includes("control"), 3000);
+    step("pause button pauses via the shared control state", s1.paused.includes("control") && s1.control.join() === "pause", s1);
+    await sleep(500);
+    await shot("nav-controls-paused");
+    s1 = await until((v) => !v.controls && v.pausedPill, 7000);
+    step("paused pill shows once the bar hides", s1.pausedPill, s1);
+    await shot("nav-paused-pill");
+    await tpage.tap(".k-paused");
+    await until((v) => v.controls, 2000);
+    await tpage.tap(".k-nav-pause");
+    s1 = await until((v) => !v.paused.includes("control"), 3000);
+    step("play resumes", !s1.paused.includes("control") && s1.control.join() === "pause,resume", s1);
+
+    // home -> overview; the list on screen is marked seen
+    await sleep(300);
+    await tpage.tap(".k-nav-home");
+    s1 = await until((v) => v.overview && v.paused.includes("overview"), 3000);
+    step("home opens the overview and pauses the slideshow", s1.overview && s1.paused.includes("overview") && !s1.controls, s1);
+    await tpage.waitForFunction(() => document.querySelectorAll(".k-ov-strip [data-id] img").length > 0 && document.querySelectorAll(".k-ov-cell").length > 0, null, { timeout: 8000 }).catch(() => {});
+    await sleep(1200);
+    s1 = await until((v) => v.unread === 0 && v.seen > 0, 4000);
+    const ov = await tpage.evaluate(() => ({
+      recent: document.querySelectorAll(".k-ov-strip [data-id]").length,
+      notes: document.querySelectorAll(".k-ov-noteb").length,
+      unreadMarked: document.querySelectorAll(".k-ov-noteb.unread").length,
+      cells: document.querySelectorAll(".k-ov-cell").length,
+      months: document.querySelectorAll(".k-ov-month").length,
+      years: document.querySelectorAll(".k-ov-year").length,
+      thumbsLazy: [...document.querySelectorAll(".k-ov-cell img")].every((i) => i.getAttribute("loading") === "lazy"),
+    }));
+    step("overview lists recent shares, notifications and a month timeline", ov.recent > 0 && ov.notes > 0 && ov.cells > 0 && ov.months > 1 && ov.thumbsLazy, ov);
+    step("opening the list marks notifications seen (badge cleared, items still flagged)", s1.unread === 0 && s1.seen >= 17 && ov.unreadMarked === 3, { unread: s1.unread, seen: s1.seen, unreadMarked: ov.unreadMarked });
+    await shot("overview-top");
+    await tpage.evaluate(() => {
+      const sc = document.querySelector(".k-ov-scroll");
+      const sec = document.querySelector('[data-sec="varsel"]');
+      sc.scrollTop = sec.offsetTop - 8;
+    });
+    await sleep(500);
+    await shot("overview-varsel");
+    await tpage.evaluate(() => {
+      const sc = document.querySelector(".k-ov-scroll");
+      const sec = document.querySelector('[data-sec="timeline"]');
+      sc.scrollTop = sec.offsetTop - 8;
+    });
+    await sleep(900);
+    await shot("overview-timeline");
+    // year jump
+    const yr = await tpage.evaluate(() => [...document.querySelectorAll(".k-ov-year[data-year]")].map((b) => b.dataset.year).filter(Boolean)[2] ?? null);
+    if (yr) {
+      await tpage.tap(`.k-ov-year[data-year="${yr}"]`);
+      await sleep(900);
+      const first = await tpage.evaluate(() => document.querySelector(".k-ov-month h3")?.textContent ?? "");
+      step("year jump starts the timeline at that year", first.includes(yr) || Number(first.match(/\d{4}/)?.[0]) <= Number(yr), { yr, first });
+      await shot("overview-year");
+    }
+    // a photo opens focus mode on top; closing it returns to the overview
+    await tpage.evaluate(() => document.querySelector(".k-ov-cell")?.scrollIntoView({ block: "center" }));
+    await sleep(300);
+    await tpage.tap(".k-ov-cell");
+    s1 = await until((v) => v.focus, 4000);
+    await sleep(1300);
+    step("timeline photo opens focus mode over the overview", s1.focus && s1.overview, s1);
+    await shot("overview-focus");
+    await tpage.click(".k-close");
+    s1 = await until((v) => !v.focus, 4000);
+    await sleep(500);
+    step("closing focus returns to the overview", !s1.focus && s1.overview, s1);
+    await tpage.tap(".k-ov-back");
+    s1 = await until((v) => !v.overview, 3000);
+    step("«Tilbake til lysbilete» returns to the slideshow and resumes", !s1.overview && !s1.paused.includes("overview") && !s1.paused.includes("focus"), s1);
+    // a new comment by someone else: toast + badge again; the badge opens the list
+    await tpage.evaluate(() => window.H.emitComment(undefined, "Så kjekt å sjå dette!"));
+    s1 = await until((v) => v.badge === "1", 4000);
+    step("a new comment by someone else lights the badge", s1.badge === "1", s1);
+    await sleep(1600);
+    await shot("nav-badge-live");
+    await tpage.tap(".k-badge");
+    s1 = await until((v) => v.overview && v.unread === 0, 4000);
+    step("the badge opens the overview at Varsel and clears it", s1.overview && s1.unread === 0, s1);
+    await sleep(700);
+    await shot("overview-from-badge");
+    await tpage.keyboard.press("Escape");
+    await until((v) => !v.overview, 3000);
+    // idle return: the overview goes back to the slideshow by itself (2 min in production; 2.5 s here)
+    await tpage.evaluate((o) => window.H.boot(o), { theme, order: ["c-mix"], motion: "redusert", overviewIdleMs: 2500 });
+    await sleep(500);
+    await tpage.evaluate(() => window.H.kiosk.overview.open());
+    s1 = await until((v) => v.overview, 2000);
+    s1 = await until((v) => !v.overview, 6000);
+    step("the overview returns to the slideshow after idle", !s1.overview && !s1.paused.includes("overview"), s1);
+    page = mainPage;
+    await tctx.close();
+    console.log(`  nav: ${nav.steps.filter((x) => x.ok).length}/${nav.steps.length}`);
   }
 
   rec.errors = [...new Set(rec.errors)];

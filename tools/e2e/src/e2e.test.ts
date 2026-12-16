@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
-import type { FrameActivity, ProgrammePage, ProgrammePreview } from '@frame/shared';
-import { MARIT } from '@frame/fake-immich';
+import type { ControlState, FrameActivity, NotificationList, ProgrammePage, ProgrammePreview } from '@frame/shared';
+import { MARIT, OLA } from '@frame/fake-immich';
 import { activityPollMs, provision, type Fixture } from './fixture.js';
 
 const live = process.env.FRAME_E2E_LIVE === '1';
@@ -173,16 +173,163 @@ async function fakeUpdates(page: Page) {
   console.log(`SSE toast and two-photo new scene verified (${appeared ? 'natural progression' : 'show_new control'})`);
 }
 
-test(`${backend}: 1480x1040 boot and ${live ? 'scoped live activity with cleanup' : 'activity, SSE toast and new scene'}`,{timeout:100_000},async () => {
+
+/** Visible print ids of the scene on the wall (sorted), the e2e notion of "which scene". */
+const sceneIds = (page: Page) => page.evaluate(() => [...new Set([...document.querySelectorAll<HTMLElement>('.k-themes .gv-print[data-id]')]
+  .filter(el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && cs.visibility === 'visible' && Number(cs.opacity) > 0.5; })
+  .map(el => el.dataset.id!))].sort().join(','));
+
+async function swipe(page: Page, dx: number) {
+  const cdp = await page.context().newCDPSession(page);
+  const vp = page.viewportSize()!, y = Math.round(vp.height * 0.55), x0 = Math.round(vp.width / 2 - dx / 2);
+  await cdp.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x:x0, y}]});
+  for (let i = 1; i <= 6; i++) {
+    await cdp.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:Math.round(x0 + dx * i / 6), y:y + i}]});
+    await new Promise(r => setTimeout(r, 16));
+  }
+  await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
+  await cdp.detach();
+}
+
+/** A point on bare wall (no print, no text), else the bottom edge band that also reveals the controls. */
+const wallPoint = (page: Page) => page.evaluate(() => {
+  for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) for (const fx of [0.03, 0.97, 0.5, 0.25, 0.75]) {
+    const x = Math.round(innerWidth * fx), y = Math.round(innerHeight * fy), hit = document.elementFromPoint(x, y);
+    if (hit?.closest('.k-themes') && !hit.closest('.gv-print, .gv-txt, .gv-mast')) return {x, y};
+  }
+  return {x:Math.round(innerWidth / 2), y:innerHeight - 16};
+});
+
+async function navigation(page: Page) {
+  const nav = page.locator('.k-nav');
+  const haState = () => fixture.call<ControlState>(`/api/control/${fixture.frame.id}/state`,200,'GET',undefined,{Authorization:`Bearer ${fixture.frame.controlToken}`});
+  // tap on bare wall reveals the bar (and does not open focus mode)
+  const wall = await wallPoint(page);
+  await page.touchscreen.tap(wall.x, wall.y);
+  await nav.waitFor({state:'visible'});
+  assert.equal(await page.locator('.k-focus:not([hidden])').count(), 0);
+  // the bar hides by itself after ~4 s
+  await nav.waitFor({state:'hidden', timeout:8_000});
+
+  // swipe right-to-left = next, left-to-right = back to the same scene
+  const first = await sceneIds(page);
+  assert.ok(first);
+  await swipe(page, -Math.round(page.viewportSize()!.width * 0.4));
+  let next = first;
+  for (const deadline = Date.now() + 15_000; Date.now() < deadline && (next === first || !next); ) { await page.waitForTimeout(250); next = await sceneIds(page); }
+  assert.notEqual(next, first, 'swipe left shows the next scene');
+  assert.equal(await page.locator('.k-focus:not([hidden])').count(), 0, 'a swipe never opens focus mode');
+  await page.waitForTimeout(600);
+  await swipe(page, Math.round(page.viewportSize()!.width * 0.4));
+  let back = next;
+  for (const deadline = Date.now() + 15_000; Date.now() < deadline && back !== first; ) { await page.waitForTimeout(250); back = await sceneIds(page); }
+  assert.equal(back, first, 'swipe right returns to the previous scene');
+
+  // pause on the frame = the shared HA pause state; play resumes it (a swipe showed the bar: let it go first,
+  // since a tap on the wall toggles it)
+  await nav.waitFor({state:'hidden', timeout:8_000});
+  await page.touchscreen.tap(wall.x, wall.y);
+  await nav.waitFor({state:'visible'});
+  const control = (cmd: string) => page.waitForResponse(res => new URL(res.url()).pathname === `${fixture.kiosk}/control` && res.request().method() === 'POST' && res.request().postData() === JSON.stringify({cmd}));
+  const [paused] = await Promise.all([control('pause'), page.locator('.k-nav-pause').tap()]);
+  assert.equal(paused.status(), 204);
+  assert.equal((await haState()).paused, true, 'HA sees the pause from the frame');
+  await page.locator('.k-paused').waitFor({state:'visible', timeout:8_000});
+  await page.locator('.k-paused').tap();
+  await nav.waitFor({state:'visible'});
+  const [resumed] = await Promise.all([control('resume'), page.locator('.k-nav-pause').tap()]);
+  assert.equal(resumed.status(), 204);
+  assert.equal((await haState()).paused, false);
+  await page.locator('.k-paused').waitFor({state:'hidden'});
+
+  // a comment by someone else lights the badge with the server's unread count
+  const admin = fixture.fakeAdmin!;
+  const comment = 'Ola: for ein fin tur!';
+  const unread = async () => (await fixture.call<NotificationList>(`${fixture.kiosk}/notifications?limit=10`,200)).unread;
+  const before = await unread();
+  await admin('/__fake/add-activity',201,'POST',{albumId:fixture.albumId, assetId:first.split(',')[0], type:'comment', comment, userId:OLA});
+  for (const deadline = Date.now() + 5_000; Date.now() < deadline && (await unread()) <= before; ) await page.waitForTimeout(200);
+  const count = await unread();
+  assert.equal(count, before + 1, 'one new unread notification (the frame\'s own activity never counts)');
+  await page.locator('.k-badge').filter({hasText:String(count)}).waitFor({timeout:activityPollMs + 4_000});
+
+  // the badge opens the overview at «Varsel»; showing the list marks it seen for the whole frame
+  const seen = page.waitForResponse(res => new URL(res.url()).pathname === `${fixture.kiosk}/notifications/seen` && res.request().method() === 'POST');
+  const thumbs = page.waitForResponse(res => res.url().includes('?size=thumb') && res.ok());
+  await page.locator('.k-badge').tap();
+  const ov = page.locator('.k-ov');
+  await ov.waitFor({state:'visible'});
+  await ov.locator('.k-ov-noteb').filter({hasText:comment}).waitFor();
+  assert.equal((await seen).status(), 204);
+  assert.equal(await unread(), 0, 'opening the list marks notifications seen');
+  assert.equal(await page.locator('.k-badge:not([hidden])').count(), 0);
+  await ov.locator('.k-ov-strip [data-id] img').first().waitFor();
+  const recent = await ov.locator('.k-ov-strip [data-id]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.id));
+  assert.ok(recent.length >= 2);
+  await ov.locator('.k-ov-cell').first().waitFor();
+  assert.ok((await thumbs).headers()['content-type']?.startsWith('image/'), 'timeline thumbnails come through the photo proxy');
+  // a photo opens focus mode over the overview; closing returns to the overview, then back to the slideshow
+  await ov.locator('.k-ov-cell').first().scrollIntoViewIfNeeded();
+  await ov.locator('.k-ov-cell').first().tap();
+  const panel = page.locator('.k-focus:not([hidden]) .k-panel');
+  await panel.waitFor();
+  await panel.getByRole('button',{name:'Lukk',exact:true}).click();
+  await page.locator('.k-focus').waitFor({state:'hidden'});
+  assert.ok(await ov.isVisible(), 'closing focus returns to the overview');
+  await ov.getByRole('button',{name:'Tilbake til lysbilete'}).tap();
+  await ov.waitFor({state:'hidden'});
+  console.log(`navigation verified: swipe next/prev, controls, shared pause, badge ${count} → overview (${recent.length} recent) → seen`);
+}
+
+test(`${backend}: 1480x1040 boot and ${live ? 'scoped live activity with cleanup' : 'activity, SSE toast, new scene, navigation and overview'}`,{timeout:180_000},async () => {
   await withKiosk(1480,1040, async page => {
     await interactions(page);
-    if (!live) await fakeUpdates(page);
+    if (!live) {
+      await fakeUpdates(page);
+      await navigation(page);
+    }
   });
   console.log(`${fixture.synced.assets} fixture photos synced; like, unlike and comment verified directly${live ? '; live comment removed' : ''}`);
 });
 
 test(`${backend}: 560x560 boot`,{timeout:30_000},async () => {
   await withKiosk(560,560);
+});
+
+if (!live) test('fake Immich: confirm hiding a display photo; preview cannot hide', {timeout:90_000}, async () => {
+  await withKiosk(1480,1040, async page => {
+    const panel = page.getByRole('dialog');
+    const hide = panel.getByRole('button',{name:'Skjul frå ramma',exact:true});
+    const confirm = panel.getByText('Skjule dette biletet frå ramma? Det blir ikkje sletta frå Immich.',{exact:true});
+    const mutations: string[] = [];
+    page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/hide')) mutations.push(new URL(r.url()).pathname); });
+    const preview = new URL(fixture.frame.displayUrl);
+    preview.searchParams.set('preview','1');
+    await page.goto(preview.href);
+    await page.locator('.k-state').waitFor({state:'hidden',timeout:45_000});
+    await page.locator('.k-themes .gv-print[data-id]:visible').first().click({timeout:45_000});
+    await hide.waitFor();
+    assert.ok(await hide.isDisabled());
+    assert.deepEqual(mutations,[]);
+
+    await page.goto(fixture.frame.displayUrl);
+    await page.locator('.k-state').waitFor({state:'hidden',timeout:45_000});
+    const { fixtureId: id } = await selectPhoto(page);
+    await hide.click();
+    await confirm.waitFor();
+    await panel.getByRole('button',{name:'Avbryt',exact:true}).click();
+    await confirm.waitFor({state:'hidden'});
+    assert.deepEqual(mutations,[]);
+    const path = `${fixture.kiosk}/photo/${encodeURIComponent(id)}`;
+    await hide.click();
+    await pageMutation(page,'POST',`${path}/hide`,204,() => panel.getByRole('button',{name:'Skjul',exact:true}).click());
+    await page.locator('.k-focus').waitFor({state:'hidden'});
+    await page.waitForFunction(asset => !document.querySelector(`.k-themes .gv-print[data-id="${CSS.escape(asset)}"]`)
+      && !!document.querySelector('.k-themes .gv-print[data-id]'), id);
+    assert.deepEqual(mutations,[`${path}/hide`]);
+    const rows = await fixture.call<{assetId: string; source: string}[]>(`/api/frames/${fixture.frame.id}/hidden`,200);
+    assert.ok(rows.some(row => row.assetId === id && row.source === 'display'));
+  });
 });
 
 if (!live) test('fake Immich: previews birthdays and holidays through the built server', async () => {

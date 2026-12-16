@@ -36,6 +36,8 @@ export interface FramePhoto {
   place: { city: string | null; country: string | null } | null;
   /** First seen within the "new" window (decision 0004). */
   isNew: boolean;
+  /** Immich description (exifInfo.description), trimmed; themes use it as the photo's title. */
+  description?: string | null;
   /** Optional hint for themes: where the interesting part of the photo is (0..1). */
   focus: { x: number; y: number } | null;
 }

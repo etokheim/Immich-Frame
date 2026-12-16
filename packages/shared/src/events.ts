@@ -18,7 +18,11 @@ export type FrameEvent =
   | { type: "control"; command: ControlCommand }
   | { type: "settings"; settings: FrameSettings }
   | { type: "new_photos"; count: number; uploaderName: string | null }
-  | { type: "build"; buildId: string };
+  | { type: "build"; buildId: string }
+  /** Unread like/comment count changed (new activity by others, or a display marked them seen). */
+  | { type: "notifications"; unread: number; latestSeq: number }
+  /** Photos hidden from this frame (admin or display); drop them from queued chapters and the screen. */
+  | { type: "photos_hidden"; assetIds: string[] };
 
 /** POST /api/f/{token}/status (every 60 s) */
 export interface FrameStatusReport {

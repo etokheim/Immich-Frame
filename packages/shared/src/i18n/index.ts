@@ -42,6 +42,12 @@ export function formatDayLong(date: Date): string {
   return `${w.charAt(0).toUpperCase()}${w.slice(1)} ${date.getDate()}. ${MONTHS_NN[date.getMonth()]}`;
 }
 
+/** "Desember 2021" for a year and 1-based month (timeline headings). */
+export function formatMonthYear(year: number, month: number): string {
+  const m = MONTHS_NN[month - 1] ?? "";
+  return `${m.charAt(0).toUpperCase()}${m.slice(1)} ${year}`;
+}
+
 /** "Marit", "Marit og Ola", "Marit, Ola og Kari". */
 export function joinNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";

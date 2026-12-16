@@ -4,7 +4,11 @@ import type {
   FrameEvent,
   FrameStatusReport,
   KioskConfig,
+  KioskControlRequest,
+  NotificationList,
   PhotoActivity,
+  RecentPage,
+  TimelinePage,
   ProgrammePage,
   ShownReport,
 } from "@frame/shared";
@@ -36,14 +40,24 @@ export interface KioskApi {
   programme(after: string | null, count: number): Promise<ProgrammePage>;
   activity(assetId: string): Promise<PhotoActivity>;
   createActivity(req: CreateActivityRequest): Promise<FrameActivity>;
+  hidePhoto(assetId: string): Promise<void>;
   deleteActivity(id: string): Promise<void>;
   shown(report: ShownReport): Promise<void>;
   status(report: FrameStatusReport): Promise<void>;
+  /** Overview: newest shares first. */
+  recent(limit: number): Promise<RecentPage>;
+  /** Overview timeline page (newest taken date first); `year` starts at that year. */
+  timeline(cursor: string | null, limit: number, year?: number | null): Promise<TimelinePage>;
+  notifications(limit: number): Promise<NotificationList>;
+  /** Mark notifications up to `upTo` seen for the whole frame (no-op in the admin preview). */
+  markSeen(upTo: number): Promise<void>;
+  /** The frame's own pause button: same persisted state as HA (no-op in the admin preview). */
+  control(req: KioskControlRequest): Promise<void>;
   /** Subscribe to the SSE stream. `onOpen(false)` signals a broken connection (it reconnects itself). */
   events(onEvent: (e: FrameEvent) => void, onOpen?: (open: boolean) => void): EventStreamHandle;
 }
 
-const EVENT_TYPES: FrameEvent["type"][] = ["activity", "control", "settings", "new_photos", "build"];
+const EVENT_TYPES: FrameEvent["type"][] = ["activity", "control", "settings", "new_photos", "build", "notifications", "photos_hidden"];
 
 /** Reads the display token from `/f/{token}` (any prefix before /f/ is tolerated). */
 export function tokenFromPath(pathname: string): string | null {
@@ -99,8 +113,19 @@ export function httpApi(token: string, base = "/api", fetchImpl: typeof fetch = 
     activity: (assetId) => call<PhotoActivity>("GET", `/activity?assetId=${encodeURIComponent(assetId)}`),
     createActivity: (req) => call<FrameActivity>("POST", "/activity", req),
     deleteActivity: (id) => call<void>("DELETE", `/activity/${encodeURIComponent(id)}`),
+    hidePhoto: async (id) => { if (!preview) await call<void>("POST", `/photo/${encodeURIComponent(id)}/hide`); },
     shown: async (r) => { if (!preview) await call<void>("POST", "/shown", r); },
     status: async (r) => { if (!preview) await call<void>("POST", "/status", r); },
+    recent: (limit) => call<RecentPage>("GET", `/overview/recent?limit=${Math.min(60, Math.max(1, limit))}`),
+    timeline: (cursor, limit, year) => {
+      const q = new URLSearchParams({ limit: String(Math.min(120, Math.max(1, limit))) });
+      if (cursor) q.set("cursor", cursor);
+      else if (year) q.set("year", String(year));
+      return call<TimelinePage>("GET", `/timeline?${q}`);
+    },
+    notifications: (limit) => call<NotificationList>("GET", `/notifications?limit=${Math.min(50, Math.max(0, limit))}`),
+    markSeen: async (upTo) => { if (!preview) await call<void>("POST", "/notifications/seen", { upTo }); },
+    control: async (req) => { if (!preview) await call<void>("POST", "/control", req); },
     events(onEvent, onOpen) {
       if (typeof EventSource === "undefined") return { close() {} };
       const es = new EventSource(`${root}/events`);

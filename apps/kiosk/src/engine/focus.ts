@@ -22,6 +22,8 @@ export interface FocusDeps {
   /** Called before opening (director settles transitions and pauses). */
   onOpen: () => Promise<void> | void;
   onClose: () => void;
+  /** Omitted in the admin preview. */
+  onHide?: (photoId: string) => Promise<void>;
   /** The current on-screen element for a photo (it can change on resize). */
   elementFor: (photoId: string) => HTMLElement | null;
   /** Activity for this asset changed (likes/comments) — engine refreshes caches/decorations. */
@@ -62,17 +64,27 @@ export class FocusHost {
           <button class="k-close" type="button" data-k="close"><span>${escapeHtml(t("action.close"))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
         <div class="k-meta" data-k="meta"></div>
-        <div class="k-likes" data-k="likes">
-          <button class="k-like" type="button" aria-pressed="false" data-k="like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg><span></span></button>
-          <span class="k-liketext" data-k="liketext"></span>
+        <div class="k-photo-actions" data-k="actions">
+          <div class="k-likes" data-k="likes">
+            <button class="k-like" type="button" aria-pressed="false" data-k="like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg><span></span></button>
+            <span class="k-liketext" data-k="liketext"></span>
+          </div>
+          <div class="k-hide-row" data-k="hide-row"><button class="k-chip" type="button" data-k="hide" ${d.onHide ? "" : "disabled"}>${escapeHtml(t("focus.hide"))}</button></div>
         </div>
-        <div class="k-thread" data-k="thread"><ul class="k-comments" data-k="comments"></ul></div>
+        <div class="k-thread" data-k="thread"><div class="k-thread-h">${escapeHtml(t("comments.title"))}</div><ul class="k-comments" data-k="comments"></ul></div>
         <div class="k-chips" data-k="chips">${QUICK.map((k) => `<button class="k-chip" type="button">${escapeHtml(t(k))}</button>`).join("")}</div>
-        <form class="k-compose" data-k="form" autocomplete="off">
-          <input data-k="input" type="text" enterkeyhint="send" maxlength="500" placeholder="${escapeHtml(t("comment.placeholder"))}" aria-label="${escapeHtml(t("comment.placeholder"))}">
-          <button class="k-send" type="submit" data-k="send" disabled>${escapeHtml(t("action.send"))}</button>
-        </form>
-        <p class="k-off" data-k="off" hidden>${escapeHtml(t("activity.off"))}</p>
+        <div class="k-panel-footer" data-k="footer">
+          <form class="k-compose" data-k="form" autocomplete="off">
+            <input data-k="input" type="text" enterkeyhint="send" maxlength="500" placeholder="${escapeHtml(t("comment.placeholder"))}" aria-label="${escapeHtml(t("comment.placeholder"))}">
+            <button class="k-send" type="submit" data-k="send" disabled>${escapeHtml(t("action.send"))}</button>
+          </form>
+          <p class="k-off" data-k="off" hidden>${escapeHtml(t("activity.off"))}</p>
+        </div>
+        <div class="k-hide-confirm" data-k="hide-confirm" hidden>
+          <p>${escapeHtml(t("focus.hideConfirm"))}</p>
+          <p role="alert" data-k="hide-error" hidden>${escapeHtml(t("focus.hideError"))}</p>
+          <div class="k-hide-actions"><button class="k-chip" type="button" data-k="hide-cancel">${escapeHtml(t("focus.hideCancel"))}</button><button class="k-chip" type="button" data-k="hide-accept">${escapeHtml(t("focus.hideAccept"))}</button></div>
+        </div>
       </aside>`;
     d.chrome.appendChild(el);
     this.el = el;
@@ -80,6 +92,14 @@ export class FocusHost {
 
     this.q("close").addEventListener("click", () => void this.close());
     el.querySelector(".k-focus-scrim")!.addEventListener("click", () => void this.close());
+    this.q("hide").addEventListener("click", () => {
+      if (!this.s || this.s.closing || !d.onHide) return;
+      this.showHideConfirm(true);
+      this.q("hide-error").hidden = true;
+      this.q("hide-cancel").focus();
+    });
+    this.q("hide-cancel").addEventListener("click", () => this.cancelHide());
+    this.q("hide-accept").addEventListener("click", () => void this.confirmHide());
     this.q("like").addEventListener("click", () => void this.toggleLike());
     const print = el.querySelector<HTMLElement>(".k-focus-print")!;
     print.addEventListener("click", () => {
@@ -111,7 +131,9 @@ export class FocusHost {
     el.addEventListener("pointerdown", () => this.touch(), { passive: true });
     el.addEventListener("keydown", () => this.touch());
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.s) void this.close();
+      if (e.key !== "Escape" || !this.s) return;
+      if (!this.q("hide-confirm").hidden) this.cancelHide();
+      else void this.close();
     });
   }
 
@@ -120,6 +142,35 @@ export class FocusHost {
   }
   get photoId(): string | null {
     return this.s?.photo.id ?? null;
+  }
+
+  private showHideConfirm(show: boolean) {
+    const confirm = this.q("hide-confirm");
+    confirm.hidden = !show;
+    for (const child of confirm.parentElement!.children) {
+      if (child !== confirm) (child as HTMLElement).inert = show;
+    }
+  }
+
+  private cancelHide() {
+    if (this.q<HTMLButtonElement>("hide-accept").disabled) return;
+    this.showHideConfirm(false);
+    this.q("hide").focus();
+  }
+
+  private async confirmHide() {
+    const s = this.s, hide = this.d.onHide;
+    const accept = this.q<HTMLButtonElement>("hide-accept"), cancel = this.q<HTMLButtonElement>("hide-cancel");
+    if (!s || s.closing || !hide || accept.disabled) return;
+    accept.disabled = cancel.disabled = true;
+    this.q("hide-error").hidden = true;
+    try {
+      await hide(s.photo.id);
+    } catch {
+      if (this.s === s) this.q("hide-error").hidden = false;
+    } finally {
+      accept.disabled = cancel.disabled = false;
+    }
   }
 
   private syncSend() {
@@ -134,10 +185,11 @@ export class FocusHost {
 
   async open(photo: FramePhoto, source: HTMLElement | null): Promise<void> {
     if (this.s) return;
-    this.s = { photo, source, activity: null, pending: new Set(), closing: false, idle: null };
+    const s: OpenState = { photo, source, activity: null, pending: new Set(), closing: false, idle: null };
+    this.s = s;
     await this.d.onOpen();
-    const s = this.s;
-    if (!s) return;
+    if (this.s !== s || s.closing) return;
+    this.showHideConfirm(false);
     this.renderHeader(photo);
     this.renderActivity();
     const input = this.q<HTMLInputElement>("input");
@@ -145,12 +197,9 @@ export class FocusHost {
     this.syncSend();
 
     const fimg = this.el.querySelector<HTMLImageElement>(".k-focus-print img")!;
-    try {
-      const img = await this.d.images.get(photo);
-      fimg.src = img.src;
-    } catch {
-      fimg.src = photo.src;
-    }
+    const img = await this.d.images.get(photo).catch(() => null);
+    if (this.s !== s || s.closing) return;
+    fimg.src = img?.src ?? photo.src;
     this.el.hidden = false;
     this.layout();
     this.touch();
@@ -194,7 +243,7 @@ export class FocusHost {
     await Promise.all(anims);
   }
 
-  async close(): Promise<void> {
+  async close(skipFlight = false): Promise<void> {
     const s = this.s;
     if (!s || s.closing) return;
     s.closing = true;
@@ -205,32 +254,34 @@ export class FocusHost {
     const scrim = this.el.querySelector<HTMLElement>(".k-focus-scrim")!;
     const target = this.d.elementFor(s.photo.id) ?? s.source;
     const targetImg = target?.isConnected ? (target.querySelector("img") ?? target) : null;
-    const anims: Promise<void>[] = [
-      this.d.motion.animate(panel, [{ opacity: 1 }, { opacity: 0, transform: panel.dataset.side === "right" ? "translateX(20px)" : "translateY(20px)" }], {
-        duration: 280,
-        easing: "ease-in",
-        fill: "forwards",
-        essential: true,
-      }),
-      this.d.motion.animate(scrim, [{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 140, fill: "forwards", essential: true }),
-    ];
-    if (targetImg) {
-      const to = targetImg.getBoundingClientRect();
-      const cur = print.querySelector("img")!.getBoundingClientRect();
-      const dx = to.left + to.width / 2 - (cur.left + cur.width / 2);
-      const dy = to.top + to.height / 2 - (cur.top + cur.height / 2);
-      const sc = to.width / Math.max(1, cur.width);
-      anims.push(
-        this.d.motion.animate(print, [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], {
-          duration: 640,
-          easing: EASE,
+    if (!skipFlight && !this.el.hidden) {
+      const anims: Promise<void>[] = [
+        this.d.motion.animate(panel, [{ opacity: 1 }, { opacity: 0, transform: panel.dataset.side === "right" ? "translateX(20px)" : "translateY(20px)" }], {
+          duration: 280,
+          easing: "ease-in",
           fill: "forwards",
+          essential: true,
         }),
-      );
-    } else {
-      anims.push(this.d.motion.animate(print, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards", essential: true }));
+        this.d.motion.animate(scrim, [{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 140, fill: "forwards", essential: true }),
+      ];
+      if (targetImg) {
+        const to = targetImg.getBoundingClientRect();
+        const cur = print.querySelector("img")!.getBoundingClientRect();
+        const dx = to.left + to.width / 2 - (cur.left + cur.width / 2);
+        const dy = to.top + to.height / 2 - (cur.top + cur.height / 2);
+        const sc = to.width / Math.max(1, cur.width);
+        anims.push(
+          this.d.motion.animate(print, [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], {
+            duration: 640,
+            easing: EASE,
+            fill: "forwards",
+          }),
+        );
+      } else {
+        anims.push(this.d.motion.animate(print, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards", essential: true }));
+      }
+      await Promise.all(anims);
     }
-    await Promise.all(anims);
     if (target) target.style.visibility = "";
     if (s.source && s.source !== target) s.source.style.visibility = "";
     this.el.hidden = true;
@@ -254,15 +305,19 @@ export class FocusHost {
     let pr: { x: number; y: number; w: number; h: number };
     let pn: { x: number; y: number; w: number; h: number };
     if (land) {
-      const pw = Math.round(Math.min(560, Math.max(340, W * 0.38)));
+      // a theme can narrow the side panel (chrome var --chrome-panel-max, px; default 560)
+      const max = parseFloat(getComputedStyle(this.d.chrome).getPropertyValue("--chrome-panel-max")) || 560;
+      const pw = Math.round(Math.min(max, Math.max(340, W * 0.38)));
       pn = { x: W - pad - pw, y: pad, w: pw, h: H - 2 * pad };
       pr = { x: pad, y: pad, w: W - 3 * pad - pw, h: H - 2 * pad };
     } else {
       // bottom sheet: the photo keeps the top of the frame, the panel is its own full-width surface
       // small frames get the one-row header (title · like · close), so the sheet can stay low
       const ph = Math.round(H < 640 ? Math.max(300, H * 0.54) : Math.min(H - 170, Math.max(H * 0.55, 360)));
-      pn = { x: 0, y: H - ph, w: W, h: ph };
-      pr = { x: pad, y: pad, w: W - 2 * pad, h: H - ph - pad * 1.6 };
+      // a theme can float the sheet as an inset card (chrome var --chrome-sheet-inset, px; default 0)
+      const inset = Math.max(0, parseFloat(getComputedStyle(this.d.chrome).getPropertyValue("--chrome-sheet-inset")) || 0);
+      pn = { x: inset, y: H - ph - inset, w: W - 2 * inset, h: ph };
+      pr = { x: pad, y: pad, w: W - 2 * pad, h: H - ph - inset - pad * 1.6 };
     }
     const m = Math.round(Math.max(8, 16 * u));
     let iw = pr.w - 2 * m;
@@ -280,32 +335,22 @@ export class FocusHost {
     });
     Object.assign(panel.style, { left: `${pn.x}px`, top: `${pn.y}px`, width: `${pn.w}px`, height: `${pn.h}px` });
     panel.dataset.side = land ? "right" : "bottom";
-    panel.classList.toggle("compact", pn.h < 470);
-    panel.classList.toggle("tight", pn.h < 400);
+    panel.classList.toggle("compact", pn.h < 550);
+    const tight = pn.h < 400;
+    panel.classList.toggle("tight", tight);
+    // Use the existing photo actions row; on tight sheets the like sits in the title row instead.
+    const hideRow = this.q("hide-row"), target = this.q(tight ? "footer" : "actions");
+    if (hideRow.parentElement !== target) target.append(hideRow);
+    panel.classList.toggle("narrow", pn.w < 420);
     if (this.s.activity) this.alignThread();
   }
 
   private renderHeader(photo: FramePhoto) {
-    const now = this.d.now();
-    const nb = (s: string) => s.replace(/ /g, "\u00a0");
-    let kicker = "";
-    if (photo.takenAt) {
-      const years = yearsBetween(photo.takenAt, now);
-      kicker = `${nb(formatTakenDate(photo.takenAt))} · ${nb(years > 0 ? yearsAgoLabel(years).toLowerCase() : t("time.thisYear").toLowerCase())}`;
-    }
-    this.q("kicker").textContent = kicker;
-    const people = photo.people.map((x) => x.name).filter(Boolean);
-    const city = photo.place?.city;
-    this.q("title").textContent = people.length
-      ? joinNames(people.slice(0, 3))
-      : city
-        ? city
-        : t("focus.from", { album: photo.albumName });
-    const meta: string[] = [];
-    if (photo.uploader) meta.push(t("photo.sharedBy", { name: photo.uploader.name }));
-    meta.push(`«${photo.albumName}»`);
+    const h = focusHeader(photo, this.d.now());
+    this.q("kicker").textContent = h.kicker;
+    this.q("title").textContent = h.title;
     this.q("meta").innerHTML =
-      escapeHtml(meta.join(" · ")) + (photo.isNew ? ` <span class="k-new">${escapeHtml(t("badge.newToday"))}</span>` : "");
+      escapeHtml(h.meta) + (photo.isNew ? ` <span class="k-new">${escapeHtml(t("badge.newToday"))}</span>` : "");
   }
 
   private renderActivity() {
@@ -519,4 +564,23 @@ export class FocusHost {
     else this.bigHeart();
     return true;
   }
+}
+
+/**
+ * Focus header texts. The title is the photo's own: its Immich description, else who is in it, where it was
+ * taken, or the day it was taken. The album is named once, in the attribution line; it is the title only
+ * when nothing else is known (and then the attribution leaves it out).
+ */
+export function focusHeader(photo: FramePhoto, now: Date): { kicker: string; title: string; meta: string } {
+  const nb = (s: string) => s.replace(/ /g, "\u00a0");
+  const people = photo.people.map((x) => x.name).filter(Boolean);
+  const years = photo.takenAt ? yearsBetween(photo.takenAt, now) : null;
+  const ago = years === null ? "" : years > 0 ? yearsAgoLabel(years) : t("time.thisYear");
+  const date = photo.takenAt ? formatTakenDate(photo.takenAt) : "";
+  const title = photo.description?.trim() || (people.length ? joinNames(people.slice(0, 3)) : photo.place?.city || date || t("focus.from", { album: photo.albumName }));
+  const kicker = !photo.takenAt ? "" : title === date ? nb(ago) : `${nb(date)} · ${nb(ago.toLowerCase())}`;
+  const meta: string[] = [];
+  if (photo.uploader) meta.push(t("photo.sharedBy", { name: photo.uploader.name }));
+  if (title !== t("focus.from", { album: photo.albumName })) meta.push(`«${photo.albumName}»`);
+  return { kicker, title, meta: meta.join(" · ") };
 }

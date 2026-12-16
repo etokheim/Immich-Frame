@@ -3,7 +3,7 @@ import type { AdminUser, OnboardingStatus } from "@frame/shared";
 import { api, onUnauthorized } from "./api";
 import { t } from "./i18n";
 import { Link, match, RouterProvider, useRouter, useRouterState } from "./router";
-import { Loading } from "./ui";
+import { AppearanceSwitch, Loading } from "./ui";
 import { Onboarding, Login } from "./screens/Auth";
 import { FramesList } from "./screens/Frames";
 import { FrameDetail } from "./screens/FrameDetail";
@@ -134,6 +134,7 @@ function Shell({ children }: { children: ReactNode }) {
           {items.map(i => <Link key={i.to} to={i.to} aria-current={i.on ? "page" : undefined}>{i.label}</Link>)}
         </nav>
         <div className="who">
+          <AppearanceSwitch />
           <span className="who-name" title={me.username}>{me.username}</span>
           <button type="button" className="link-btn" onClick={() => void signOut()}>{t("nav.logout")}</button>
         </div>

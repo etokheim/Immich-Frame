@@ -20,6 +20,7 @@ const outDir = fileURLToPath(new URL('../../harness/out/admin/', import.meta.url
 const password = `e2e ${randomBytes(9).toString('base64url')}`;
 const desktop = {width:1280, height:800}, phone = {width:390, height:844};
 let origin = '';
+let immichOrigin = '';
 let browser: Browser;
 const cleanups: (() => Promise<void>)[] = [];
 
@@ -28,6 +29,7 @@ before(async () => {
   cleanups.push(() => rm(dir,{recursive:true,force:true}));
   const fake = await launch(['--import','tsx','tools/fake-immich/src/cli.ts'],{FAKE_IMMICH_PORT:'0'},/^Fake Immich listening on http:\/\/127\.0\.0\.1:(\d+)$/);
   cleanups.push(fake.stop);
+  immichOrigin = fake.origin;
   const server = await launch(['apps/server/dist/server.mjs'],{NODE_ENV:'production', HOST:'127.0.0.1', PORT:'0', DATA_DIR:dir,
     APP_SECRET:randomBytes(32).toString('base64url'), IMMICH_URL:fake.origin, ACTIVITY_POLL_MS:'60000'},/^Frame server listening on port (\d+)$/);
   cleanups.push(server.stop);
@@ -58,18 +60,18 @@ async function open(viewport: {width:number; height:number}): Promise<{context:B
  * screenshots and looks like it covers content. Unstick it for the capture only; real overlap is
  * asserted separately in `anchorsClearTopbar`.
  */
-async function unstuck<T>(page: Page, capture: () => Promise<T>): Promise<T | undefined> {
+async function unstuck<T>(page: Page, capture: () => Promise<T>, label = ''): Promise<T | undefined> {
   const style = await page.addStyleTag({content:'html{scroll-behavior:auto!important}.topbar,.steps-nav,.savebar.is-dirty{position:static!important}'});
   // Screenshots are review artefacts, not assertions: a capture that hangs (seen intermittently with
   // full-page clips in headless Chromium) must not fail the functional flow. Log it and carry on.
   try { return await capture(); }
-  catch (error) { console.warn(`screenshot skipped: ${error instanceof Error ? error.message.split('\n')[0] : error}`); return undefined; }
+  catch (error) { console.warn(`screenshot skipped (${label}): ${error instanceof Error ? error.message.split('\n')[0] : error}`); return undefined; }
   finally { await style.evaluate(el => (el as Element).remove()); }
 }
 async function shot(page: Page, name: string) {
   const vp = page.viewportSize()!;
   await page.evaluate(async () => { scrollTo(0,0); await document.fonts.ready; });
-  await unstuck(page,() => page.screenshot({path:join(outDir,`${vp.width}x${vp.height}`,`${name}.png`), fullPage:true, animations:'disabled'}));
+  await unstuck(page,() => page.screenshot({path:join(outDir,`${vp.width}x${vp.height}`,`${name}.png`), fullPage:true, animations:'disabled'}),`${name} ${vp.width}x${vp.height}`);
 }
 /** Element capture as a clip of the full page (with sticky chrome unstuck), so no scroll-and-stabilise step. */
 async function elShot(page: Page, selector: string, name: string, timeout?: number) {
@@ -78,11 +80,11 @@ async function elShot(page: Page, selector: string, name: string, timeout?: numb
     const r = el.getBoundingClientRect();
     return {x:r.left + scrollX, y:r.top + scrollY, width:r.width, height:r.height};
   });
-  await unstuck(page,() => page.screenshot({path:join(outDir,`${vp.width}x${vp.height}`,`${name}.png`), fullPage:true, clip:box, timeout}));
+  await unstuck(page,() => page.screenshot({path:join(outDir,`${vp.width}x${vp.height}`,`${name}.png`), fullPage:true, clip:box, timeout}),`${name} ${vp.width}x${vp.height}`);
 }
 /** Jumping to each setup step via its anchor leaves the step heading below the sticky top bar. */
 async function anchorsClearTopbar(page: Page) {
-  for (const id of ['immich','album','tema','skjerm','home-assistant','synk']) {
+  for (const id of ['immich','album','skjulte','tema','skjerm','home-assistant','synk']) {
     await page.evaluate(x => { location.hash = ''; document.getElementById(x)!.scrollIntoView({block:'start',behavior:'instant'}); }, id);
     const gap = await page.evaluate(x => {
       const bar = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
@@ -384,6 +386,9 @@ test('admin: phone-width screenshots', {timeout:90_000}, async () => {
     await shot(page,'10-frames');
     await page.goto(`${origin}/frames/${frameId}`);
     await page.getByText('Tilkopla som Bileteramme').waitFor();
+    // Once a screen has reported in, settled sections start collapsed; open the albums for the capture.
+    const albumToggle = page.locator('#album .step-toggle');
+    if (await albumToggle.count() && await albumToggle.getAttribute('aria-expanded') === 'false') await albumToggle.click();
     await page.locator('.album').nth(1).waitFor();
     await shot(page,'09-frame-detail');
     await noOverflow(page);
@@ -410,5 +415,233 @@ test('admin: phone-width screenshots', {timeout:90_000}, async () => {
   } finally {
     await context.close();
     assert.deepEqual(errors,[],'No unexpected browser console errors');
+  }
+});
+
+/**
+ * WCAG contrast of visible text against its composited background (alpha layers blended up to the
+ * first opaque ancestor). Returns offenders below 4.5:1 (3:1 for ≥ 24px or bold ≥ 18.66px).
+ * A string script, so tsx's __name helper does not leak into the page.
+ */
+const CONTRAST_AUDIT = `(() => {
+  const parse = c => { const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return [0,0,0,0]; const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return [p[0],p[1],p[2],p.length > 3 ? p[3] : 1]; };
+  const lum = ([r,g,b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b); };
+  const over = (top, under) => { const a = top[3]; return [top[0]*a + under[0]*(1-a), top[1]*a + under[1]*(1-a), top[2]*a + under[2]*(1-a), 1]; };
+  const bgOf = el => { const layers = []; for (let n = el; n; n = n.parentElement) { const c = parse(getComputedStyle(n).backgroundColor); if (c[3] > 0) { layers.push(c); if (c[3] >= 1) break; } } let base = [255,255,255,1]; for (const l of layers.reverse()) base = over(l, base); return base; };
+  const out = [];
+  for (const el of document.querySelectorAll('h1,h2,h3,p,span,a,button,label,dt,dd,li,code,legend,summary')) {
+    const text = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');
+    if (!text) continue;
+    const r = el.getBoundingClientRect(), st = getComputedStyle(el);
+    if (!r.width || !r.height || st.visibility === 'hidden' || Number(st.opacity) < 0.95 || el.closest('[aria-hidden="true"],.sr-only,:disabled,[hidden],.is-excluded,iframe,.code-block')) continue;
+    const fg = over(parse(st.color), bgOf(el)), bg = bgOf(el);
+    const L1 = lum(fg), L2 = lum(bg), ratio = (Math.max(L1,L2) + 0.05) / (Math.min(L1,L2) + 0.05);
+    const size = parseFloat(st.fontSize), large = size >= 24 || (size >= 18.66 && Number(st.fontWeight) >= 700);
+    if (ratio < (large ? 3 : 4.5)) out.push(text.slice(0,40) + ' ' + ratio.toFixed(2));
+  }
+  return [...new Set(out)].slice(0, 12);
+})()`;
+async function contrastOk(page: Page, label: string) {
+  const bad = await page.evaluate(CONTRAST_AUDIT) as string[];
+  assert.deepEqual(bad,[],`Low contrast (${label})`);
+}
+
+test('admin: saved keys, all albums with exclusions, hidden photos, collapse, dark mode and live preview', {timeout:240_000}, async () => {
+  const {context, page, errors} = await open(desktop);
+  const fakeAdmin = (path: string, body: unknown) => fetch(`${immichOrigin}${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(async r => {
+    assert.equal(r.status,201); return r.json() as Promise<{id:string}>;
+  });
+  try {
+    await signIn(page);
+    // A second frame reuses the saved key: the dialog lists it without any secret.
+    await page.getByRole('button',{name:'+ Ny ramme'}).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Namn på ramma').fill('Hytta');
+    const saved = dialog.getByRole('radio',{name:/^Bileteramme · 127\.0\.0\.1:\d+ · brukt av 1 ramme$/});
+    await saved.waitFor();
+    assert.ok(!(await dialog.textContent())!.includes(FRAME_KEY));
+    await saved.check();
+    await shot(page,'15-new-frame-saved-key');
+    await dialog.getByRole('button',{name:'Lag ramma'}).click();
+    await page.waitForURL(/\/frames\/[0-9a-f-]+$/);
+    const hytta = page.url().split('/').pop()!;
+    await page.getByText('Tilkopla som Bileteramme').waitFor();
+    const keys = await (await page.request.get(`${origin}/api/immich-keys`)).json() as {frameCount:number}[];
+    assert.deepEqual(keys.map(k => k.frameCount),[2]);
+
+    // All albums is the default; exclude one; a newly shared album joins at the next sync.
+    const album = page.locator('#album');
+    await album.getByRole('radio',{name:'Alle album',exact:true}).waitFor();
+    assert.equal(await album.getByRole('radio',{name:'Alle album',exact:true}).getAttribute('aria-checked'),'true');
+    await album.locator('.album').nth(5).waitFor();
+    await album.locator('.album',{hasText:'Jul 2019'}).getByRole('switch').click();
+    await album.getByText('5 av 6 album blir viste').waitFor();
+    await fakeAdmin('/__fake/add-album',{name:'Påske på hytta',assetIds:[]});
+    await page.locator('#synk').getByRole('button',{name:'Synk no'}).click();
+    await page.locator('#synk').getByText(/Ferdig: \d+ bilete/).waitFor();
+    await page.reload();
+    const fresh = album.locator('.album',{hasText:'Påske på hytta'});
+    await fresh.getByText('Nytt',{exact:true}).waitFor();
+    assert.equal(await fresh.getByRole('switch').getAttribute('aria-checked'),'true');
+    await album.getByText('6 av 7 album blir viste').waitFor();
+    // Explicit selection keeps what is shown; albums shared later wait for a choice.
+    await album.getByRole('radio',{name:'Berre valde'}).click();
+    await album.getByText('Berre albuma du vel, blir viste.').waitFor();
+    await album.getByText('6 av 7 album blir viste').waitFor();
+    await fakeAdmin('/__fake/add-album',{name:'Seinare album',assetIds:[]});
+    await page.locator('#synk').getByRole('button',{name:'Synk no'}).click();
+    await page.locator('#synk').getByText(/Ferdig: \d+ bilete/).waitFor();
+    await page.reload();
+    const later = album.locator('.album',{hasText:'Seinare album'});
+    await later.waitFor();
+    assert.equal(await later.getByRole('switch').getAttribute('aria-checked'),'false');
+    await elShot(page,'#album','16-albums-selected');
+    await album.getByRole('radio',{name:'Alle album',exact:true}).click();
+    await album.getByText('7 av 8 album blir viste').waitFor();
+    await elShot(page,'#album','16b-albums-all-except');
+
+    // Hide from the display endpoint (the future kiosk button) and from "on screen now" in the admin.
+    const frame = await (await page.request.get(`${origin}/api/frames/${hytta}`)).json() as {displayToken:string};
+    const kiosk = `${origin}/api/f/${frame.displayToken}`;
+    const programme = await (await page.request.get(`${kiosk}/programme?count=3`)).json() as {chapters:{photos:{id:string}[]}[]};
+    const [first, second, third] = programme.chapters.flatMap(c => c.photos.map(p => p.id));
+    assert.equal((await page.request.post(`${kiosk}/photo/${first}/hide`)).status(),204);
+    // A real screen reports two photos, which also completes setup for the collapse check below.
+    assert.equal((await page.request.post(`${kiosk}/status`,{data:{viewport:{width:1480,height:1040,dpr:1},themeId:'galleriveggen',chapterId:null,
+      visibleAssetIds:[second,third],fps:58,userAgent:'e2e',evening:false}})).status(),204);
+    await page.reload();
+    const hidden = page.locator('#skjulte');
+    await hidden.locator('.hidden-list .thumb').first().waitFor();
+    assert.equal(await hidden.locator('.hidden-list .thumb').count(),1);
+    await hidden.getByText('Skjult frå skjermen').waitFor();
+    await hidden.locator('.on-screen').getByRole('button',{name:'Skjul biletet 1 frå ramma'}).click();
+    await hidden.locator('.hidden-list .thumb').nth(1).waitFor();
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('#skjulte img')].every(i => i.complete && i.naturalWidth > 0));
+    await elShot(page,'#skjulte','17-hidden');
+    const ids = (await (await page.request.get(`${kiosk}/programme?count=10`)).json() as {chapters:{photos:{id:string}[]}[]}).chapters.flatMap(c => c.photos.map(p => p.id));
+    assert.ok(!ids.includes(first!) && !ids.includes(second!));
+    await hidden.locator(`[data-asset="${first}"]`).getByRole('button',{name:/^Vis biletet frå .* igjen$/}).click();
+    await hidden.locator(`[data-asset="${first}"]`).waitFor({state:'detached'});
+    assert.equal(await hidden.locator('.hidden-list .thumb').count(),1);
+
+    // Revisiting a set-up frame: settled sections are folded to one-line summaries.
+    await page.reload();
+    const immichHead = page.locator('#immich .step-summary');
+    assert.match((await immichHead.textContent())!,/^Tilkopla som Bileteramme · 127\.0\.0\.1:\d+$/);
+    assert.equal(await page.locator('#album .step-summary').textContent(),'Alle album unnateke 1');
+    assert.equal(await page.locator('#home-assistant .step-summary').textContent(),'Styringsnøkkel og oppsett er klare');
+    assert.ok(!(await page.locator('#album .album').first().isVisible()));
+    await shot(page,'18-frame-collapsed');
+    await page.getByRole('button',{name:'Endre Album'}).click();
+    await page.locator('#album .album').first().waitFor();
+    await page.reload();
+    await page.locator('#album .album').first().waitFor();
+    assert.equal(await page.locator('#immich .step-toggle').getAttribute('aria-expanded'),'false');
+    // The step nav opens a folded section.
+    await page.locator('.steps-nav').getByRole('link',{name:'Home Assistant'}).click();
+    await page.locator('#home-assistant pre').waitFor();
+    await contrastOk(page,'light');
+
+    // Live preview with unsaved settings, a size switcher and a forced evening.
+    const tema = page.locator('#tema');
+    await tema.getByRole('radio',{name:'Følg Home Assistant'}).click();
+    await tema.getByText('Kveldsmodus når Home Assistant er i mørk modus').waitFor();
+    await tema.locator('input[type=range]').fill('50');
+    const skjerm = page.locator('#skjerm');
+    // Day first: the e2e clock is real time, and Galleriveggen is what loadedPhotos understands.
+    await skjerm.getByRole('radio',{name:'Dag',exact:true}).click();
+    const previewConfig = page.waitForRequest(r => new URL(r.url()).pathname === `/api/f/${frame.displayToken}/config`);
+    await skjerm.getByRole('button',{name:'Førehandsvising'}).click();
+    const configRequest = await previewConfig;
+    assert.equal(configRequest.headers()['x-frame-preview'],'1');
+    await skjerm.getByText('Viser endringane i «Tema og visning» som ikkje er lagra enno.').waitFor();
+    const inner = configRequest.frame();
+    await loadedPhotos(inner,1);
+    await skjerm.getByRole('radio',{name:'Kveld',exact:true}).click();
+    await inner.waitForFunction(() => document.querySelector<HTMLElement>('.k-dim')?.style.opacity === '0.5');
+    await skjerm.getByRole('radio',{name:'Dag',exact:true}).click();
+    await inner.waitForFunction(() => Number(document.querySelector<HTMLElement>('.k-dim')?.style.opacity) === 0);
+    await skjerm.getByRole('radio',{name:'3:4 ståande'}).click();
+    assert.equal(await skjerm.locator('iframe').getAttribute('width'),'768');
+    await inner.waitForFunction(() => innerWidth === 768 && innerHeight === 1024);
+    await elShot(page,'#skjerm','19-preview-portrait',60_000);
+    // Unsaved: the stored settings did not change.
+    const stored = await (await page.request.get(`${origin}/api/frames/${hytta}`)).json() as {settings:{evening:{mode:string; dim:number}}};
+    assert.deepEqual([stored.settings.evening.mode,stored.settings.evening.dim],['schedule',0.85]);
+    await tema.getByRole('button',{name:'Angre'}).click();
+
+    // Dark mode: system by default, manual choice persists per browser.
+    await page.reload();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme),'light');
+    await page.getByRole('radio',{name:'Mørkt',exact:true}).click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme),'dark');
+    await page.reload();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme),'dark');
+    await page.locator('#immich .step-summary').waitFor();
+    await contrastOk(page,'dark, collapsed');
+    await shot(page,'20-frame-dark');
+    await page.getByRole('button',{name:'Endre Kople til Immich'}).click();
+    await page.locator('#immich summary').click();
+    await page.locator('#immich .perms').waitFor();
+    await contrastOk(page,'dark, expanded');
+    await shot(page,'21-frame-dark-expanded');
+    await page.goto(`${origin}/`);
+    await page.getByRole('link',{name:'Opne Hytta'}).waitFor();
+    await contrastOk(page,'dark, frames');
+    await shot(page,'22-frames-dark');
+    await page.getByRole('radio',{name:'Som eininga'}).click();
+    assert.equal(await page.evaluate(() => localStorage.getItem('bileteramma.appearance')),null);
+  } finally {
+    await context.close();
+    assert.deepEqual(errors,[],'No unexpected browser console errors');
+  }
+
+  // The system preference is followed when no choice is stored; phone captures in both schemes.
+  for (const scheme of ['dark','light'] as const) {
+    const small = await browser.newContext({viewport:phone, deviceScaleFactor:1, locale:'nn-NO', timezoneId:'Europe/Oslo', colorScheme:scheme});
+    const pg = await small.newPage();
+    pg.setDefaultTimeout(20_000);
+    const errs: string[] = [];
+    pg.on('pageerror', e => errs.push(e.message));
+    try {
+      await pg.goto(`${origin}/login`);
+      await pg.getByRole('heading',{name:'Logg inn'}).waitFor();
+      assert.equal(await pg.evaluate(() => document.documentElement.dataset.theme),scheme);
+      await shot(pg,`03b-login-${scheme}`);
+      await signIn(pg);
+      await shot(pg,`10-frames-${scheme}`);
+      await pg.goto(`${origin}/frames/${frameId}`);
+      await pg.getByText('Tilkopla som Bileteramme').first().waitFor();
+      await noOverflow(pg);
+      await contrastOk(pg,`phone ${scheme}`);
+      await shot(pg,`09-frame-detail-${scheme}`);
+      await pg.goto(`${origin}/`);
+      await pg.getByRole('link',{name:'Opne Hytta'}).click();
+      await pg.locator('#skjulte .hidden-list .thumb').first().waitFor();
+      await elShot(pg,'#skjulte',`17-hidden-${scheme}`);
+    } finally {
+      await small.close();
+      assert.deepEqual(errs,[]);
+    }
+  }
+  // Desktop login in both schemes (the gallery wall panel).
+  for (const scheme of ['light','dark'] as const) {
+    const ctx = await browser.newContext({viewport:{width:1440,height:900}, deviceScaleFactor:1, locale:'nn-NO', colorScheme:scheme});
+    const pg = await ctx.newPage();
+    try {
+      await pg.goto(`${origin}/login`);
+      await pg.getByRole('heading',{name:'Logg inn'}).waitFor();
+      await pg.evaluate(async () => { await document.fonts.ready; });
+      await pg.screenshot({path:join(outDir,'1280x800',`03c-login-wall-${scheme}.png`)});
+      // The prints sit side by side without overlapping, and the tagline sits below them on the wall.
+      const boxes = await pg.locator('.g-print').evaluateAll(els => els.map(e => e.getBoundingClientRect().toJSON() as DOMRect));
+      for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) {
+        const x = boxes[a]!, y = boxes[b]!;
+        assert.ok(x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top, `prints ${a} and ${b} overlap`);
+      }
+      const caption = await pg.locator('.auth-wall-caption').evaluate(e => e.getBoundingClientRect().top);
+      assert.ok(boxes.every(b => b.bottom <= caption), 'tagline overlaps the prints');
+      await contrastOk(pg,`login ${scheme}`);
+    } finally { await ctx.close(); }
   }
 });

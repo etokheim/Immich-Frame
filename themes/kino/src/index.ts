@@ -557,6 +557,13 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-line": "rgba(255,240,225,.12)",
         "--chrome-field": "#221f23",
         "--chrome-chip": "#2b272c",
+        // The dark top gutter sits above Kino's m-aligned tiles. Full-bleed heroes have no gutter.
+        "--chrome-badge-top": "1px",
+        "--chrome-badge-right": `${m.m}px`,
+        "--chrome-badge-height": `${Math.min(36, m.m - 2)}px`,
+        "--chrome-badge-hit-extra": "24px",
+        "--chrome-badge-hit-top": "0px",
+        "--chrome-badge-icon": "16px",
         "--chrome-toast-top": `${Math.max(12, Math.round(m.m * 0.5))}px`,
         "--chrome-toast-left": `${Math.round(m.m * 0.7)}px`,
       };

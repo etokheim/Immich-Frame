@@ -3,7 +3,7 @@
  * Changing this file is an API change: bump THEME_API_VERSION when you break compatibility and update
  * docs/themes.md and every built-in theme in the same PR.
  */
-import type { Chapter, CollectionKind, FramePhoto, FrameActivity, MotionLevel, Occasion, Tempo } from "@frame/shared";
+import type { Chapter, CollectionKind, FramePhoto, FrameActivity, FrameNotification, MotionLevel, Occasion, Tempo } from "@frame/shared";
 
 export const THEME_API_VERSION = 1 as const;
 
@@ -92,6 +92,17 @@ export interface ActivitySummary {
   likedByMe: boolean;
 }
 
+/**
+ * Unread likes/comments by other family members (decision 0013). The engine renders a default badge beside
+ * the theme's clock (`data-chrome-anchor="clock"`) unless the theme renders its own (see
+ * `ThemeInstance.notifications`).
+ */
+export interface NotificationState {
+  unread: number;
+  /** Newest notification (read or unread), or null when there is none yet. */
+  latest: FrameNotification | null;
+}
+
 export interface AnimateOptions extends KeyframeAnimationOptions {
   /** Under motion="redusert" the engine shortens/softens; under "ingen" it finishes instantly. */
   essential?: boolean;
@@ -136,6 +147,13 @@ export interface EngineServices {
   random(): number;
   /** Time source (the harness controls it). */
   now(): Date;
+  /** Current unread state (a getter; changes are pushed through `ThemeInstance.notifications`). */
+  readonly notifications: NotificationState;
+  /**
+   * Open the engine's overview ("Oversikt"), optionally scrolled to the notification list. For a theme that
+   * renders its own notification indicator or navigation affordance.
+   */
+  openOverview(section?: "varsel"): void;
   t(key: import("@frame/shared/i18n").MessageKey, params?: Record<string, string | number>): string;
   formatTakenDate(iso: string, opts?: { withYear?: boolean }): string;
   yearsAgoLabel(years: number): string;
@@ -333,7 +351,12 @@ export interface ThemeInstance {
   resize(viewport: Viewport, scene: SceneHandle | null): void;
   /** A like/comment by someone else arrived; theme may decorate the photo if it is on screen. */
   onActivity?(activity: FrameActivity, scene: SceneHandle | null): void;
-  /** CSS custom properties applied to engine chrome (focus panel, toasts). See docs/themes.md. */
+  /**
+   * Unread state changed (also called once after create()). Return true when the theme shows the
+   * indicator itself (the engine then hides its default badge); return false or omit to keep the default.
+   */
+  notifications?(state: NotificationState): boolean;
+  /** CSS custom properties applied to engine chrome (focus panel, toasts, controls, overview). See docs/themes.md. */
   chromeVars(): Record<string, string>;
   dispose(): void;
 }

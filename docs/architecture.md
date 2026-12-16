@@ -15,18 +15,28 @@
   `FRAME_ANCESTORS`, `IMAGE_CACHE_MB`, `ACTIVITY_POLL_MS`). `IMMICH_ALBUM_IDS` optionally limits the
   server to a comma-separated list of album UUIDs, used to isolate the live test fixture. See
   [deployment](deployment.md) for the complete env reference.
-- **DB** (`node:sqlite`, WAL, migrations in code): `users`, `sessions`, `oidc_pending`, `frames`,
-  `frame_albums`, `assets`, `album_assets`, `people`, `birthdays`, `shown`, `frame_status`, `activity_seen`.
-  - `frames` holds `immich_url`, `api_key_enc` (AES-GCM) and `settings` (JSON validated by zod, matching
-    `FrameSettings` in `packages/shared`).
+- **DB** (`node:sqlite`, WAL, migrations in code, `PRAGMA user_version` = migration count; 9 so far):
+  `users`, `sessions`, `oidc_pending`, `frames`, `frame_albums`, `assets`, `album_assets`, `people`,
+  `birthdays`, `shown`, `frame_status`, `activity_seen`, `notifications` (5), `immich_credentials` (6), `hidden_assets` (8).
+  - `notifications` holds likes/comments by *other* users on the frame's photos (monotonic `seq`;
+    `initial` marks history from an album's activity baseline, which is never unread);
+    `frames.notifications_seen` is the highest seq seen by any display of the frame (decision 0013).
+  - `frames` holds `immich_url`, `credential_id` (saved key, [decision 0015](decisions/0015-saved-immich-keys.md);
+    the legacy `api_key_enc` is moved there at startup), `album_mode` (`all`|`selected`, 7) and `settings`
+    (JSON validated by zod, matching `FrameSettings` in `packages/shared`; `evening.mode` since 9).
+  - `frame_albums` holds per-album `excluded` (all mode), `selected` (selected mode), `theme`,
+    `discovered_at` and `seeded_at` ([decision 0016](decisions/0016-album-selection.md)).
+  - Migrations are append-only. Parallel branches that add migrations must renumber on merge.
 - **Immich client:** typed from the spec snapshot. Pagination follows `docs/immich-api.md`. Has timeouts,
   retries with backoff, and a concurrency limit.
 - **Sync worker:** per frame, every `SYNC_MINUTES` (default 5) and on demand.
   1. List albums visible to the frame user.
-  2. Apply exclusions and overrides.
+  2. Apply the album mode (all minus exclusions, or the explicit selection) and overrides.
   3. Page through each album's assets (`withExif`, `withPeople`).
   4. Upsert assets and album membership, recording `first_seen_at`. The first sync of a frame seeds
-     everything as old.
+     everything as old; photos first seen through a never-synced album are new only if uploaded to
+     Immich within 7 days (decision 0016). Hidden photos (`hidden_assets`) are kept but filtered out of
+     every read.
   5. Mark disappeared assets `gone_at`.
   6. Resolve uploader names from `albumUsers`.
 - **Collections** (`collections.ts`, pure functions over synced assets, eligible album memberships,
@@ -36,12 +46,18 @@
   birthday, occasion and on-this-day chapters, then rotates album stories, trips, vintage and mix.
   It excludes recent `shown` and queued assets when possible and carries cooldowns and rotation across
   known cursors. Selection is deterministic for the frame's seed and the current inputs.
-- **Image proxy:** `GET /api/f/{token}/photo/{assetId}` streams Immich `preview` (≤1440 px). It refuses
+- **Image proxy:** `GET /api/f/{token}/photo/{assetId}` streams Immich `preview` (≤1440 px);
+  `?size=thumb` streams Immich `thumbnail` (≈250 px) for overview grids. Never originals. It refuses
   assets outside the frame's set and keeps an on-disk LRU cache. Headers: `Cache-Control: private,
-  max-age=86400`, `ETag` = thumbhash.
+  max-age=86400`, `ETag` = thumbhash (prefixed for thumbnails).
 - **Activity:** proxies list/create/delete as the frame user, choosing an album that contains the asset
   and has activity enabled. A **live poller** (per frame, `ACTIVITY_POLL_MS`, default 60 s) diffs album
-  activity and pushes new likes and comments by others to kiosks over SSE.
+  activity and pushes new likes and comments by others to kiosks over SSE. It also records them as
+  notifications and pushes the frame's unread count (`notifications` event); a like that is taken back
+  disappears again.
+- **Overview:** read-only, display-token scoped views of the frame's eligible assets: recent shares
+  (post-first-sync photos by first-seen time, then the initial import by upload time), a keyset-paginated
+  timeline by taken date with a year index, and the notification list (decision 0014).
 - **Control and status:** `POST /api/control/{frameId}` authenticates with a per-frame bearer token,
   stores sticky overrides, and fans out over SSE to displays of that frame. The kiosk reports status
   every minute; the same bearer token authorizes the compact HA state endpoint. See [Home Assistant](home-assistant.md).
@@ -60,7 +76,18 @@ All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame
 | `DELETE /activity/{id}` | – | 204 (only `isMine`) |
 | `POST /shown` | `ShownReport` | 204 |
 | `POST /status` | `FrameStatusReport` | 204 |
+| `POST /photo/{assetId}/hide` | – | 204; hides the photo from this frame ([decision 0017](decisions/0017-hidden-photos.md)); 404 for photos outside the frame's set; 429 after 20/min per frame or 120/min per IP |
 | `GET /events` | SSE | `FrameEvent` stream (event name = `type`); 25 s heartbeat comment |
+| `GET /overview/recent` | `?limit=1..60` (24) | `RecentPage` (`OverviewPhoto[]`, newest shares first) |
+| `GET /timeline` | `?cursor=&year=YYYY&limit=1..120` (60) | `TimelinePage` (newest taken first, undated last; `years` on the first page) |
+| `GET /notifications` | `?limit=0..50` (20) | `NotificationList` (`items`, `unread`, `latestSeq`) |
+| `POST /notifications/seen` | `MarkSeenRequest` `{upTo}` | 204; clamps to the newest seq; SSE `notifications` to every display |
+| `POST /control` | `KioskControlRequest` `{cmd:"pause"\|"resume"}` | 204; same persisted override and SSE fan-out as the HA command |
+
+The overview, notification and control routes share a per-frame rate limit (240 requests/min, 429 with
+`Retry-After`). `OverviewPhoto` extends `FramePhoto` with `thumb` (the `?size=thumb` proxy URL) and
+`sharedAt` (first seen; `null` for the initial import). The admin preview's `X-Frame-Preview: 1` turns
+`/notifications/seen` and `/control` into no-ops.
 
 The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/index.html` for any token
 and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
@@ -69,7 +96,12 @@ The admin iframe uses `?preview=1`: it skips wake lock and telemetry and marks A
 but does not record them. `KioskConfig.overrides` is independent of the owner's settings: `evening`
 (`null` follows the schedule), `theme` (`null` follows automatic selection), `dim` (`null` uses the
 applicable day/evening default), and `paused` (initially `false`). A kiosk that understands this field
-should apply it at boot; its absence on an older server means defaults. Live commands arrive as
+should apply it at boot; its absence on an older server means defaults. `KioskConfig.haOrigins` lists
+the origins whose `{type:"immich-family-frame:scheme", scheme}` messages set Home Assistant's dark mode;
+`?scheme=dark|light` on the display URL gives the initial value ([decision 0010](decisions/0010-evening-mode-and-home-assistant.md)).
+In preview mode the kiosk also accepts `{type:"immich-family-frame:preview", settings?, evening?}` from its
+same-origin parent and posts `{type:"immich-family-frame:preview-ready"}` once booted. A
+`{type:"photos_hidden", assetIds}` event drops photos from queued chapters and skips the current scene. Live commands arrive as
 `{type:"control", command: ControlCommand}`. `FrameStatusReport` can include `chapter: {kind, title}`;
 for older clients the server can resolve `chapterId` from recent programme pages.
 
@@ -103,13 +135,19 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 | `GET /instance` | Admin | `InstanceInfo`: app URL, auth mode, OIDC issuer and button label, frame ancestors, default Immich URL, build id (read-only, from env; no secrets) |
 | `GET /themes` | Session | `AdminTheme[]` (`id`, `name`, `role`, `tone`) |
 | `GET /frames` | Session | `AdminFrame[]`; all for admins, own for other users |
-| `POST /frames` | `CreateFrameRequest` | 201 `AdminFrame`, owned by the caller |
+| `POST /frames` | `CreateFrameRequest` (`name`, optional saved `credentialId`) | 201 `AdminFrame`, owned by the caller; with a key it is validated first (403 `immich_missing_permissions`, 404 `unknown_key`) and a sync starts |
+| `GET /immich-keys` | Session | `ImmichKey[]` the caller may reuse (no secrets): admins all, others their own and those on their frames |
+| `DELETE /immich-keys/{id}` | Session | 204; 409 `key_in_use` while any frame uses it |
 | `GET /frames/{frameId}` | Frame access | `AdminFrame`, including settings, live status, sync, display and HA details |
-| `PATCH /frames/{frameId}` | `UpdateFrameRequest` (name and/or full `FrameSettings`) | `AdminFrame` |
-| `DELETE /frames/{frameId}` | Frame access | 204; invalidates display and control tokens |
-| `PUT /frames/{frameId}/immich` | `SetImmichRequest` (API key, optional URL override) | `SetImmichResponse` (`AdminFrame` plus `validation`); 403 `immich_missing_permissions` with `missingPermissions`; does not save rejected credentials |
-| `GET /frames/{frameId}/albums` | Frame access; key required | `AdminAlbum[]` visible to the Immich frame user; `sharedBy` is the owner if different from the frame user |
-| `PATCH /frames/{frameId}/albums/{albumId}` | `UpdateAlbumRequest` (`excluded`, `themeId`; `null` clears override) | Updated `AdminAlbum` |
+| `PATCH /frames/{frameId}` | `UpdateFrameRequest` (name, full `FrameSettings` and/or `albumMode`) | `AdminFrame`; switching to `selected` with nothing chosen selects the albums shown now |
+| `DELETE /frames/{frameId}` | Frame access; optional `?removeKey=1` | 204; invalidates display and control tokens; `removeKey` also deletes the saved key if no other frame uses it |
+| `PUT /frames/{frameId}/immich` | `SetImmichRequest`: `{apiKey, url?}` or `{credentialId}` | `SetImmichResponse` (`AdminFrame` plus `validation`); 403 `immich_missing_permissions` with `missingPermissions`; does not save rejected credentials; identical keys are stored once |
+| `GET /frames/{frameId}/albums` | Frame access; key required | `AdminAlbum[]` visible to the Immich frame user, with `excluded`, `selected`, `included` (under the current mode) and `isNew`; `sharedBy` is the owner if different from the frame user |
+| `PATCH /frames/{frameId}/albums/{albumId}` | `UpdateAlbumRequest` (`excluded`, `selected`, `themeId`; `null` clears override) | Updated `AdminAlbum`; inclusion changes trigger a sync shortly |
+| `GET /frames/{frameId}/hidden` | Frame access | `HiddenPhoto[]`, newest first |
+| `POST /frames/{frameId}/hidden` | `HidePhotoRequest` (`assetId`) | 204; 404 for photos outside the frame's set |
+| `DELETE /frames/{frameId}/hidden/{assetId}` | Frame access | 204 («Vis igjen»); 404 if not hidden |
+| `GET /frames/{frameId}/hidden/{assetId}/photo` | Frame access | Preview image of a hidden photo |
 | `GET /frames/{frameId}/birthdays` | Frame access | `Birthday[]`, ordered by month/day then name |
 | `POST /frames/{frameId}/birthdays` | `BirthdayInput` (`name`, calendar `date` as `YYYY-MM-DD`) | 201 `Birthday` |
 | `PATCH /frames/{frameId}/birthdays/{id}` | `UpdateBirthdayRequest` (at least one field) | Updated `Birthday` |
@@ -151,7 +189,17 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
   theme's `enter(scene, previous)`. Holds each scene for `dwell × tempo`.
   - At chapter boundaries it may switch themes (content matching, the evening schedule, or an album
     override) with an engine-level chapter transition.
-  - Handles pause, resume, next, hidden pages, and SSE commands.
+  - Handles pause, resume, next, **prev** (a bounded history of the last 24 scenes, across chapter and
+    theme boundaries), hidden pages, and SSE commands.
+- **Navigation (`engine/nav.ts`, decision 0012):** horizontal swipe (touch and pointer drag) and arrow keys
+  move one scene; a tap on bare wall or the bottom edge band, or a moving mouse, reveals the control bar
+  (‹ · pause/play · Oversikt · ›), which hides after 4 s. The kiosk's pause posts the shared HA pause
+  (`POST /control`) and resumes by itself after `settings.pauseMinutes` without interaction; an HA pause
+  is never auto-resumed. A status cluster (paused pill, unread badge) sits beside the theme's clock.
+- **Notifications (`engine/notifications.ts`, decision 0013):** mirrors the server's unread count (boot
+  fetch + SSE), exposed to themes as `engine.notifications` / `ThemeInstance.notifications?()`.
+- **Overview (`engine/overview.ts`, decision 0014):** full-screen «Oversikt» with Nyleg delt, Varsel and
+  a lazy year/month timeline; photos open focus mode on top; returns to the slideshow after 2 min idle.
 - **Stage and backends:** decision 0007. The DOM backend comes first, with an optional WebGL effect overlay.
 - **Engine services for themes:** image loader and LRU, FLIP and motion helpers (respecting the `motion`
   setting), effect overlay, i18n and date formatting, a focus-mode host, a toast host, and a seeded RNG.
@@ -170,18 +218,27 @@ absolute `/api/...`), Nynorsk catalog `src/i18n.ts`, and the Galleriveggen palet
 (`src/fonts`). Dev: `npm run dev` also starts Vite on :5175, proxying `/api`, `/f` and `/kiosk` to :3000
 and rewriting `Origin` to the server's `APP_URL` (override with `FRAME_APP_URL`). Screens: onboarding,
 login, frames, frame detail, users, my account, instance. Frame detail covers:
-- the Immich key with a deep link and permission checklist;
-- albums (auto-included, exclude toggle, theme override);
-- theme and settings;
-- the display URL and token rotation;
+- the Immich key with a deep link and permission checklist, or a saved key («Bruk»; unused keys can be
+  removed);
+- albums: mode «Alle album» (exclusions) or «Berre valde», «Nytt» badges, theme override;
+- hidden photos with thumbnails and «Vis igjen», plus «På skjermen no» to hide what a live screen shows;
+- theme and settings, including the evening mode (Tidsplan / Følg eininga / Følg Home Assistant /
+  Alltid / Aldri);
+- the display URL, token rotation and a live preview (unsaved settings, Surface 3:2 / 16:9 / 3:4
+  portrait, day/evening);
 - the HA control token and YAML snippet;
-- live status and a preview of the frame.
+- live status.
+
+On a fully set-up frame the Immich, Album and Home Assistant sections start folded to one-line summaries
+(decision 0018). A top-bar switch picks the admin's colour scheme (system by default, stored per browser).
 
 ## Testing
 - Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
 - Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
 - E2E (Playwright): `npm run e2e` runs the kiosk suite (boot at 1480×1040 and 560×560, like/comment
-  round-trips, an SSE activity toast, a newly synced chapter, birthday/holiday previews) and the admin suite
+  round-trips, an SSE activity toast, a newly synced chapter, swipe next/prev, the control bar, the shared
+  pause reaching HA state, the notification badge, the overview and marking notifications seen,
+  birthday/holiday previews) and the admin suite
   (`tools/e2e/src/admin.test.ts`: onboarding, login, frame creation, a limited key's missing permissions,
   the valid key, albums, theme settings reaching the kiosk config, the copied display URL playing photos,
   users, account and instance, screenshots at 1280×800 and 390×844 in `tools/harness/out/admin/`, phone

@@ -6,13 +6,52 @@ import { passwordProblem, usernameProblem } from "../logic";
 import { useRouter } from "../router";
 import { Button, Notice, TextInput } from "../ui";
 
+/**
+ * A small gallery wall drawn in SVG: three matted prints in a fixed grid (no overlap at any panel size)
+ * with abstract illustrations instead of photos. Decorative only.
+ */
+function GalleryWall() {
+  return (
+    <div className="gallery-wall" aria-hidden="true">
+      <figure className="g-print g-tall">
+        <svg viewBox="0 0 80 104" preserveAspectRatio="xMidYMid slice">
+          <rect width="80" height="104" fill="#e9d9bf" />
+          <circle cx="56" cy="30" r="11" fill="#e7a86b" />
+          <path d="M0 70 Q20 54 40 64 T80 58 V104 H0Z" fill="#a9b48f" />
+          <path d="M0 82 Q24 70 46 80 T80 76 V104 H0Z" fill="#7d8b66" />
+          <path d="M18 104 V74 M18 78 q-6 -6 -9 -2 M18 82 q6 -7 10 -3" stroke="#4f5a3f" strokeWidth="2" fill="none" strokeLinecap="round" />
+          <circle cx="18" cy="70" r="8" fill="#5f6d4a" />
+        </svg>
+      </figure>
+      <figure className="g-print g-square">
+        <svg viewBox="0 0 60 60" preserveAspectRatio="xMidYMid slice">
+          <rect width="60" height="60" fill="#cfdde0" />
+          <path d="M0 38 H60 V60 H0Z" fill="#7fa0ad" />
+          <path d="M0 44 Q15 41 30 44 T60 44 V60 H0Z" fill="#5f8391" />
+          <path d="M20 38 L30 18 L40 38Z" fill="#f3ece0" />
+          <path d="M30 18 V38" stroke="#8a6f52" strokeWidth="1.2" />
+          <path d="M22 39 H40 L37 42 H25Z" fill="#8a6f52" />
+        </svg>
+      </figure>
+      <figure className="g-print g-wide">
+        <svg viewBox="0 0 80 60" preserveAspectRatio="xMidYMid slice">
+          <rect width="80" height="60" fill="#f0e2cf" />
+          <circle cx="28" cy="27" r="9" fill="#c98f6b" />
+          <path d="M16 60 Q18 40 28 38 Q38 40 40 60Z" fill="#a4502b" />
+          <circle cx="52" cy="31" r="7" fill="#b98563" />
+          <path d="M43 60 Q44 44 52 43 Q60 44 61 60Z" fill="#6b7f8e" />
+          <path d="M8 12 h10 M62 10 h12" stroke="#d9c4a6" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </figure>
+    </div>
+  );
+}
+
 function AuthFrame({ kicker, title, lead, children, aside }: { kicker: string; title: string; lead: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <div className="auth">
-      <div className="auth-wall" aria-hidden="true">
-        <div className="auth-print p1"><span /></div>
-        <div className="auth-print p2"><span /></div>
-        <div className="auth-print p3"><span /></div>
+      <div className="auth-wall">
+        <GalleryWall />
         <p className="auth-wall-caption">{t("app.tagline")}</p>
       </div>
       <main className="auth-panel" id="main">

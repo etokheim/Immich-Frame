@@ -7,7 +7,7 @@ import serifItalicUrl from "../fonts/cormorant-garamond-italic-latin.woff2?url";
 import sansUrl from "../fonts/inter-latin.woff2?url";
 import { metrics, type Metrics } from "./geometry.js";
 import { meaningful, planChapter, SCENE_KINDS, type PlanData } from "./plan.js";
-import { buildScene, GvScene, HEART, strength, type BuildEnv } from "./scene.js";
+import { buildScene, GvScene, HEART, refreshIns, strength, type BuildEnv } from "./scene.js";
 import { INK_COVER, INK_RES, TRANSITIONS, trCrossfade, trHang, trInk, trRehang, trSweep, type TransitionName, type TrEnv } from "./transitions.js";
 
 const UNICODE = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
@@ -93,8 +93,8 @@ function create(ctx: ThemeContext): ThemeInstance {
     <div class="gv-sweep"></div>
     <div class="gv-card" hidden><div class="gv-card-k"></div><div class="gv-display gv-card-t"></div></div>
     <header class="gv-mast">
-      <div class="gv-placard"><div class="gv-pt"></div></div>
-      <div class="gv-clock"><div class="gv-time"></div><div class="gv-day"></div></div>
+      <div class="gv-placard"><div class="gv-pk"></div><div class="gv-pt"></div></div>
+      <div class="gv-clock" data-chrome-anchor="clock"><div class="gv-time"></div><div class="gv-day"></div><div class="gv-progress" aria-hidden="true"><i></i></div></div>
     </header>`;
   const scenesEl = root.querySelector<HTMLElement>(".gv-scenes")!;
   const tex = wallTextures();
@@ -104,6 +104,21 @@ function create(ctx: ThemeContext): ThemeInstance {
   }
   const sweep = root.querySelector<HTMLElement>(".gv-sweep")!;
   const placard = root.querySelector<HTMLElement>(".gv-placard")!;
+  const progress = root.querySelector<HTMLElement>(".gv-progress i")!;
+  let progressAnim: Animation | null = null;
+  /**
+   * Time until the next scene: one linear scaleX animation over the dwell (compositor-only, no layout),
+   * started when the scene has entered. It lives in the theme layer, so the director pauses it with
+   * everything else (focus, pause command, hidden page) and it resumes where it stopped.
+   */
+  const startProgress = (ms: number) => {
+    progressAnim?.cancel();
+    progressAnim = progress.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: Math.max(1000, ms), easing: "linear", fill: "forwards" });
+  };
+  const resetProgress = () => {
+    progressAnim?.cancel();
+    progressAnim = null;
+  };
   const card = root.querySelector<HTMLElement>(".gv-card")!;
 
   /**
@@ -152,16 +167,22 @@ function create(ctx: ThemeContext): ThemeInstance {
 
   function setPlacard(plan: ScenePlan, animate: boolean) {
     const data = (plan.data ?? {}) as PlanData;
+    const pk = placard.querySelector(".gv-pk")!;
     const pt = placard.querySelector(".gv-pt")!;
-    // only the chapter's name (album / occasion); generic mixes carry no header text
-    const t = data.placard?.title ?? "";
-    if (pt.textContent === t) return;
+    // kicker + the chapter's name (mockup); generic mixes carry no header text, and scenes with their own
+    // big title or caption column (nye bilete, hero, on this day) leave the masthead to the clock
+    const own = plan.kind === "nye-bilete" || plan.kind === "hovud" || plan.kind === "ein-dag-som-i-dag";
+    const t = own ? "" : (data.placard?.title ?? "");
+    const k = own || !t ? "" : (data.placard?.kicker ?? "");
+    if (pt.textContent === t && pk.textContent === k) return;
     if (!animate) {
       pt.textContent = t;
+      pk.textContent = k;
       return;
     }
     void engine.animate(placard, [{ opacity: 1 }, { opacity: 0, transform: "translateY(-4px)" }], { duration: 350, easing: "ease-in", fill: "forwards", essential: true }).then(() => {
       pt.textContent = t;
+      pk.textContent = k;
       for (const a of placard.getAnimations()) a.cancel();
       void engine.animate(placard, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 700, delay: 500, easing: "cubic-bezier(.16,.84,.3,1)", fill: "backwards", essential: true });
     });
@@ -252,7 +273,10 @@ function create(ctx: ThemeContext): ThemeInstance {
     // the wash is a chapter marker: only when the new chapter has a title card to print on the paper,
     // and only while this device draws it smoothly (the engine marks the overlay slow after a run or the
     // idle probe measured < 24 fps; from then on chapters change with the light sweep)
-    if (tctx.chapterStart && cardOk) {
+    // chapters that open with their own big title (nye bilete, ein dag som i dag) are washed in too, as in
+    // the mockup, just without a title card
+    const ownTitle = nx.kind === "nye-bilete" || nx.kind === "ein-dag-som-i-dag";
+    if (tctx.chapterStart && (cardOk || ownTitle)) {
       // one-off speed probe of the wash, taken the first time it would be used, while the old wall is still
       // static (a few small off-screen frames): a slow device never gets a juddering blekk, not even once
       if (engine.effects?.probe && !probed) {
@@ -284,6 +308,7 @@ function create(ctx: ThemeContext): ThemeInstance {
       const tr = chooseTransition(from, nx, tctx, cardOk);
       lastTr = tr;
       root.dataset.tr = tr;
+      resetProgress();
       from?.stopAmbient();
       const tintP = tintFor(plan.photos);
       scenesEl.appendChild(nx.el);
@@ -344,6 +369,7 @@ function create(ctx: ThemeContext): ThemeInstance {
       currentChapter = tctx.chapter;
       currentDwell = tctx.dwellMs;
       startAmbient(nx, tctx.dwellMs);
+      startProgress(tctx.dwellMs);
       return nx;
     },
 
@@ -386,6 +412,7 @@ function create(ctx: ThemeContext): ThemeInstance {
       const rec = sc.prints.get(activity.assetId);
       if (!rec) return;
       if (activity.type !== "like") return;
+      refreshIns(rec, engine);
       const h = document.createElement("div");
       h.className = "gv-pop-heart";
       h.innerHTML = `<svg viewBox="0 0 24 24"><path fill="currentColor" d="${HEART}"/></svg>`;
@@ -406,23 +433,26 @@ function create(ctx: ThemeContext): ThemeInstance {
 
     chromeVars() {
       return {
-        "--chrome-bg": "#f6f1e8",
-        "--chrome-panel-bg": "#f4eee4",
-        "--chrome-toast-bg": "#f4eee4",
+        // paper-white surfaces (mockup): print mat, comment card and toast; full pills for every control
+        "--chrome-bg": "#fbf9f5",
+        "--chrome-panel-bg": "#fdfbf7",
+        "--chrome-panel-max": "480",
+        // portrait / small frames: the sheet floats as a paper card like the mockup's
+        "--chrome-sheet-inset": String(Math.round(Math.max(12, Math.min(20, vp.width * 0.03)))),
+        "--chrome-toast-bg": "#fdfbf7",
         "--chrome-fg": "#29241e",
-        "--chrome-muted": "#5f5448",
+        "--chrome-muted": "#73685b",
         "--chrome-accent": "#a4502b",
         "--chrome-like": "#c23f38",
-        "--chrome-radius": "3px",
-        "--chrome-control-radius": "3px",
-        "--chrome-comment-avatar": "none",
+        "--chrome-radius": "4px",
+        "--chrome-control-radius": "999px",
         "--chrome-font": "Inter, 'Segoe UI', system-ui, sans-serif",
         "--chrome-font-display": "'Cormorant Garamond', Georgia, serif",
-        "--chrome-shadow": "0 1px 2px rgba(40,28,16,.12), 0 22px 50px -30px rgba(40,28,16,.42)",
+        "--chrome-shadow": "0 1px 2px rgba(40,28,16,.14), 0 24px 60px -28px rgba(40,28,16,.5)",
         "--chrome-scrim": "radial-gradient(120% 90% at 50% 8%, #f3eee5, #ebe4d8 60%, #e0d7c8)",
-        "--chrome-line": "rgba(41,36,30,.15)",
-        "--chrome-field": "#fbf8f2",
-        "--chrome-chip": "#ece4d6",
+        "--chrome-line": "rgba(41,36,30,.18)",
+        "--chrome-field": "#fff",
+        "--chrome-chip": "#f3ede3",
         "--chrome-toast-top": `${Math.max(12, Math.round(m.pad * 0.5))}px`,
         "--chrome-toast-left": `${Math.round(m.pad * 0.7)}px`,
       };
@@ -431,6 +461,7 @@ function create(ctx: ThemeContext): ThemeInstance {
     dispose() {
       disposed = true;
       if (clockTimer) clearTimeout(clockTimer);
+      resetProgress();
       current?.destroy();
       root.innerHTML = "";
     },

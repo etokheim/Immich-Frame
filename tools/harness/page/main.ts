@@ -18,6 +18,8 @@ interface BootOptions {
   evening?: { start: string; end: string };
   /** Simulate a browser without WebGL (the GL backend must fall back to DOM). */
   noGL?: boolean;
+  /** Overview idle return (default 2 min). */
+  overviewIdleMs?: number;
 }
 
 interface CheckResult {
@@ -27,6 +29,8 @@ interface CheckResult {
   smallText: Array<{ text: string; size: number }>;
   overlaps: string[];
   focus?: { panelOverflow: boolean; hidden: string[]; smallTargets: string[]; clipped: string[] };
+  /** Engine chrome outside focus mode: control bar, badge, paused pill, overview. */
+  chrome?: { smallTargets: string[]; smallText: Array<{ text: string; size: number }>; outside: string[]; overflow: string[]; overlaps: string[] };
 }
 
 let kiosk: Kiosk | null = null;
@@ -49,7 +53,7 @@ const H = {
   async boot(o: BootOptions = {}) {
     const order = o.order ? o.order.map((id) => chapters.find((c) => c.id === id)!).filter(Boolean) : chapters;
     const cfg = config({ themeId: o.theme ?? "galleriveggen", motion: o.motion ?? "full", captions: o.captions ?? true });
-    if (o.evening) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, enabled: true, themeId: "kino", ...o.evening } };
+    if (o.evening) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, mode: "schedule", themeId: "kino", ...o.evening } };
     api = new MockApi(cfg, order);
     if (o.noGL) {
       const orig = HTMLCanvasElement.prototype.getContext;
@@ -68,6 +72,7 @@ const H = {
       autoplay: o.autoplay ?? false,
       statusIntervalMs: 0,
       inactivityMs: 10 * 60000,
+      overviewIdleMs: o.overviewIdleMs,
     });
     await document.fonts.ready;
     await kiosk.director.whenEntered();
@@ -171,8 +176,58 @@ const H = {
       pick = els.slice().sort((a, b) => score(b.photo.id) - score(a.photo.id))[0]!;
     }
     pick.el.click();
-    await new Promise((r) => setTimeout(r, 1400));
     return pick.photo.id;
+  },
+
+  /** A point on empty wall (no photo, no text block, no chrome) for tap tests, or null. */
+  emptyPoint() {
+    const els = kiosk!.director.current!.scene.photoElements().map((p) => p.el);
+    const avoid = [...document.querySelectorAll<HTMLElement>(".gv-txt, .gv-mast, .kn-txt, .k-badge, .k-toast, .gv-cue")];
+    const W = innerWidth;
+    const Hh = innerHeight;
+    for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8, 0.9]) {
+      for (const fx of [0.04, 0.96, 0.5, 0.25, 0.75, 0.12, 0.88]) {
+        const x = Math.round(W * fx);
+        const y = Math.round(Hh * fy);
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || !hit.closest(".k-themes")) continue;
+        if (els.some((e) => e.contains(hit))) continue;
+        if (avoid.some((a) => { const r = a.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8; })) continue;
+        return { x, y };
+      }
+    }
+    // full-bleed scenes: the bottom edge band reveals the controls too (decision 0012)
+    return { x: Math.round(W / 2), y: Hh - 18, band: true };
+  },
+
+  /** Centre of a visible on-screen photo element. */
+  photoPoint(index = 0) {
+    const els = kiosk!.director.current!.scene.photoElements();
+    const e = els[Math.min(index, els.length - 1)]!;
+    const r = e.el.getBoundingClientRect();
+    return { id: e.photo.id, x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+  },
+
+  /** Navigation / notification state for assertions. */
+  navState() {
+    const vis = (sel: string) => {
+      const el = document.querySelector<HTMLElement>(sel);
+      return !!el && !el.hidden && getComputedStyle(el).display !== "none" && el.getBoundingClientRect().width > 0;
+    };
+    return {
+      controls: vis(".k-nav"),
+      badge: vis(".k-badge") ? document.querySelector(".k-badge")!.textContent!.trim() : null,
+      badgeAnchored: document.querySelector<HTMLElement>(".k-badge")?.dataset.anchored ?? null,
+      pausedPill: vis(".k-paused"),
+      overview: kiosk!.overview.isOpen,
+      focus: kiosk!.focus.isOpen,
+      paused: kiosk!.director.pauseReasons,
+      unread: kiosk!.notifications.unread,
+      seen: api!.seenSeq,
+      control: api!.controlLog.map((c) => c.cmd),
+      canGoBack: kiosk!.director.canGoBack,
+      info: H.info(),
+    };
   },
 
   activityFor(id: string) {
@@ -238,6 +293,63 @@ const H = {
         }
         void tr;
       }
+    }
+    // engine chrome: every visible control ≥ 44 px, text ≥ 15.5 px, inside the frame, no sideways overflow
+    {
+      const c = { smallTargets: [] as string[], smallText: [] as Array<{ text: string; size: number }>, outside: [] as string[], overflow: [] as string[], overlaps: [] as string[] };
+      const roots = [...document.querySelectorAll<HTMLElement>(".k-nav:not([hidden]), .k-badge:not([hidden]), .k-paused:not([hidden]), .k-ov:not([hidden])")].filter(
+        (el) => !el.closest("[hidden]") && getComputedStyle(el).display !== "none",
+      );
+      const focusOpen = !!document.querySelector(".k-focus:not([hidden])");
+      for (const root of roots) {
+        const label = (el: Element) => (el.textContent?.trim() || el.getAttribute("aria-label") || el.className || el.tagName).toString().slice(0, 30);
+        const ovScroll = root.querySelector<HTMLElement>(".k-ov-scroll");
+        const view = ovScroll?.getBoundingClientRect();
+        for (const b of root.querySelectorAll<HTMLElement>("button")) {
+          if (b.closest("[hidden]")) continue;
+          const r = b.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          // only what is actually on screen (lazy lists scroll; horizontal strips scroll)
+          if (r.bottom < 0 || r.top > Hh || r.right < 0 || r.left > W) continue;
+          if (view && (r.bottom < view.top || r.top > view.bottom)) continue;
+          const extra = b.classList.contains("k-badge") || b.classList.contains("k-paused") ? parseFloat(getComputedStyle(b).getPropertyValue("--chrome-badge-hit-extra")) || 12 : 0; // ::before widens the hit area
+          if (r.height + extra < 44 || r.width + extra < 44) c.smallTargets.push(`${label(b)}:${Math.round(r.width)}x${Math.round(r.height)}`);
+          if (!root.classList.contains("k-ov") && (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > Hh + 1)) c.outside.push(label(b));
+        }
+        for (const t of root.querySelectorAll<HTMLElement>("*")) {
+          if (![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+          const cs = getComputedStyle(t);
+          if (cs.display === "none" || cs.visibility === "hidden" || t.closest("[hidden]")) continue;
+          const r = t.getBoundingClientRect();
+          if (!r.width || r.bottom < 0 || r.top > Hh) continue;
+          const size = parseFloat(cs.fontSize);
+          if (size < (cs.textTransform === "uppercase" ? 14.9 : 15.5)) c.smallText.push({ text: visibleText(t), size });
+        }
+        if (root.classList.contains("k-ov")) {
+          if (ovScroll && ovScroll.scrollWidth > ovScroll.clientWidth + 1) c.overflow.push(`k-ov-scroll:${ovScroll.scrollWidth}>${ovScroll.clientWidth}`);
+          const head = root.querySelector<HTMLElement>(".k-ov-head")!;
+          const hr = head.getBoundingClientRect();
+          const [title, back] = [head.querySelector(".k-ov-title")!, head.querySelector(".k-ov-back")!].map((e) => e.getBoundingClientRect());
+          if (title!.right > back!.left - 4) c.overlaps.push("title×back");
+          if (back!.right > hr.right + 1 || hr.right > W + 1) c.outside.push("k-ov-back");
+        }
+      }
+      // the default badge must not sit on the theme's clock or masthead text, nor the bar on a toast
+      const badge = document.querySelector<HTMLElement>(".k-badge:not([hidden]), .k-paused:not([hidden])") ? document.querySelector<HTMLElement>(".k-status") : null;
+      if (badge && !focusOpen) {
+        const br = badge.getBoundingClientRect();
+        for (const t of document.querySelectorAll<HTMLElement>(".gv-mast *, .kn-txt:not([hidden])")) {
+          if (![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
+          // the glyphs, not the (possibly wider) block box
+          const range = document.createRange();
+          range.selectNodeContents(t);
+          const r = range.getBoundingClientRect();
+          const ix = Math.min(r.right, br.right) - Math.max(r.left, br.left);
+          const iy = Math.min(r.bottom, br.bottom) - Math.max(r.top, br.top);
+          if (ix > 2 && iy > 2 && Number(getComputedStyle(t).opacity) > 0.1) c.overlaps.push(`badge~${visibleText(t).slice(0, 16)}`);
+        }
+      }
+      if (c.smallTargets.length || c.smallText.length || c.outside.length || c.overflow.length || c.overlaps.length) res.chrome = c;
     }
     const panel = document.querySelector<HTMLElement>(".k-focus:not([hidden]) .k-panel");
     if (panel) {

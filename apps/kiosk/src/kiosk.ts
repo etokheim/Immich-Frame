@@ -5,10 +5,13 @@ import type { KioskApi } from "./api.js";
 import { ApiError } from "./api.js";
 import { StateHost, ToastHost } from "./engine/chrome.js";
 import { Director, type DirectorState } from "./engine/director.js";
-import { ControlState, statusReport } from "./engine/control.js";
+import { ControlState, haSchemeMessage, statusReport } from "./engine/control.js";
 import { createEffectHost, type EffectHost } from "./engine/effects.js";
 import { createGLHost, type GLHost } from "./engine/gl.js";
 import { FocusHost } from "./engine/focus.js";
+import { NavHost } from "./engine/nav.js";
+import { NotificationModel } from "./engine/notifications.js";
+import { OverviewHost } from "./engine/overview.js";
 import { ImageCache, type ImageLoader } from "./engine/images.js";
 import { createMotion } from "./engine/motion.js";
 import { createServices, createStage, ThemeRuntime } from "./engine/stage.js";
@@ -31,6 +34,14 @@ export interface KioskOptions {
   imageLoader?: ImageLoader;
   imageCacheSize?: number;
   inactivityMs?: number;
+  /** Overview returns to the slideshow after this long without interaction (default 2 min). */
+  overviewIdleMs?: number;
+  /** Control bar hides after this long without interaction (default 4 s). */
+  controlsHideMs?: number;
+  /** Home Assistant's dark mode from the display URL (`?scheme=`); later updates arrive by postMessage. */
+  scheme?: "dark" | "light" | null;
+  /** Admin preview: accept unsaved settings and a forced day/evening from the same-origin parent. */
+  preview?: boolean;
 }
 
 export interface Kiosk {
@@ -38,6 +49,11 @@ export interface Kiosk {
   director: Director;
   focus: FocusHost;
   toasts: ToastHost;
+  nav: NavHost;
+  overview: OverviewHost;
+  notifications: NotificationModel;
+  /** Pause/resume from the frame itself (shared with HA; decision 0012). */
+  togglePause(): void;
   runtime: ThemeRuntime;
   images: ImageCache;
   /** Average fps measured during the last transitions (null until one ran). */
@@ -48,6 +64,14 @@ export interface Kiosk {
 }
 
 export { localHM, inWindow } from "./engine/control.js";
+
+/** Admin preview → kiosk (same origin): unsaved settings and a forced day/evening. */
+export interface PreviewMessage {
+  type: "immich-family-frame:preview";
+  settings?: FrameSettings;
+  /** true/false forces evening on/off in the preview only; null resolves normally. */
+  evening?: boolean | null;
+}
 
 /** Boots the engine inside `root`. Shared by the production entry and the harness. */
 export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
@@ -117,10 +141,27 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     return p;
   };
 
-  const services = createServices({ images, motion, effects, gl, random, now, activity: activitySummary });
+  const notes = new NotificationModel(o.api);
+  // assigned below (the overview needs focus mode, which needs the director)
+  let overview!: OverviewHost;
+  const services = createServices({
+    images,
+    motion,
+    effects,
+    gl,
+    random,
+    now,
+    activity: activitySummary,
+    notifications: () => notes.state,
+    openOverview: (section) => openOverview(section),
+  });
 
   // persisted HA overrides (pause, evening, theme, dim) apply from the first scene
   const ctl = new ControlState(config.overrides, () => config.settings, now);
+  // Evening inputs beyond the clock: the device's colour scheme and HA's dark mode (decision 0010).
+  const darkQuery = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+  ctl.systemDark = darkQuery ? darkQuery.matches : null;
+  ctl.haScheme = o.scheme ?? null;
   const isEvening = () => ctl.isEvening();
   let evening = isEvening();
 
@@ -184,9 +225,21 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     onEntered: () => {
       states.set(null);
       if (lastState !== "offline") states.offline(false);
+      if (runtime.instance !== badgeTheme) pushNotifications();
+      else nav.placeBadge();
+      nav.sync();
     },
   });
 
+  const hiding = new Set<string>();
+  const applyHidden = (ids: string[], advance = false) => {
+    if (!ids.length) return;
+    if (focus.photoId && ids.includes(focus.photoId)) void focus.close(true);
+    for (const id of ids) summaries.delete(id);
+    overview.assetsChanged(ids);
+    if (!director.dropAssets(ids) && advance) director.next();
+    nav.refresh();
+  };
   const focus = new FocusHost({
     chrome: stage.chrome,
     api: o.api,
@@ -195,28 +248,138 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     now,
     frameUser: () => config.frameUser,
     inactivityMs: o.inactivityMs,
+    onHide: o.preview ? undefined : async (id) => {
+      hiding.add(id);
+      try {
+        await o.api.hidePhoto(id);
+        if (focus.photoId === id) void focus.close(true);
+        if (overview.isOpen) await overview.close();
+        applyHidden([id], true);
+      } finally {
+        hiding.delete(id);
+      }
+    },
     onOpen: async () => {
       toasts.suspend(true);
       director.pause("focus");
-      await director.settle();
+      nav.refresh();
       stage.root.dataset.focus = "";
+      await director.settle();
     },
     onClose: () => {
       delete stage.root.dataset.focus;
       director.resume("focus");
-      toasts.suspend(false);
+      toasts.suspend(overview.isOpen);
+      nav.refresh();
     },
-    elementFor: (id) => director.current?.scene.photoElements().find((p) => p.photo.id === id)?.el ?? null,
+    elementFor: (id) =>
+      overview.isOpen ? overview.elementFor(id) : (director.current?.scene.photoElements().find((p) => p.photo.id === id)?.el ?? null),
     onActivityChanged: (id) => summaries.delete(id),
     onError: (msg) => toasts.show({ html: escapeHtml(msg), durationMs: 4000 }),
   });
 
-  // tap a photo -> focus mode
-  stage.themes.addEventListener("click", (e) => {
+  // overview ("Oversikt", decision 0014): pauses the slideshow while open; focus mode opens on top of it
+  overview = new OverviewHost({
+    chrome: stage.chrome,
+    root: stage.root,
+    api: o.api,
+    notes,
+    motion,
+    now,
+    idleMs: o.overviewIdleMs,
+    onOpen: () => {
+      director.pause("overview");
+      toasts.suspend(true);
+      nav.refresh();
+    },
+    onClose: () => {
+      director.resume("overview");
+      toasts.suspend(focus.isOpen);
+      nav.refresh();
+    },
+    openPhoto: (photo, el) => void focus.open(photo, el),
+    isFocusOpen: () => focus.isOpen,
+    closeFocus: () => focus.close(),
+  });
+  // interaction inside focus mode keeps an overview underneath it awake
+  focus.el.addEventListener("pointerdown", () => overview.touch(), { passive: true });
+  focus.el.addEventListener("keydown", () => overview.touch());
+  const openOverview = (section?: "varsel") => {
     if (focus.isOpen) return;
+    nav.hide(true);
+    void overview.open(section);
+  };
+
+  // pause from the frame itself = the shared HA pause (decision 0012); a pause started here resumes by itself
+  // after settings.pauseMinutes without interaction
+  let localPause = false;
+  let pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  const armPauseTimer = () => {
+    if (pauseTimer) clearTimeout(pauseTimer);
+    pauseTimer = null;
+    const minutes = config.settings.pauseMinutes ?? 10;
+    if (!localPause || !ctl.paused || minutes <= 0) return;
+    pauseTimer = setTimeout(() => {
+      pauseTimer = null;
+      if (localPause && ctl.paused) setPaused(false);
+    }, minutes * 60000);
+  };
+  const setPaused = (paused: boolean) => {
+    const cmd = paused ? "pause" : "resume";
+    control({ cmd });
+    localPause = paused;
+    armPauseTimer();
+    o.api.control({ cmd }).catch(() => {
+      /* offline: the local pause still holds; the server state catches up with the next command */
+    });
+  };
+  const togglePause = () => setPaused(!ctl.paused);
+
+  const nav = new NavHost({
+    root: stage.root,
+    surface: stage.themes,
+    chrome: stage.chrome,
+    motion,
+    hideMs: o.controlsHideMs,
+    canInteract: () => !focus.isOpen && !overview.isOpen && lastState !== "loading" && !!director.current,
+    isPaused: () => ctl.paused,
+    canGoBack: () => director.canGoBack,
+    onNext: () => director.next(),
+    onPrev: () => director.prev(),
+    onTogglePause: togglePause,
+    onHome: (section) => openOverview(section),
+    onActivity: () => armPauseTimer(),
+  });
+
+  // notifications: default badge unless the theme renders its own (decision 0013)
+  let themeBadge = false;
+  let badgeTheme: unknown = null;
+  const pushNotifications = () => {
+    const inst = runtime.instance;
+    themeBadge = false;
+    try {
+      themeBadge = inst?.notifications?.(notes.state) === true;
+    } catch (err) {
+      console.error(err);
+    }
+    badgeTheme = inst;
+    nav.setNotifications(notes.state, themeBadge);
+  };
+  notes.subscribe(pushNotifications);
+  void notes.refresh(8);
+
+  // tap a photo -> focus mode; tap empty wall (or the bottom edge band, where the bar lives: full-bleed
+  // themes such as Kino may have no bare wall at all) -> show/hide the controls
+  stage.themes.addEventListener("click", (e) => {
+    if (focus.isOpen || overview.isOpen || nav.swallowsClick()) return;
     const target = e.target as Node;
-    const hit = director.current?.scene.photoElements().find((p) => p.el.contains(target));
-    if (hit) void focus.open(hit.photo, hit.el);
+    const box = stage.root.getBoundingClientRect();
+    const band = Math.min(96, Math.max(48, box.height * 0.08));
+    const hit = e.clientY > box.bottom - band ? null : director.current?.scene.photoElements().find((p) => p.el.contains(target));
+    if (hit) {
+      nav.hide(true);
+      void focus.open(hit.photo, hit.el);
+    } else nav.tap();
   });
 
   const applyDim = () => {
@@ -225,6 +388,20 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   };
   applyDim();
 
+  const reEvaluateEvening = () => {
+    const ev = isEvening();
+    if (ev !== evening) {
+      // the evening theme takes over at the next chapter boundary (ThemeRuntime.select)
+      evening = ev;
+      applyDim();
+    }
+  };
+  const onScheme = () => {
+    ctl.systemDark = darkQuery ? darkQuery.matches : null;
+    reEvaluateEvening();
+  };
+  darkQuery?.addEventListener("change", onScheme);
+
   const applySettings = (s: FrameSettings) => {
     config = { ...config, settings: s };
     settings.tempo = s.tempo;
@@ -232,24 +409,32 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     settings.captions = s.captions;
     stage.root.dataset.motion = s.motion;
     director.updateSettings(s);
+    evening = isEvening();
     applyDim();
   };
 
   const control = (c: ControlCommand) => {
     switch (c.cmd) {
       case "pause":
+        // from HA (or another display) when we were not already paused: not ours to auto-resume
+        if (!ctl.paused) localPause = false;
         ctl.apply(c);
         director.pause("control");
+        nav.sync();
         break;
       case "resume":
         ctl.apply(c);
+        localPause = false;
+        armPauseTimer();
         director.resume("control");
+        nav.sync();
         break;
       case "next":
-        if (!focus.isOpen) director.next();
+        if (!focus.isOpen && !overview.isOpen) director.next();
         break;
       case "show_new":
         if (focus.isOpen) void focus.close();
+        if (overview.isOpen) void overview.close();
         director.showNew();
         break;
       case "evening":
@@ -309,11 +494,59 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       case "build":
         if (e.buildId && e.buildId !== config.buildId) (o.reload ?? (() => location.reload()))();
         break;
+      case "notifications": {
+        const newer = notes.onEvent(e.unread, e.latestSeq);
+        if (overview.isOpen) void overview.notificationsChanged();
+        else if (newer) void notes.refresh(8);
+        break;
+      }
+      case "photos_hidden":
+        // The requesting display handles its own response; all others act on the SSE event.
+        applyHidden(e.assetIds.filter((id) => !hiding.has(id)));
+        break;
     }
   };
 
   // SSE
   const stream = o.events === false ? null : o.api.events(handleEvent);
+
+  // postMessage: HA dark mode from the dashboard's origin; unsaved settings from the admin preview.
+  const haOrigins = config.haOrigins ?? [];
+  const onMessage = (e: MessageEvent) => {
+    const scheme = haSchemeMessage(e, haOrigins);
+    if (scheme) {
+      ctl.haScheme = scheme;
+      reEvaluateEvening();
+      return;
+    }
+    if (!o.preview || e.origin !== location.origin || e.source !== window.parent) return;
+    const m = e.data as Partial<PreviewMessage> | null;
+    if (!m || m.type !== "immich-family-frame:preview") return;
+    const was = evening;
+    if (m.evening === null || typeof m.evening === "boolean") ctl.previewEvening = m.evening;
+    if (m.settings && typeof m.settings === "object" && m.settings.evening) {
+      const themeChanged = m.settings.themeId !== config.settings.themeId || m.settings.evening.themeId !== config.settings.evening.themeId;
+      applySettings(m.settings);
+      if (themeChanged) director.replanAtNextScene();
+    }
+    reEvaluateEvening();
+    if (was !== evening) director.replanAtNextScene();
+  };
+  if (typeof window !== "undefined") window.addEventListener("message", onMessage);
+  // The admin answers "ready" with its (possibly unsaved) settings; wait briefly so the first chapter
+  // already uses them.
+  let previewSettled: Promise<void> = Promise.resolve();
+  if (o.preview && typeof window !== "undefined" && window.parent !== window) {
+    previewSettled = new Promise<void>((resolve) => {
+      const done = () => { window.removeEventListener("message", first); clearTimeout(timer); resolve(); };
+      const first = (e: MessageEvent) => {
+        if (e.origin === location.origin && (e.data as { type?: string } | null)?.type === "immich-family-frame:preview") setTimeout(done, 0);
+      };
+      const timer = setTimeout(done, 1500);
+      window.addEventListener("message", first);
+    });
+    window.parent.postMessage({ type: "immich-family-frame:preview-ready" }, location.origin);
+  }
 
   // page visibility -> pause (no GPU work while hidden)
   const onVis = () => (document.hidden ? director.pause("hidden") : director.resume("hidden"));
@@ -328,18 +561,18 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     if (vp.width === lastW && vp.height === lastH) return;
     lastW = vp.width;
     lastH = vp.height;
-    void director.resize(vp).then(() => runtime.applyChromeVars());
+    void director.resize(vp).then(() => {
+      runtime.applyChromeVars();
+      nav.placeBadge();
+    });
     focus.layout();
   });
   ro.observe(stage.root);
 
   // evening schedule
   const eveningTimer = setInterval(() => {
-    const ev = isEvening();
-    if (ev !== evening) {
-      evening = ev;
-      applyDim();
-    }
+    nav.placeBadge(); // the clock width changes over time
+    reEvaluateEvening();
   }, 30000);
 
   // status reporting
@@ -392,7 +625,9 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
 
   // a persisted HA pause still shows the first scene, then holds it
   if (ctl.paused) director.pause("control");
+  await previewSettled;
   director.start();
+  nav.sync();
 
   return {
     get config() {
@@ -401,6 +636,10 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     director,
     focus,
     toasts,
+    nav,
+    overview,
+    notifications: notes,
+    togglePause,
     runtime,
     images,
     fps,
@@ -411,7 +650,11 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       stream?.close();
       ro.disconnect();
       clearInterval(eveningTimer);
+      darkQuery?.removeEventListener("change", onScheme);
+      if (typeof window !== "undefined") window.removeEventListener("message", onMessage);
       if (statusTimer) clearInterval(statusTimer);
+      if (pauseTimer) clearTimeout(pauseTimer);
+      nav.dispose();
       document.removeEventListener("visibilitychange", onVis);
       fxHost?.dispose();
       glHost?.dispose();
@@ -448,10 +691,9 @@ function mountDev(chrome: HTMLElement, director: Director, runtime: ThemeRuntime
       el.querySelector(".k-dev-tr")!.textContent = nx;
     }
   });
+  // arrows and space belong to the engine's navigation (NavHost); only the dev toggle lives here
   window.addEventListener("keydown", (e) => {
     if ((e.target as HTMLElement).tagName === "INPUT") return;
-    if (e.key === "ArrowRight") director.next(hint);
-    if (e.key === " ") (el.querySelector('[data-a="pause"]') as HTMLButtonElement).click();
     if (e.key === "d") el.hidden = !el.hidden;
   });
   const lbl = el.querySelector(".k-dev-lbl")!;
