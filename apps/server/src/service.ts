@@ -192,7 +192,8 @@ export class FrameService {
         thumbhash: x.thumbhash, albumId: row.album_id, albumName: row.album_name, activityEnabled: !!row.activity_enabled,
         uploader: row.uploader_name ? {id: x.ownerId, name: row.uploader_name} : null, people: (x.people ?? []).map(({id,name}) => ({id,name})),
         place: x.exifInfo?.city || x.exifInfo?.country ? { city: x.exifInfo.city ?? null, country: x.exifInfo.country ?? null } : null,
-        isNew: isNew(row.first_seen_at, now, !!row.initial_import), focus: null};
+        isNew: isNew(row.first_seen_at, now, !!row.initial_import), focus: null,
+        description: x.exifInfo?.description?.trim() || null};
       const latitude = x.exifInfo?.latitude, longitude = x.exifInfo?.longitude;
       return {photo, theme: row.theme, favorite: x.isFavorite, albums: memberships.get(x.id),
         gps: typeof latitude === 'number' && typeof longitude === 'number' ? {latitude,longitude} : undefined};

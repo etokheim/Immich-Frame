@@ -425,6 +425,10 @@ body {
   padding-top: 4px;
   scrollbar-width: thin;
 }
+/* «Kommentarar» heading at the top of the thread: off by default, a theme turns it on */
+.k-thread-h {
+  display: none;
+}
 .k-thread.scrolled {
   -webkit-mask-image: linear-gradient(transparent 0, #000 14px);
   mask-image: linear-gradient(transparent 0, #000 14px);

@@ -200,6 +200,8 @@ export class ThemeRuntime implements ThemeHost {
     root.dataset.theme = id;
     this.o.stage.themes.appendChild(root);
     this.o.stage.root.dataset.tone = mod.manifest.tone;
+    // lets a theme skin engine chrome beyond the --chrome-* vars: `.k-chrome[data-chrome-theme="<id>"] …`
+    this.o.stage.chrome.dataset.chromeTheme = id;
     this.root = root;
     this.currentId = id;
     this.instance = mod.create({

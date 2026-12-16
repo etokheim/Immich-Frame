@@ -8,7 +8,7 @@ export const SCENE_KINDS: SceneKind[] = ["nye-bilete", "salong", "par", "diptyk"
 export interface PlanData {
   /** Chapter title for the masthead placard (null for generic mixes: they carry no title at all). */
   placard: { kicker: string; title: string } | null;
-  /** One frame finish for the whole chapter (calmer than mixing finishes on one wall). */
+  /** Force one frame finish for every print of the scene (default: the per-photo finish, as in the mockup). */
   frame?: "none" | "oak" | "black" | "walnut";
   /** Hero/diptych follow-up of photos from the previous scene (re-hang continuity). */
   echo?: boolean;
@@ -79,7 +79,8 @@ function placardFor(chapter: Chapter, t: PlanEnv["t"]): PlanData["placard"] {
   if (!meaningful(chapter)) return null;
   if (info.kind === "new") {
     const name = info.uploader?.name;
-    return { kicker: name ? t("chapter.todayFrom", { name }) : t("chapter.new"), title: info.album ? `«${info.album.name}»` : t("chapter.new") };
+    // mockup: «I DAG · FRÅ MARIT» over «Nye bilete»
+    return { kicker: name ? t("chapter.todayFrom", { name }) : t("chapter.today"), title: t("chapter.new") };
   }
   if (info.album) return { kicker: info.title && info.title !== info.album.name ? info.title : t("chapter.fromAlbum"), title: `«${info.album.name}»` };
   return info.title ? { kicker: info.subtitle ?? "", title: info.title } : null;
@@ -87,8 +88,7 @@ function placardFor(chapter: Chapter, t: PlanEnv["t"]): PlanData["placard"] {
 
 /** Galleriveggen's planScenes: several prints most of the time, with pairs and heroes for breathing room. */
 export function planChapter(chapter: Chapter, env: PlanEnv): ScenePlan[] {
-  const frame = frameFor(chapter);
-  return planChapterInner(chapter, env).map((p) => ({ ...p, data: { ...(p.data as PlanData), frame } }));
+  return planChapterInner(chapter, env);
 }
 
 function planChapterInner(chapter: Chapter, env: PlanEnv): ScenePlan[] {
@@ -111,7 +111,7 @@ function planChapterInner(chapter: Chapter, env: PlanEnv): ScenePlan[] {
       return out;
     }
     // 1–2 photos: hero / diptych carrying the "on this day" placard
-    const p = { kicker: env.t("chapter.onThisDay"), title: env.t("chapter.onThisDay") };
+    const p = { kicker: "", title: env.t("chapter.onThisDay") };
     return photos.length === 1 ? [plan("hovud", photos, { placard: p })] : [plan("diptyk", photos, { placard: p })];
   }
 
@@ -129,15 +129,6 @@ function planChapterInner(chapter: Chapter, env: PlanEnv): ScenePlan[] {
   }
 
   return hangs(photos, placard, rnd, max);
-}
-
-/** Frame finish per chapter: archival black for memories, light oak for fresh prints, else by id. */
-export function frameFor(chapter: Chapter): "none" | "oak" | "black" | "walnut" {
-  if (chapter.info.kind === "on_this_day") return "black";
-  if (chapter.info.kind === "new") return "oak";
-  let h = 0;
-  for (let i = 0; i < chapter.id.length; i++) h = (h * 31 + chapter.id.charCodeAt(i)) >>> 0;
-  return (["oak", "walnut", "black"] as const)[h % 3]!;
 }
 
 /** Two photos: an asymmetric pair (lead + companion), or an equal diptych when both are portraits. */

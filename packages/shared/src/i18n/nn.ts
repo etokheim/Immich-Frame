@@ -33,7 +33,7 @@ export const nn = {
   "toast.newPhotos": "{name} la til {count} nye bilete",
   "likes.you": "Du likar dette",
   "likes.youAnd": "Du og {names} likar dette",
-  "likes.others": "{names} likar dette",
+  "likes.others": "{names} likte dette",
   "activity.off": "Likarklikk og kommentarar er skrudd av for dette albumet.",
   "likes.none": "Ver den første som likar dette",
   "list.and": "{a} og {b}",
