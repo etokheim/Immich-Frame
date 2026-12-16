@@ -50,8 +50,8 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Usable width from which the clock moves from the top corner to the bottom corner. */
 const WIDE_FOOT = 600;
-/** Room left of the clock for the engine's unread badge and «Pausa» pill. */
-export const BADGE_ROOM = 190;
+/** Room left of the clock for the engine's unread badge and «Pausa» pill (both can show at once). */
+export const BADGE_ROOM = 240;
 
 export function metrics(W: number, H: number): Metrics {
   const u = clamp(Math.min(W / 1280, H / 720), 0.5, 1.3);

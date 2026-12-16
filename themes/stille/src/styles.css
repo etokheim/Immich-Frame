@@ -178,3 +178,8 @@
   text-transform: uppercase;
   color: var(--chrome-muted);
 }
+
+/* live activity: keep the toast in the left half so it never reaches the badge or the clock on narrow frames */
+.k-chrome[data-chrome-theme="stille"] .k-toast {
+  max-width: min(520px, calc(50% - 40px), calc(100% - 2 * var(--chrome-toast-left)));
+}
