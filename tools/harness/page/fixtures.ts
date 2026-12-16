@@ -199,6 +199,21 @@ export function seedActivity(): Map<string, FrameActivity[]> {
   add(act("like", P(29).id, USERS.ola, null, 600));
   add(act("comment", P(12).id, USERS.kari, "Den dagen gløymer eg aldri. Takk for at du delte!", 35));
   add(act("like", P(3).id, USERS.kari, null, 20));
+  // older likes from several people (and the frame itself) for «Likt»; older than the unread three
+  const DAY = 60 * 24;
+  add(act("like", P(7).id, USERS.kari, null, DAY * 200));
+  add(act("like", P(7).id, USERS.frame, null, DAY * 199));
+  add(act("like", P(12).id, USERS.marit, null, DAY * 3));
+  add(act("like", P(12).id, USERS.ola, null, DAY * 2));
+  add(act("like", P(12).id, USERS.frame, null, DAY * 2 - 30));
+  add(act("like", P(29).id, USERS.kari, null, DAY * 5));
+  add(act("like", P(29).id, USERS.marit, null, DAY * 4));
+  add(act("like", P(40).id, USERS.frame, null, DAY * 9));
+  add(act("like", P(40).id, USERS.kari, null, DAY * 8));
+  add(act("like", P(2).id, USERS.kari, null, DAY * 6));
+  add(act("like", P(36).id, USERS.marit, null, DAY * 12));
+  add(act("like", P(21).id, USERS.ola, null, DAY * 14));
+  add(act("comment", P(36).id, USERS.kari, "Så fin hage!", DAY * 11));
   return m;
 }
 

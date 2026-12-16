@@ -1,5 +1,15 @@
 import type {
+  AlbumList,
+  AlbumPage,
   CreateActivityRequest,
+  DisplayHiddenPhoto,
+  HistoryItem,
+  HistoryPage,
+  LikedPage,
+  LikedPerson,
+  LikedPhoto,
+  LikedSort,
+  OverviewAlbum,
   FrameActivity,
   FrameEvent,
   FrameNotification,
@@ -35,6 +45,12 @@ export class MockApi implements KioskApi {
 
   private delay<T>(v: T): Promise<T> {
     return new Promise((r) => setTimeout(() => r(structuredClone(v)), this.latencyMs));
+  }
+  /** Harness: simulate a lost connection for the overview reads (`H.api.overviewOffline = true`). */
+  overviewOffline = false;
+  private ovDelay<T>(v: T): Promise<T> {
+    if (!this.overviewOffline) return this.delay(v);
+    return new Promise((_, reject) => setTimeout(() => reject(new TypeError("Failed to fetch")), this.latencyMs));
   }
 
   config() {
@@ -109,7 +125,7 @@ export class MockApi implements KioskApi {
   recent(limit: number): Promise<RecentPage> {
     this.calls.push(`recent:${limit}`);
     const ordered = [...photos.filter((p) => p.isNew), ...photos.filter((p) => !p.isNew).reverse()];
-    return this.delay({ photos: ordered.slice(0, limit).map((p) => this.overviewPhoto(p)) });
+    return this.ovDelay({ photos: ordered.slice(0, limit).map((p) => this.overviewPhoto(p)) });
   }
 
   timeline(cursor: string | null, limit: number, year?: number | null): Promise<TimelinePage> {
@@ -127,7 +143,95 @@ export class MockApi implements KioskApi {
       }
       out.years = [...years].map(([y, count]) => ({ year: y, count }));
     }
-    return this.delay(out);
+    return this.ovDelay(out);
+  }
+
+  /** Photos hidden from the frame (two seeded: one from the display, one from the admin). */
+  hiddenList: DisplayHiddenPhoto[] = [
+    { assetId: photos[50]!.id, hiddenAt: new Date(new Date(TODAY).getTime() - 3 * 86400000).toISOString(), source: "display", takenAt: photos[50]!.takenAt, albumName: photos[50]!.albumName, thumb: photos[50]!.src, thumbhash: null },
+    { assetId: photos[53]!.id, hiddenAt: new Date(new Date(TODAY).getTime() - 20 * 86400000).toISOString(), source: "admin", takenAt: photos[53]!.takenAt, albumName: photos[53]!.albumName, thumb: photos[53]!.src, thumbhash: null },
+  ];
+
+  private albumCard(id: string): OverviewAlbum | null {
+    const list = photos.filter((p) => p.albumId === id);
+    if (!list.length) return null;
+    const cover = [...list].sort((a, b) => ((a.takenAt ?? "") < (b.takenAt ?? "") ? 1 : -1))[0]!;
+    const shared = list.map((p) => this.overviewPhoto(p).sharedAt).filter(Boolean).sort().reverse()[0] ?? null;
+    return { id, name: list[0]!.albumName, count: list.length, cover: { id: cover.id, thumb: cover.src, thumbhash: null, width: cover.width, height: cover.height }, latestSharedAt: shared };
+  }
+
+  albums(): Promise<AlbumList> {
+    this.calls.push("albums");
+    const ids = [...new Set(photos.map((p) => p.albumId))];
+    const albums = ids.map((id) => this.albumCard(id)!).sort((a, b) => a.name.localeCompare(b.name, "nn"));
+    return this.ovDelay({ albums });
+  }
+
+  album(id: string, cursor: string | null, limit: number): Promise<AlbumPage> {
+    this.calls.push(`album:${id}:${cursor ?? ""}`);
+    const list = photos.filter((p) => p.albumId === id).sort((a, b) => ((a.takenAt ?? "") < (b.takenAt ?? "") ? 1 : (a.takenAt ?? "") > (b.takenAt ?? "") ? -1 : a.id.localeCompare(b.id)));
+    const start = cursor ? Number(cursor) : 0;
+    const out: AlbumPage = { photos: list.slice(start, start + limit).map((p) => this.overviewPhoto(p)), nextCursor: start + limit < list.length ? String(start + limit) : null };
+    if (!cursor) out.album = this.albumCard(id) ?? undefined;
+    return this.ovDelay(out);
+  }
+
+  liked(who: string, sort: LikedSort, cursor: string | null, limit: number): Promise<LikedPage> {
+    this.calls.push(`liked:${who}:${sort}:${cursor ?? ""}`);
+    const people = new Map<string, LikedPerson>();
+    const items: LikedPhoto[] = [];
+    for (const [assetId, list] of this.store) {
+      const p = photos.find((x) => x.id === assetId);
+      if (!p || this.hiddenList.some((h) => h.assetId === assetId)) continue;
+      const likes = list.filter((a) => a.type === "like").sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+      if (!likes.length) continue;
+      for (const l of likes) {
+        const e = people.get(l.user.id) ?? { id: l.user.id, name: l.user.name, count: 0, isMine: l.isMine };
+        e.count++;
+        people.set(l.user.id, e);
+      }
+      const match = who === "all" ? likes : likes.filter((l) => (who === "mine" ? l.isMine : l.user.id === who));
+      if (!match.length) continue;
+      items.push({ ...this.overviewPhoto(p), likes: likes.length, likedAt: match[0]!.createdAt, likedBy: likes.slice(0, 4).map((l) => ({ id: l.user.id, name: l.user.name, isMine: l.isMine })) });
+    }
+    items.sort((a, b) => (sort === "most" ? b.likes - a.likes : 0) || (a.likedAt < b.likedAt ? 1 : a.likedAt > b.likedAt ? -1 : a.id.localeCompare(b.id)));
+    const start = cursor ? Number(cursor) : 0;
+    const out: LikedPage = { photos: items.slice(start, start + limit), nextCursor: start + limit < items.length ? String(start + limit) : null };
+    if (!cursor) out.people = [...people.values()].sort((a, b) => Number(b.isMine) - Number(a.isMine) || b.count - a.count || a.name.localeCompare(b.name, "nn"));
+    return this.ovDelay(out);
+  }
+
+  history(cursor: string | null, limit: number): Promise<HistoryPage> {
+    this.calls.push(`history:${cursor ?? ""}`);
+    const rows = this.notificationRows();
+    const items: HistoryItem[] = rows.map((a, i) => ({
+      kind: a.type,
+      seq: i + 1,
+      id: a.id,
+      comment: a.comment,
+      createdAt: a.createdAt,
+      user: a.user,
+      photo: this.overviewPhoto(photos.find((p) => p.id === a.assetId) ?? photos[0]!),
+      unread: i + 1 > this.seenSeq,
+    }));
+    const fresh = photos.filter((p) => p.isNew).map((p) => this.overviewPhoto(p));
+    items.push({ kind: "share", id: "share-marit", createdAt: fresh[0]!.sharedAt!, user: USERS.marit, count: fresh.length, albumName: fresh[0]!.albumName, photos: fresh.slice(0, 4) });
+    const older = [photos[9]!, photos[11]!, photos[13]!].map((p) => this.overviewPhoto(p));
+    items.push({ kind: "share", id: "share-ola", createdAt: new Date(new Date(TODAY).getTime() - 2 * 86400000 - 3600000).toISOString(), user: USERS.ola, count: 3, albumName: null, photos: older });
+    items.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : a.id.localeCompare(b.id)));
+    const start = cursor ? Number(cursor) : 0;
+    return this.ovDelay({ items: items.slice(start, start + limit), nextCursor: start + limit < items.length ? String(start + limit) : null });
+  }
+
+  hidden(): Promise<DisplayHiddenPhoto[]> {
+    this.calls.push("hidden");
+    return this.ovDelay(this.hiddenList);
+  }
+
+  async unhide(id: string): Promise<void> {
+    this.calls.push(`unhide:${id}`);
+    this.hiddenList = this.hiddenList.filter((h) => h.assetId !== id);
+    await this.delay(undefined);
   }
 
   /** Likes/comments by others in arrival order (seq = index + 1), like the server's notifications table. */

@@ -81,7 +81,7 @@ export interface ServicesDeps {
   now: () => Date;
   activity: (photo: FramePhoto) => Promise<ActivitySummary | null>;
   notifications?: () => NotificationState;
-  openOverview?: (section?: "varsel") => void;
+  openOverview?: (section?: "nytt" | "album" | "likt" | "varsel" | "skjulte") => void;
 }
 
 export function createServices(d: ServicesDeps): EngineServices {

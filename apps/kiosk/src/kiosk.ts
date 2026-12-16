@@ -12,7 +12,7 @@ import { FocusHost } from "./engine/focus.js";
 import { forgetOfflinePhotos } from "./engine/offline.js";
 import { NavHost } from "./engine/nav.js";
 import { NotificationModel } from "./engine/notifications.js";
-import { OverviewHost } from "./engine/overview.js";
+import { OverviewHost, type OverviewTab } from "./engine/overview.js";
 import { ImageCache, type ImageLoader } from "./engine/images.js";
 import { createMotion } from "./engine/motion.js";
 import { createServices, createStage, ThemeRuntime } from "./engine/stage.js";
@@ -258,8 +258,8 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       try {
         await o.api.hidePhoto(id);
         if (focus.photoId === id) void focus.close(true);
-        if (overview.isOpen) await overview.close();
-        applyHidden([id], true);
+        // hidden from the overview: stay there (it drops the photo); from the wall: move on
+        applyHidden([id], !overview.isOpen);
       } finally {
         hiding.delete(id);
       }
@@ -275,11 +275,15 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       delete stage.root.dataset.focus;
       director.resume("focus");
       toasts.suspend(overview.isOpen);
+      overview.focusClosed();
       nav.refresh();
     },
     elementFor: (id) =>
       overview.isOpen ? overview.elementFor(id) : (director.current?.scene.photoElements().find((p) => p.photo.id === id)?.el ?? null),
-    onActivityChanged: (id) => summaries.delete(id),
+    onActivityChanged: (id) => {
+      summaries.delete(id);
+      overview.activityChanged();
+    },
     onError: (msg) => toasts.show({ html: escapeHtml(msg), durationMs: 4000 }),
   });
 
@@ -305,11 +309,14 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     openPhoto: (photo, el) => void focus.open(photo, el),
     isFocusOpen: () => focus.isOpen,
     closeFocus: () => focus.close(),
+    // per-device settings slot (decision 0020): pass a handler here to show the gear button
+    openSettings: undefined,
+    // a photo shown again needs nothing here: the server includes it in the next programme page
   });
   // interaction inside focus mode keeps an overview underneath it awake
   focus.el.addEventListener("pointerdown", () => overview.touch(), { passive: true });
   focus.el.addEventListener("keydown", () => overview.touch());
-  const openOverview = (section?: "varsel") => {
+  const openOverview = (section?: OverviewTab) => {
     if (focus.isOpen) return;
     nav.hide(true);
     void overview.open(section);

@@ -347,6 +347,7 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-fg": "#f3eadb",
         "--chrome-muted": "#c3b7a2",
         "--chrome-accent": "#d8b46e",
+        "--chrome-on-accent": "#16221c",
         "--chrome-like": "#e0574a",
         "--chrome-radius": "8px",
         "--chrome-control-radius": "999px",

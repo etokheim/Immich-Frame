@@ -512,33 +512,64 @@ for (const vp of viewports) {
     s1 = await until((v) => !v.paused.includes("control"), 3000);
     step("play resumes", !s1.paused.includes("control") && s1.control.join() === "pause,resume", s1);
 
-    // home -> overview; the list on screen is marked seen
+    // home -> overview (decision 0020: tabs Nytt · Album · Likt · Varsel · Skjulte)
     await sleep(300);
     await tpage.tap(".k-nav-home");
     s1 = await until((v) => v.overview && v.paused.includes("overview"), 3000);
     step("home opens the overview and pauses the slideshow", s1.overview && s1.paused.includes("overview") && !s1.controls, s1);
-    await tpage.waitForFunction(() => document.querySelectorAll(".k-ov-strip [data-id] img").length > 0 && document.querySelectorAll(".k-ov-cell").length > 0, null, { timeout: 8000 }).catch(() => {});
+    await tpage.waitForFunction(() => document.querySelectorAll(".k-ov-strip [data-id] img").length > 0 && document.querySelectorAll('[data-panel="nytt"] .k-ov-cell').length > 0, null, { timeout: 8000 }).catch(() => {});
     await sleep(1200);
-    s1 = await until((v) => v.unread === 0 && v.seen > 0, 4000);
+    // touch targets, label clipping and text size in the visible overview chrome
+    const ovAudit = () =>
+      tpage.evaluate(() => {
+        const root = document.querySelector(".k-ov");
+        const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.closest("[hidden]"); };
+        const small = [], clipped = [], tiny = [];
+        for (const b of root.querySelectorAll("button")) {
+          if (!vis(b)) continue;
+          const r = b.getBoundingClientRect();
+          if (r.height < 44 || r.width < 44) small.push(`${b.className}:${Math.round(r.width)}x${Math.round(r.height)}`);
+        }
+        for (const el of root.querySelectorAll(".k-ov-tab span, .k-ov-chip span, .k-ov-segb, .k-ov-back span, .k-ov-title, .k-ov-aname, .k-ov-acount, .k-ov-hdate, .k-ov-unhide")) {
+          if (!vis(el)) continue;
+          if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2) clipped.push(`${el.className || el.tagName}:${el.textContent.trim().slice(0, 24)}`);
+        }
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const el = n.parentElement;
+          if (!n.textContent.trim() || !el || !vis(el) || el.closest("[aria-hidden=true]")) continue;
+          const fs = parseFloat(getComputedStyle(el).fontSize);
+          if (fs < 15) tiny.push(`${el.className || el.tagName}:${fs}`);
+        }
+        const tabs = root.querySelector(".k-ov-tabs");
+        const sr = root.querySelector(".k-ov-scroll").getBoundingClientRect();
+        return { small: [...new Set(small)], clipped: [...new Set(clipped)], tiny: [...new Set(tiny)], tabsFit: tabs.scrollWidth <= tabs.clientWidth + 1, contentHeight: Math.round(sr.height) };
+      });
+    const audits = {};
+    const audit = async (name) => {
+      const a = await ovAudit();
+      audits[name] = a;
+      step(`overview ${name}: targets ≥44 px, no clipped labels, text ≥15 px, tabs fit`, !a.small.length && !a.clipped.length && !a.tiny.length && a.tabsFit, a);
+    };
+    const tab = async (id, wait) => {
+      await tpage.tap(`.k-ov-tab[data-tab="${id}"]`);
+      if (wait) await tpage.waitForFunction((sel) => [...document.querySelectorAll(sel)].some((e) => e.getBoundingClientRect().width > 0), wait, { timeout: 8000 }).catch(() => {});
+      await sleep(700);
+    };
     const ov = await tpage.evaluate(() => ({
+      tabs: [...document.querySelectorAll(".k-ov-tab")].map((b) => b.dataset.tab).join(","),
+      active: document.querySelector('.k-ov-tab[aria-selected="true"]')?.dataset.tab,
       recent: document.querySelectorAll(".k-ov-strip [data-id]").length,
-      notes: document.querySelectorAll(".k-ov-noteb").length,
-      unreadMarked: document.querySelectorAll(".k-ov-noteb.unread").length,
-      cells: document.querySelectorAll(".k-ov-cell").length,
+      cells: document.querySelectorAll('[data-panel="nytt"] .k-ov-cell').length,
       months: document.querySelectorAll(".k-ov-month").length,
       years: document.querySelectorAll(".k-ov-year").length,
       thumbsLazy: [...document.querySelectorAll(".k-ov-cell img")].every((i) => i.getAttribute("loading") === "lazy"),
     }));
-    step("overview lists recent shares, notifications and a month timeline", ov.recent > 0 && ov.notes > 0 && ov.cells > 0 && ov.months > 1 && ov.thumbsLazy, ov);
-    step("opening the list marks notifications seen (badge cleared, items still flagged)", s1.unread === 0 && s1.seen >= 17 && ov.unreadMarked === 3, { unread: s1.unread, seen: s1.seen, unreadMarked: ov.unreadMarked });
+    step("overview opens on «Nytt»: recent shares and a month timeline", ov.tabs === "nytt,album,likt,varsel,skjulte" && ov.active === "nytt" && ov.recent > 0 && ov.cells > 0 && ov.months > 1 && ov.thumbsLazy, ov);
+    s1 = await st();
+    step("«Nytt» does not mark notifications seen (only «Varsel» does)", s1.unread === 3, { unread: s1.unread });
+    await audit("nytt");
     await shot("overview-top");
-    await tpage.evaluate(() => {
-      const sc = document.querySelector(".k-ov-scroll");
-      const sec = document.querySelector('[data-sec="varsel"]');
-      sc.scrollTop = sec.offsetTop - 8;
-    });
-    await sleep(500);
-    await shot("overview-varsel");
     await tpage.evaluate(() => {
       const sc = document.querySelector(".k-ov-scroll");
       const sec = document.querySelector('[data-sec="timeline"]');
@@ -555,10 +586,84 @@ for (const vp of viewports) {
       step("year jump starts the timeline at that year", first.includes(yr) || Number(first.match(/\d{4}/)?.[0]) <= Number(yr), { yr, first });
       await shot("overview-year");
     }
-    // a photo opens focus mode on top; closing it returns to the overview
-    await tpage.evaluate(() => document.querySelector(".k-ov-cell")?.scrollIntoView({ block: "center" }));
+    // Album: cards, then one album's photos
+    await tab("album", ".k-ov-album img");
+    const albums = await tpage.evaluate(() => [...document.querySelectorAll(".k-ov-album")].map((a) => a.querySelector(".k-ov-aname").textContent));
+    step("«Album» lists the frame's albums with covers", albums.length >= 3, albums);
+    await audit("album");
+    await shot("overview-album");
+    await tpage.tap(".k-ov-album");
+    await tpage.waitForFunction(() => document.querySelectorAll('[data-k="album-grid"] .k-ov-cell img').length > 0, null, { timeout: 8000 }).catch(() => {});
+    await sleep(700);
+    const inAlbum = await tpage.evaluate(() => ({ title: document.querySelector('[data-k="album-title"]').textContent, cells: document.querySelectorAll('[data-k="album-grid"] .k-ov-cell').length }));
+    step("an album opens its photos", inAlbum.cells > 0 && inAlbum.title.length > 0, inAlbum);
+    await audit("album-open");
+    await shot("overview-album-open");
+    // Likt: everyone's likes, newest first; then most liked; then one person and the frame's own
+    await tab("likt", '[data-k="liked"] .k-ov-cell img');
+    const liked = async () => tpage.evaluate(() => ({
+      n: [...document.querySelectorAll('[data-k="liked"] .k-ov-likes span')].map((e) => Number(e.textContent)),
+      chips: [...document.querySelectorAll('[data-k="who"] [data-who]')].map((b) => b.dataset.who),
+    }));
+    let lk = await liked();
+    step("«Likt» shows liked photos with counts and a person filter", lk.n.length >= 6 && lk.chips.length >= 5, lk);
+    await audit("likt");
+    await shot("overview-likt");
+    await tpage.tap('.k-ov-segb[data-sort="most"]');
+    await sleep(900);
+    lk = await liked();
+    step("«Mest likt» sorts by like count", lk.n.length > 1 && lk.n.every((v, i) => i === 0 || lk.n[i - 1] >= v) && lk.n[0] >= 3, lk.n);
+    await shot("overview-likt-most");
+    await tpage.tap('[data-who="mine"]');
+    await sleep(900);
+    lk = await liked();
+    const mineCount = lk.n.length;
+    step("«Mine» shows the frame's own likes", mineCount === 3, lk.n);
+    await tpage.tap('[data-who="u-kari"]');
+    await sleep(900);
+    lk = await liked();
+    step("a person chip filters to that person's likes", lk.n.length >= 3 && lk.n.length !== mineCount, lk.n);
+    await shot("overview-likt-person");
+    await tpage.tap('[data-who="all"]');
+    await sleep(600);
+    // Varsel: likes, comments and new shares; showing it marks the frame's notifications seen
+    await tab("varsel", ".k-ov-noteb");
+    await sleep(800);
+    s1 = await until((v) => v.unread === 0 && v.seen > 0, 4000);
+    const notes = await tpage.evaluate(() => ({
+      items: document.querySelectorAll(".k-ov-noteb").length,
+      shares: document.querySelectorAll('.k-ov-noteb[data-kind="share"]').length,
+      unreadMarked: document.querySelectorAll(".k-ov-noteb.unread").length,
+    }));
+    step("«Varsel» lists likes, comments and new shares", notes.items >= 10 && notes.shares >= 1, notes);
+    step("opening «Varsel» marks notifications seen (badge cleared, items still flagged)", s1.unread === 0 && s1.seen >= 17 && notes.unreadMarked === 3, { unread: s1.unread, seen: s1.seen, unreadMarked: notes.unreadMarked });
+    await audit("varsel");
+    await shot("overview-varsel");
+    // Skjulte: veiled until asked; «Vis igjen» puts a photo back
+    await tab("skjulte", ".k-ov-hid");
+    const hid0 = await tpage.evaluate(() => ({ rows: document.querySelectorAll(".k-ov-hid").length, imgs: document.querySelectorAll(".k-ov-hid img").length }));
+    step("«Skjulte» lists hidden photos, veiled until asked", hid0.rows === 2 && hid0.imgs === 0, hid0);
+    await audit("skjulte");
+    await shot("overview-skjulte");
+    await tpage.tap('[data-a="reveal"]');
+    await sleep(700);
+    await shot("overview-skjulte-revealed");
+    await tpage.tap('[data-a="reveal"]');
     await sleep(300);
-    await tpage.tap(".k-ov-cell");
+    const veil = await tpage.evaluate(() => ({ imgs: document.querySelectorAll(".k-ov-hid img").length, toggle: !!document.querySelector('[data-a="reveal"]')?.offsetParent }));
+    step("«Skjulte» can veil the photos again", veil.imgs === 0 && veil.toggle, veil);
+    await tpage.tap('[data-a="reveal"]');
+    await sleep(300);
+    await tpage.tap(".k-ov-unhide");
+    await tpage.waitForFunction(() => document.querySelectorAll(".k-ov-hid").length === 1, null, { timeout: 4000 }).catch(() => {});
+    const hid1 = await tpage.evaluate(() => ({ rows: document.querySelectorAll(".k-ov-hid").length, calls: window.H.api.calls.filter((c) => c.startsWith("unhide:")).length }));
+    step("«Vis igjen» shows a photo on the frame again", hid1.rows === 1 && hid1.calls === 1, hid1);
+    rec.overviewAudit = audits;
+    await tab("nytt", '[data-panel="nytt"] .k-ov-cell');
+    // a photo opens focus mode on top; closing it returns to the overview
+    await tpage.evaluate(() => document.querySelector('[data-panel="nytt"] .k-ov-cell')?.scrollIntoView({ block: "center" }));
+    await sleep(300);
+    await tpage.tap('[data-panel="nytt"] .k-ov-cell');
     s1 = await until((v) => v.focus, 4000);
     await sleep(1300);
     step("timeline photo opens focus mode over the overview", s1.focus && s1.overview, s1);
@@ -581,6 +686,34 @@ for (const vp of viewports) {
     step("the badge opens the overview at Varsel and clears it", s1.overview && s1.unread === 0, s1);
     await sleep(700);
     await shot("overview-from-badge");
+    // offline: a refetch that fails shows the last first page of the same query with a note; another
+    // query (a person not loaded before) shows an error with «Prøv igjen», which recovers once online
+    await tpage.evaluate(() => (window.H.api.overviewOffline = true));
+    await tpage.tap('[data-tab="varsel"]');
+    await tpage.waitForFunction(() => !!document.querySelector('[data-panel="varsel"] .k-ov-offbar:not([hidden]) [data-a="retry"]'), null, { timeout: 4000 }).catch(() => {});
+    await sleep(300);
+    const offV = await tpage.evaluate(() => {
+      const bar = document.querySelector('[data-panel="varsel"] .k-ov-offbar:not([hidden])');
+      const first = document.querySelector(".k-ov-noteb");
+      return { items: document.querySelectorAll(".k-ov-noteb").length, note: bar?.querySelector(".k-ov-note")?.textContent ?? "", above: !!bar && !!first && bar.getBoundingClientRect().bottom <= first.getBoundingClientRect().top };
+    });
+    step("offline «Varsel» keeps the last list with a note and a retry above it", offV.items >= 10 && /samband/i.test(offV.note) && offV.above, offV);
+    await audit("offline-varsel");
+    await shot("overview-offline-varsel");
+    await tab("likt", '[data-k="liked"] .k-ov-cell img');
+    const other = await tpage.evaluate(() => [...document.querySelectorAll('[data-k="who"] [data-who]')].map((b) => b.dataset.who).find((w) => !["all", "mine", "u-kari"].includes(w)));
+    await tpage.tap(`[data-who="${other}"]`);
+    await tpage.waitForFunction(() => !!document.querySelector('[data-k="liked-sentinel"] [data-a="retry"]'), null, { timeout: 4000 }).catch(() => {});
+    await sleep(300);
+    const offL = await tpage.evaluate(() => ({ cells: document.querySelectorAll('[data-k="liked"] .k-ov-cell').length, retry: !!document.querySelector('[data-k="liked-sentinel"] [data-a="retry"]') }));
+    step("offline, a filter not loaded before shows an error (not another filter's photos)", offL.cells === 0 && offL.retry, { other, ...offL });
+    await audit("offline-likt");
+    await shot("overview-offline-likt");
+    await tpage.evaluate(() => (window.H.api.overviewOffline = false));
+    await tpage.tap('[data-k="liked-sentinel"] [data-a="retry"]');
+    await tpage.waitForFunction(() => document.querySelectorAll('[data-k="liked"] .k-ov-cell').length > 0, null, { timeout: 4000 }).catch(() => {});
+    const onL = await tpage.evaluate(() => document.querySelectorAll('[data-k="liked"] .k-ov-cell').length);
+    step("«Prøv igjen» loads the list once online", onL > 0, onL);
     await tpage.keyboard.press("Escape");
     await until((v) => !v.overview, 3000);
     // idle return: the overview goes back to the slideshow by itself (2 min in production; 2.5 s here)

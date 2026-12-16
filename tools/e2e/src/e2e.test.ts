@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { ControlState, FrameActivity, NotificationList, ProgrammePage, ProgrammePreview } from '@frame/shared';
-import { MARIT, OLA } from '@frame/fake-immich';
+import { KARI, MARIT, OLA } from '@frame/fake-immich';
 import { activityPollMs, provision, type Fixture } from './fixture.js';
 
 const live = process.env.FRAME_E2E_LIVE === '1';
@@ -290,6 +290,17 @@ async function navigation(page: Page) {
   assert.equal((await seen).status(), 204);
   assert.equal(await unread(), 0, 'opening the list marks notifications seen');
   assert.equal(await page.locator('.k-badge:not([hidden])').count(), 0);
+  assert.equal(await ov.locator('.k-ov-tab[aria-selected="true"]').getAttribute('data-tab'),'varsel');
+  // «Album»: the frame's album with a cover; opening it lists its photos
+  await ov.getByRole('tab',{name:'Album'}).tap();
+  await ov.locator('.k-ov-album img').first().waitFor();
+  await ov.locator('.k-ov-album').first().tap();
+  await ov.locator('[data-k="album-grid"] .k-ov-cell img').first().waitFor();
+  // «Likt»: renders (liked photos or the empty note) with its filters
+  await ov.getByRole('tab',{name:'Likt'}).tap();
+  await ov.locator('[data-who="all"][aria-pressed="true"]').waitFor();
+  await ov.locator('[data-k="liked"] .k-ov-cell, [data-k="liked-sentinel"] .k-ov-note').first().waitFor();
+  await ov.getByRole('tab',{name:'Nytt'}).tap();
   await ov.locator('.k-ov-strip [data-id] img').first().waitFor();
   const recent = await ov.locator('.k-ov-strip [data-id]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.id));
   assert.ok(recent.length >= 2);
@@ -356,6 +367,29 @@ if (!live) test('fake Immich: confirm hiding a display photo; preview cannot hid
     assert.deepEqual(mutations,[`${path}/hide`]);
     const rows = await fixture.call<{assetId: string; source: string}[]>(`/api/frames/${fixture.frame.id}/hidden`,200);
     assert.ok(rows.some(row => row.assetId === id && row.source === 'display'));
+    // the overview's «Skjulte» tab lists it (veiled until asked) and shows it on the frame again
+    await page.mouse.move(300,300); await page.mouse.move(320,320);
+    await page.locator('.k-nav-home').click();
+    const ov = page.locator('.k-ov');
+    await ov.getByRole('tab',{name:'Skjulte'}).click();
+    const row = ov.locator(`.k-ov-hid[data-asset="${id}"]`);
+    await row.waitFor();
+    assert.equal(await row.locator('img').count(),0);
+    await ov.getByRole('button',{name:'Sjå bileta'}).click();
+    await page.waitForFunction(asset => { const i = document.querySelector<HTMLImageElement>(`.k-ov-hid[data-asset="${CSS.escape(asset)}"] img`); return !!i && i.complete && i.naturalWidth > 0; }, id);
+    await pageMutation(page,'DELETE',`${fixture.kiosk}/hidden/${encodeURIComponent(id)}`,204,() => row.getByRole('button',{name:/^Vis biletet frå .* på ramma igjen$/}).click());
+    await row.waitFor({state:'detached'});
+    const after = await fixture.call<{assetId: string}[]>(`/api/frames/${fixture.frame.id}/hidden`,200);
+    assert.ok(!after.some(r => r.assetId === id));
+    // likes from several people (seeded in fake Immich, mirrored by the poller): «Mest likt» and a person filter
+    await fixture.fakeAdmin!('/__fake/seed-social',201,'POST');
+    await page.waitForTimeout(activityPollMs * 3);
+    await ov.getByRole('tab',{name:'Likt'}).click();
+    await ov.locator(`[data-who="${KARI}"]`).waitFor({timeout:activityPollMs * 6});
+    await ov.locator('.k-ov-segb[data-sort="most"]').click();
+    await page.waitForFunction(() => Number(document.querySelector('[data-k="liked"] .k-ov-likes span')?.textContent) >= 4);
+    await ov.locator(`[data-who="${KARI}"]`).click();
+    await page.waitForFunction(() => document.querySelector(`[data-who][aria-pressed="true"]`)?.textContent?.includes('Kari') && document.querySelectorAll('[data-k="liked"] .k-ov-cell').length === 3);
   });
 });
 
