@@ -175,6 +175,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     forcedTheme: () => ctl.forcedTheme,
     eveningTheme: () => (evening ? config.settings.evening.themeId : null),
     gl,
+    now: () => clock.now(),
   });
 
   const toasts = new ToastHost(stage.chrome, stage.root, motion);

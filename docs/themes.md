@@ -174,3 +174,15 @@ before calling a theme done. A real-device check on the Surface Pro 2 is require
 | `kjokkenbordet` | main (light) | dom | Phase 5 |
 | `lysbilete` | chapter (vintage affinity) | dom | Phase 5 |
 | `stille` | main (calm, minimal motion) | dom | Phase 5 |
+| `jul` | main (dark) + content match `occasion: christmas` | dom | Phase 5 |
+| `bursdag` | main (light) + content match `birthday` | dom | Phase 5 |
+
+## Content matching
+With «Tilpass tema til bileta» (`settings.matchContent`) on, `ThemeRuntime.select` hands a chapter to the
+theme made for it (`apps/kiosk/src/engine/affinity.ts`). Precedence: album override → HA `theme` command →
+content match → evening theme → main theme. Only a theme whose affinity scores ≥ 0.95 for the chapter (and
+higher than the main theme's own) takes over, so generic affinities never steal chapters from the owner's
+choice; in the evening only a `tone: "dark"` match takes over. Hand-offs happen at chapter boundaries and at
+most once per 4 minutes; a run of matching chapters stays in the matched theme, and the next chapter goes
+back to the main theme. Declare an affinity with every condition it needs (`collection`, `occasion`,
+`takenBefore`); all named conditions must hold.
