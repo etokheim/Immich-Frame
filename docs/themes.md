@@ -90,14 +90,17 @@ themes/<id>/
   - Style the focus panel and toasts through `chromeVars()`:
     `--chrome-bg`, `--chrome-fg`, `--chrome-muted`, `--chrome-accent`, `--chrome-radius`,
     `--chrome-font`, `--chrome-font-display`, `--chrome-shadow`, and optionally `--chrome-like` (heart
-    colour), `--chrome-scrim` (focus backdrop, any CSS background), `--chrome-line`, `--chrome-field`
+    colour), `--chrome-danger` (the destructive «Skjul frå ramma» item and its confirm button; defaults to
+    `--chrome-like`), `--chrome-scrim` (focus backdrop, any CSS background), `--chrome-line`, `--chrome-field`
     (inputs/buttons), `--chrome-chip`, `--chrome-toast-top` / `--chrome-toast-left` (toast position).
     The engine re-reads `chromeVars()` after every resize and after every scene enters, so a var may
     follow the current scene (Kino places its badge per scene). `--chrome-panel-max` (px, default 560) caps the
     landscape side panel's width; `--chrome-sheet-inset` (px, default 0) floats the portrait/small-frame
     bottom sheet as an inset card. On frames under 640 px tall the sheet is sized for one comment and grows
     only when the newest comment would not fit whole; near-square small frames put a tall photo beside a
-    slim side panel (`.k-panel.slim`) when that makes it clearly larger.
+    slim side panel (`.k-panel.slim`) when that makes it clearly larger. Lukk sits at the top right and
+    the liker summary sits beside or just below Lik. The ⋯ button (`.k-more-b`) stays with the photo actions,
+    including in tight sheets, and opens «Skjul frå ramma» (`.k-menu`) before confirmation.
   - Beyond the vars, the chrome root carries `data-chrome-theme="<id>"` of the active theme, so a theme
     can skin engine chrome in its own CSS (`.k-chrome[data-chrome-theme="<id>"] .k-chip { … }`), e.g. the
     «Kommentarar» heading `.k-thread-h` (hidden by default). Keep such rules visual; the markup and
@@ -165,9 +168,10 @@ captures, for each decision 0006 viewport:
 - GL themes only: WebGL context loss (DOM takes over, playback continues), restore (GL again), and a
   browser without WebGL (DOM fallback);
 - a focus-mode e2e against the mock (like/unlike only our own like, typed comment, quick reply, live
-  comment, Lukk/Esc/tap-outside, pause/resume);
+  comment, ⋯ menu and hide confirmation, Lukk/Esc/tap-outside, pause/resume); `--only-focus` runs just
+  this step and captures the open sheet, menu and confirmation with action fit checks;
 - a navigation step on a touch screen: badge beside the clock, tap-to-reveal and auto-hide, swipe
-  next/previous, a mouse drag, arrow keys, tap-to-focus, the shared pause and «Pausa» pill, the overview
+  next/previous, a mouse drag, arrow keys, tap-to-focus, the per-display pause and «Pausa» pill, the overview
   (sections, seen marking, year jump, focus on top, the badge opening «Varsel», idle return), with chrome
   checks (targets ≥ 44 px, text ≥ 15.5 px, no sideways overflow, badge clear of the clock). `--only-nav`
   runs just this step;

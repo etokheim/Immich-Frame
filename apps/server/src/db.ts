@@ -32,7 +32,11 @@ export const albumIncluded = (mode: AlbumMode, a: Pick<Album, 'visible' | 'exclu
 export const included = (fa: string) =>
   `(${fa}.visible=1 AND CASE (SELECT album_mode FROM frames WHERE id=${fa}.frame_id) WHEN 'selected' THEN ${fa}.selected=1 ELSE ${fa}.excluded=0 END)`;
 const notHidden = (a: string) => `NOT EXISTS (SELECT 1 FROM hidden_assets h WHERE h.frame_id=${a}.frame_id AND h.asset_id=${a}.id)`;
-export const overridesOf = (f: Frame): FrameOverrides => ({...DEFAULT_FRAME_OVERRIDES,...JSON.parse(f.control_overrides)});
+/** Stored overrides; a `paused` flag written before pause became per display (decision 0012) is dropped. */
+export const overridesOf = (f: Frame): FrameOverrides => {
+  const {evening,theme,dim} = {...DEFAULT_FRAME_OVERRIDES,...JSON.parse(f.control_overrides) as Partial<FrameOverrides>};
+  return {evening,theme,dim};
+};
 
 const migrations = [
   `CREATE TABLE users(id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','user')));

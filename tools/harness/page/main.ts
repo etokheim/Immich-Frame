@@ -229,7 +229,6 @@ const H = {
       paused: kiosk!.director.pauseReasons,
       unread: kiosk!.notifications.unread,
       seen: api!.seenSeq,
-      control: api!.controlLog.map((c) => c.cmd),
       canGoBack: kiosk!.director.canGoBack,
       info: H.info(),
     };

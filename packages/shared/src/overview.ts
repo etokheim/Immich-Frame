@@ -65,11 +65,3 @@ export interface NotificationList {
 export interface MarkSeenRequest {
   upTo: number;
 }
-
-/**
- * POST /api/f/{token}/control — the kiosk's own pause button. Same persisted state as the Home Assistant
- * `pause`/`resume` commands; fanned out to every display of the frame over SSE.
- */
-export interface KioskControlRequest {
-  cmd: "pause" | "resume";
-}

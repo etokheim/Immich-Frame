@@ -181,7 +181,6 @@ it('validates every control command, broadcasts to both displays, and persists o
   const connect = async (x: typeof f) => nextEvent(await call(`${x.kiosk}/events`,200));
   const [first,second,unrelated] = await Promise.all([connect(f),connect(f),connect(other)]);
   const cases: [ControlCommand, Partial<FrameOverrides>][] = [
-    [{cmd:'pause'},{paused:true}], [{cmd:'resume'},{paused:false}], [{cmd:'pause'},{paused:true}],
     [{cmd:'evening',value:true},{evening:true}], [{cmd:'evening',value:null},{evening:null}], [{cmd:'evening',value:false},{evening:false}],
     [{cmd:'theme',value:'galleriveggen'},{theme:'galleriveggen'}], [{cmd:'theme',value:null},{theme:null}], [{cmd:'theme',value:'stille'},{theme:'stille'}],
     [{cmd:'theme',value:'lysbilete'},{theme:'lysbilete'}], [{cmd:'theme',value:'kjokkenbordet'},{theme:'kjokkenbordet'}],
@@ -189,7 +188,8 @@ it('validates every control command, broadcasts to both displays, and persists o
     [{cmd:'next'},{}], [{cmd:'show_new'},{}], [{cmd:'reload'},{}],
   ];
   try {
-    for (const invalid of [null, {cmd:'stop'}, {cmd:'next',value:null}, {cmd:'evening',value:'on'}, {cmd:'evening'},
+    // pause is per display (decision 0012): the old frame-wide pause/resume commands are rejected
+    for (const invalid of [null, {cmd:'stop'}, {cmd:'pause'}, {cmd:'resume'}, {cmd:'next',value:null}, {cmd:'evening',value:'on'}, {cmd:'evening'},
       {cmd:'theme',value:3}, {cmd:'theme',value:'not-a-theme'}, {cmd:'dim',value:-0.1}, {cmd:'dim',value:1.1}, {cmd:'dim',value:'0.3'}]) {
       expect(await (await post(invalid,400)).json()).toEqual({error:'invalid_request'});
     }
@@ -211,20 +211,20 @@ it('validates every control command, broadcasts to both displays, and persists o
   await runtime.service.close();
   runtime = createServer({config,now:() => clock,workers:false});
   origin = await listen(runtime.app);
-  expect(await readOverrides()).toEqual({paused:true,evening:false,theme:'kjokkenbordet',dim:0});
+  expect(await readOverrides()).toEqual({evening:false,theme:'kjokkenbordet',dim:0});
 });
 
 it('limits HA commands per frame and bounds unauthenticated requests per IP', async () => {
   await onboard(); const f = await frame(), other = await frame();
   const endpoint = `/api/control/${f.id}`, auth = {Authorization:`Bearer ${f.controlToken}`};
   for (let i = 0; i < 30; i++) await call(endpoint,204,'POST',{cmd:'next'},auth);
-  const limited = await call(endpoint,429,'POST',{cmd:'pause'},auth);
+  const limited = await call(endpoint,429,'POST',{cmd:'next'},auth);
   expect(await limited.json()).toEqual({error:'rate_limited'});
   expect(limited.headers.get('Retry-After')).toBe('60');
-  expect(await (await call(`${endpoint}/state`,200,'GET',undefined,auth)).json()).toMatchObject({paused:false});
+  expect(await (await call(`${endpoint}/state`,200,'GET',undefined,auth)).json()).toMatchObject({online:false});
   await call(`/api/control/${other.id}`,204,'POST',{cmd:'next'},{Authorization:`Bearer ${other.controlToken}`});
   clock += 60_000;
-  await call(endpoint,204,'POST',{cmd:'pause'},auth);
+  await call(endpoint,204,'POST',{cmd:'next'},auth);
 
   clock += 60_000;
   for (let i = 0; i < 120; i++) await call(`${endpoint}/state`,401,'GET',undefined,{Authorization:'Bearer wrong'});
@@ -242,13 +242,13 @@ it('exposes a compact bearer-only HA state with real telemetry, library counts a
     expect(await (await call(`${endpoint}/state`,401,'GET',undefined,credentials)).json()).toEqual({error:'invalid_control_token'});
   }
   await call('/api/control/unknown/state',401,'GET',undefined,auth);
-  await call(endpoint,403,'POST',{cmd:'pause'},{...auth,Origin:'https://elsewhere.invalid'});
+  await call(endpoint,403,'POST',{cmd:'next'},{...auth,Origin:'https://elsewhere.invalid'});
   const state = async () => {
     const response = await call(`${endpoint}/state`,200,'GET',undefined,auth);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     return response.json();
   };
-  const empty = {online:false,last_seen:null,theme:null,evening:false,paused:false,dim:1,chapter_kind:null,chapter_title:null,
+  const empty = {online:false,last_seen:null,theme:null,evening:false,dim:1,chapter_kind:null,chapter_title:null,
     visible_photos:0,fps:null,viewport:null,photos_total:0,last_sync:null,last_sync_error:null,new_photos_24h:0};
   expect(await state()).toEqual(empty);
   await call(`${f.admin}/sync`,200,'POST');
@@ -261,9 +261,8 @@ it('exposes a compact bearer-only HA state with real telemetry, library counts a
   await call(`${f.kiosk}/status`,204,'POST',report,{'X-Frame-Preview':'1'});
   expect(await state()).toMatchObject({online:false,last_seen:null});
   await call(`${f.kiosk}/status`,204,'POST',report);
-  await call(endpoint,204,'POST',{cmd:'pause'},auth);
   await call(endpoint,204,'POST',{cmd:'dim',value:0.4},auth);
-  const live = {...empty,online:true,last_seen:new Date(FIXED).toISOString(),theme:'kino',evening:true,paused:true,dim:0.4,
+  const live = {...empty,online:true,last_seen:new Date(FIXED).toISOString(),theme:'kino',evening:true,dim:0.4,
     chapter_kind:chapter!.info.kind,chapter_title:chapter!.info.title,visible_photos:1,fps:60,viewport,photos_total:58,
     last_sync:new Date(FIXED).toISOString(),new_photos_24h:1};
   expect(await state()).toEqual(live);
@@ -612,24 +611,22 @@ it('lists likes and comments by others as notifications, marks them seen and syn
   expect(await list()).toMatchObject({unread:0,items:[]});
 });
 
-it('lets a display pause and resume the shared HA pause state', async () => {
+it('has no frame-wide pause: legacy pause endpoints are gone and a stored pause flag is ignored', async () => {
   await onboard(); const f = await frame(), other = await frame();
   const auth = {Authorization:`Bearer ${f.controlToken}`};
+  const config = async () => ((await (await call(`${f.kiosk}/config`,200)).json()) as KioskConfig).overrides;
   const sse = nextEvent(await call(`${f.kiosk}/events`,200));
   try {
-    await call(`${f.kiosk}/control`,204,'POST',{cmd:'pause'});
-    expect(await sse.next('control')).toEqual({type:'control',command:{cmd:'pause'}});
-    expect(await (await call(`/api/control/${f.id}/state`,200,'GET',undefined,auth)).json()).toMatchObject({paused:true});
-    expect(((await (await call(`${f.kiosk}/config`,200)).json()) as KioskConfig).overrides?.paused).toBe(true);
-    await call(`${f.kiosk}/control`,204,'POST',{cmd:'resume'});
-    expect(await sse.next('control')).toEqual({type:'control',command:{cmd:'resume'}});
-    expect(((await (await call(`${f.kiosk}/config`,200)).json()) as KioskConfig).overrides?.paused).toBe(false);
-    // only pause/resume; nothing else a wall screen could abuse
-    for (const bad of [{cmd:'next'},{cmd:'theme',value:'kino'},{cmd:'dim',value:0},{cmd:'pause',x:1}]) await call(`${f.kiosk}/control`,400,'POST',bad);
-    await call(`${f.kiosk}/control`,204,'POST',{cmd:'pause'},{'X-Frame-Preview':'1'});
-    expect(((await (await call(`${f.kiosk}/config`,200)).json()) as KioskConfig).overrides?.paused).toBe(false);
-    await call(`${f.kiosk}/control`,403,'POST',{cmd:'pause'},{Origin:'https://elsewhere.invalid'});
-    expect(((await (await call(`${other.kiosk}/config`,200)).json()) as KioskConfig).overrides?.paused).toBe(false);
+    // pause is per display (decision 0012): the display endpoint is gone and HA's commands are invalid
+    await call(`${f.kiosk}/control`,404,'POST',{cmd:'pause'});
+    for (const cmd of ['pause','resume']) expect(await (await call(`/api/control/${f.id}`,400,'POST',{cmd},auth)).json()).toEqual({error:'invalid_request'});
+    // an override row written by an older server still carries paused:true; nobody may see or restore it
+    runtime.service.store.run('UPDATE frames SET control_overrides=? WHERE id=?',JSON.stringify({evening:null,theme:null,dim:null,paused:true}),f.id);
+    expect(await config()).toEqual(DEFAULT_FRAME_OVERRIDES);
+    expect(await (await call(`/api/control/${f.id}/state`,200,'GET',undefined,auth)).json()).not.toHaveProperty('paused');
+    await call(`/api/control/${f.id}`,204,'POST',{cmd:'dim',value:0.5},auth);
+    expect(await sse.next('control')).toEqual({type:'control',command:{cmd:'dim',value:0.5}});
+    expect(JSON.parse(runtime.service.store.get<{o:string}>('SELECT control_overrides AS o FROM frames WHERE id=?',f.id)!.o)).toEqual({evening:null,theme:null,dim:0.5});
     // per-frame rate limit on the display endpoints
     let limited = false;
     for (let i = 0; i < 260 && !limited; i++) limited = (await fetch(`${origin}${f.kiosk}/notifications?limit=0`)).status === 429;

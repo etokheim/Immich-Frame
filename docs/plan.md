@@ -80,14 +80,14 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
 
 ## Navigation and overview ☑
 Owner request: quick next/previous, a pause button, a home screen to browse and see likes/comments.
-- Decisions 0012 (swipe + control bar, shared pause, idle resume), 0013 (notifications), 0014 (overview).
+- Decisions 0012 (swipe + control bar, per-display pause, idle resume), 0013 (notifications), 0014 (overview).
 - [C] Server: `notifications` table fed by the activity poller, per-frame seen seq, `/overview/recent`,
-  `/timeline`, `/notifications`, `/notifications/seen`, display `/control` (pause/resume), thumbnail proxy
+  `/timeline`, `/notifications`, `/notifications/seen`, thumbnail proxy
   size, per-frame rate limit; integration tests.
 - [O] Kiosk: director `prev()` with history, NavHost (swipe/keys/control bar/status cluster),
   NotificationModel, OverviewHost; Theme API additions (additive in v1); admin `pauseMinutes` setting.
-- Verified: unit/integration tests, Playwright e2e against fake Immich (swipe, controls, shared pause in HA
-  state, badge, overview, seen), harness navigation step at the five viewports for Galleriveggen and Kino.
+- Verified: unit/integration tests, Playwright e2e against fake Immich (swipe, controls, per-display pause,
+  badge, overview, seen), harness navigation step at the five viewports for Galleriveggen and Kino.
 - Open: real-device check on the Surface Pro 2 (swipe feel inside the HA iframe, overview scroll
   smoothness, legibility at 2 m); live check against the test Immich user (notifications from a second
   test user); Kino's default badge corner slightly overlaps the top-right photo in some layouts (a theme

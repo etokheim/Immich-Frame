@@ -35,6 +35,7 @@ export const nn = {
   "likes.youAnd": "Du og {names} likar dette",
   "likes.others": "{names} likte dette",
   "focus.hide": "Skjul frå ramma",
+  "focus.more": "Fleire val",
   "focus.hideConfirm": "Skjule dette biletet frå ramma? Det blir ikkje sletta frå Immich.",
   "focus.hideAccept": "Skjul",
   "focus.hideCancel": "Avbryt",

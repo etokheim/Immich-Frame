@@ -278,6 +278,7 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-muted": "#76614b",
         "--chrome-accent": "#c4573c",
         "--chrome-like": "#d4533a",
+        "--chrome-danger": "#a83926",
         "--chrome-radius": "14px",
         "--chrome-control-radius": "999px",
         "--chrome-font": "Figtree, 'Segoe UI', system-ui, sans-serif",

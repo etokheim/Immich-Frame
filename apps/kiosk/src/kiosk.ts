@@ -53,7 +53,7 @@ export interface Kiosk {
   nav: NavHost;
   overview: OverviewHost;
   notifications: NotificationModel;
-  /** Pause/resume from the frame itself (shared with HA; decision 0012). */
+  /** Pause/resume this display only (decision 0012). */
   togglePause(): void;
   runtime: ThemeRuntime;
   images: ImageCache;
@@ -157,7 +157,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     openOverview: (section) => openOverview(section),
   });
 
-  // persisted HA overrides (pause, evening, theme, dim) apply from the first scene
+  // persisted HA overrides (evening, theme, dim) apply from the first scene
   const ctl = new ControlState(config.overrides, () => config.settings, now);
   // Evening inputs beyond the clock: the device's colour scheme and HA's dark mode (decision 0010).
   const darkQuery = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
@@ -315,30 +315,28 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     void overview.open(section);
   };
 
-  // pause from the frame itself = the shared HA pause (decision 0012); a pause started here resumes by itself
-  // after settings.pauseMinutes without interaction
-  let localPause = false;
+  // Pause belongs to this display only (decision 0012): director reason `user`, kept in memory (a reload
+  // plays again), never sent to the server. It resumes by itself after settings.pauseMinutes without
+  // interaction. The HA screen pause (reason `screen`) is separate: neither clears the other.
+  const isUserPaused = () => director.pauseReasons.includes("user");
   let pauseTimer: ReturnType<typeof setTimeout> | null = null;
   const armPauseTimer = () => {
     if (pauseTimer) clearTimeout(pauseTimer);
     pauseTimer = null;
     const minutes = config.settings.pauseMinutes ?? 10;
-    if (!localPause || !ctl.paused || minutes <= 0) return;
+    if (!isUserPaused() || minutes <= 0) return;
     pauseTimer = setTimeout(() => {
       pauseTimer = null;
-      if (localPause && ctl.paused) setPaused(false);
+      if (isUserPaused()) setPaused(false);
     }, minutes * 60000);
   };
   const setPaused = (paused: boolean) => {
-    const cmd = paused ? "pause" : "resume";
-    control({ cmd });
-    localPause = paused;
+    if (paused) director.pause("user");
+    else director.resume("user");
     armPauseTimer();
-    o.api.control({ cmd }).catch(() => {
-      /* offline: the local pause still holds; the server state catches up with the next command */
-    });
+    nav.sync();
   };
-  const togglePause = () => setPaused(!ctl.paused);
+  const togglePause = () => setPaused(!isUserPaused());
 
   const nav = new NavHost({
     root: stage.root,
@@ -347,7 +345,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     motion,
     hideMs: o.controlsHideMs,
     canInteract: () => !focus.isOpen && !overview.isOpen && lastState !== "loading" && !!director.current,
-    isPaused: () => ctl.paused,
+    isPaused: isUserPaused,
     canGoBack: () => director.canGoBack,
     onNext: () => director.next(),
     onPrev: () => director.prev(),
@@ -420,20 +418,6 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
 
   const control = (c: ControlCommand) => {
     switch (c.cmd) {
-      case "pause":
-        // from HA (or another display) when we were not already paused: not ours to auto-resume
-        if (!ctl.paused) localPause = false;
-        ctl.apply(c);
-        director.pause("control");
-        nav.sync();
-        break;
-      case "resume":
-        ctl.apply(c);
-        localPause = false;
-        armPauseTimer();
-        director.resume("control");
-        nav.sync();
-        break;
       case "next":
         if (!focus.isOpen && !overview.isOpen) director.next();
         break;
@@ -521,7 +505,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   const onMessage = (e: MessageEvent) => {
     const screenPaused = screenParent ? haScreenPausedMessage(e, screenParent, haOrigins) : null;
     if (screenPaused !== null) {
-      // A screen wake must not undo a manual or frame-wide pause.
+      // A screen wake must not undo this display's own pause (reason `user`), and vice versa.
       if (screenPaused) director.pause("screen");
       else director.resume("screen");
       return;
@@ -640,8 +624,6 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
 
   if (o.dev) mountDev(stage.chrome, director, runtime);
 
-  // a persisted HA pause still shows the first scene, then holds it
-  if (ctl.paused) director.pause("control");
   await previewSettled;
   director.start();
   nav.sync();

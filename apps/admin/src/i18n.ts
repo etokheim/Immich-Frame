@@ -278,7 +278,7 @@ export const nnAdmin = {
   "theme.pause": "Pause på ramma",
   "theme.pauseMinutes": "Held fram etter {n} min",
   "theme.pauseNever": "Til nokon trykkjer «Spel av»",
-  "theme.pauseHint": "Når nokon pausar på ramma, held lysbileta fram av seg sjølv etter så lenge utan trykk. Ein pause frå Home Assistant står til han vert oppheva.",
+  "theme.pauseHint": "Pause gjeld berre den skjermen der nokon trykte. Lysbileta held fram av seg sjølv etter så lenge utan trykk.",
   "theme.match": "Tilpass tema til bileta",
   "theme.matchHint": "Til dømes eit eige uttrykk for gamle bilete eller bursdagar. Byter berre mellom kapittel.",
   "theme.evening": "Kveldsmodus",
@@ -340,7 +340,7 @@ export const nnAdmin = {
 
   "ha.title": "Home Assistant",
   "ha.show": "Vis oppsettet for Home Assistant",
-  "ha.lead": "Med styringsnøkkelen kan Home Assistant byte bilete, pause, starte kveldsmodus og meir. Lim inn snutten i configuration.yaml.",
+  "ha.lead": "Med styringsnøkkelen kan Home Assistant byte bilete, dempe skjermen, starte kveldsmodus og meir. Lim inn snutten i configuration.yaml.",
   "ha.token": "Styringsnøkkel",
   "ha.yaml": "Oppsett for kommandoar og status",
   "ha.secret": "Legg styringsnøkkelen i secrets.yaml med Bearer framfor nøkkelen, som vist i snutten.",

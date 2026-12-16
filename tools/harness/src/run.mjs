@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * Theme harness runner: `npm run harness [-- --theme galleriveggen] [--viewports 860x560,...] [--skip-fps]`
+ * (`--only-nav`: navigation only; `--only-ui`: focus mode, toasts and navigation; `--only-focus`: focus only)
  * Starts the harness page (Vite), drives the engine with the mocked API in headless Chromium
  * (SwiftShader GL) and writes screenshots + summary.json to tools/harness/out/<theme>/.
  */
@@ -19,6 +20,9 @@ const arg = (name, def) => {
 const flag = (name) => args.includes(`--${name}`);
 /** Iterate on navigation/overview only (skips scenes, transitions, focus, evening, GL). */
 const onlyNav = flag("only-nav");
+/** Engine UI only: focus mode, toasts and navigation (skips scene entry, transitions, fps, GL and evening). */
+const onlyFocus = flag("only-focus");
+const onlyUi = flag("only-ui") || onlyFocus;
 
 const theme = arg("theme", "galleriveggen");
 const VIEWPORTS = [
@@ -88,6 +92,7 @@ for (const vp of viewports) {
 
   let info;
   if (!onlyNav) {
+  if (!onlyUi) {
   // 1) every scene of every fixture chapter, entered with a cut (entry frames)
   info = await boot();
   await sleep(1500);
@@ -209,6 +214,8 @@ for (const vp of viewports) {
     }, fxDbg);
   }
 
+  } // !onlyUi
+
   // 4) focus mode e2e against the mocked API
   {
     await boot({ order: ["c-new", "c-mix"] });
@@ -222,12 +229,35 @@ for (const vp of viewports) {
     };
     const waitClosed = () => page.waitForFunction(() => !window.H.kiosk.focus.isOpen && !window.H.kiosk.director.pauseReasons.includes("focus"));
     const id = await openFocus();
+    await page.locator(".k-liketext:not(:empty)").waitFor({ state: "visible" });
     await shot("focus-open");
     const e2e = (rec.e2e = { photo: id, steps: [] });
     const step = (name, ok, detail) => {
       e2e.steps.push({ name, ok, detail });
       if (!ok) failures++;
     };
+    const checkActions = async (name, selectors) => {
+      const issues = await page.evaluate((selectors) => {
+        const panel = document.querySelector(".k-panel").getBoundingClientRect();
+        const photo = document.querySelector(".k-focus-print img").getBoundingClientRect();
+        return selectors.flatMap((selector) => {
+          const el = document.querySelector(selector);
+          const r = el.getBoundingClientRect();
+          const css = getComputedStyle(el);
+          const issues = [];
+          if (css.visibility !== "visible" || !r.width || !r.height) issues.push("hidden");
+          if (el.matches("button") && Math.min(r.width, r.height) < 44) issues.push("small target");
+          if (el.textContent.trim() && parseFloat(css.fontSize) < 15.5) issues.push("small type");
+          if (r.left < panel.left - 1 || r.right > panel.right + 1 ||
+              r.top < panel.top - 1 || r.bottom > panel.bottom + 1) issues.push("outside panel");
+          if (el.scrollWidth > el.clientWidth + 1) issues.push("horizontal clipping");
+          if (r.left < photo.right && r.right > photo.left && r.top < photo.bottom && r.bottom > photo.top) issues.push("overlaps photo");
+          return issues.map((issue) => `${selector}: ${issue}`);
+        });
+      }, selectors);
+      step(name, issues.length === 0, issues);
+    };
+    await checkActions("photo actions and liker summary fit", [".k-close", ".k-like", ".k-liketext", ".k-more-b"]);
     const paused = await page.evaluate(() => window.H.kiosk.director.pauseReasons);
     step("director paused while focus is open", paused.includes("focus"), paused);
     const like = page.locator(".k-like");
@@ -266,6 +296,27 @@ for (const vp of viewports) {
     await shot("focus-thread");
     const last = await page.locator(".k-comments li").last().textContent();
     step("live comment shows in the open thread", last.includes("Kjekt å sjå"), last);
+    // ⋯ menu -> «Skjul frå ramma» -> confirmation; Avbryt keeps the photo (the mock never hides here)
+    await page.click(".k-more-b");
+    await page.locator(".k-menu").waitFor({ state: "visible" });
+    await sleep(200);
+    await shot("focus-menu");
+    await checkActions("hide menu fits", [".k-menu", ".k-menu-i"]);
+    await page.keyboard.press("Escape");
+    step("Esc closes the menu and restores focus", await page.locator(".k-more-b:focus[aria-expanded=false]").count() === 1);
+    await page.click(".k-more-b");
+    await page.click('[data-k="hide"]');
+    await page.locator(".k-hide-confirm").waitFor({ state: "visible" });
+    await sleep(200);
+    await shot("focus-hide-confirm", false);
+    await checkActions("hide confirmation fits", [".k-hide-confirm p:first-child", '[data-k="hide-cancel"]', '[data-k="hide-accept"]']);
+    await page.click('[data-k="hide-cancel"]');
+    const menuState = await page.evaluate(() => ({
+      confirm: !document.querySelector(".k-hide-confirm").hidden,
+      menu: !document.querySelector(".k-menu").hidden,
+      open: window.H.kiosk.focus.isOpen,
+    }));
+    step("⋯ menu opens the hide confirmation; Avbryt returns to the photo", !menuState.confirm && !menuState.menu && menuState.open, menuState);
     await page.click(".k-close");
     await waitClosed();
     const closed = await page.evaluate(() => ({ open: window.H.kiosk.focus.isOpen, paused: window.H.kiosk.director.pauseReasons }));
@@ -281,6 +332,7 @@ for (const vp of viewports) {
     await waitClosed();
     step("tap outside closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
 
+    if (!onlyFocus) {
     // 5) toast: live activity by someone else
     await page.evaluate(() => window.H.emitLike());
     await sleep(1400);
@@ -289,8 +341,10 @@ for (const vp of viewports) {
     await page.evaluate(() => window.H.emitComment(undefined, "For ein fin dag! Kvar var dette?"));
     await sleep(1400);
     await shot("toast-comment");
+    }
   }
 
+  if (!onlyUi) {
   // 6) motion "ingen" (crossfade) and captions off, one frame each
   await boot({ motion: "ingen", captions: false, order: ["c-size-1", "c-size-2", "c-size-5"] });
   await sleep(500);
@@ -400,10 +454,11 @@ for (const vp of viewports) {
     console.log(`  content match: ${seq.join(" → ")} → ${ok ? "ok" : "FAIL"}`);
   }
 
+  } // !onlyUi
   } // !onlyNav
 
   // 10) navigation (decision 0012), notifications (0013) and the overview (0014), on a touch screen
-  {
+  if (!onlyFocus) {
     const nav = (rec.nav = { steps: [] });
     const step = (name, ok, detail) => {
       nav.steps.push({ name, ok, detail });
@@ -495,12 +550,12 @@ for (const vp of viewports) {
     await until((v) => !v.focus, 4000);
     await sleep(600);
 
-    // pause / play: the shared HA pause state (control request + SSE echo)
+    // pause / play: this display only (decision 0012), no request to the server
     if (empty) await tpage.touchscreen.tap(empty.x, empty.y);
     await until((v) => v.controls, 2000);
     await tpage.tap(".k-nav-pause");
-    s1 = await until((v) => v.paused.includes("control"), 3000);
-    step("pause button pauses via the shared control state", s1.paused.includes("control") && s1.control.join() === "pause", s1);
+    s1 = await until((v) => v.paused.includes("user"), 3000);
+    step("pause button pauses this display only", s1.paused.includes("user"), s1);
     await sleep(500);
     await shot("nav-controls-paused");
     s1 = await until((v) => !v.controls && v.pausedPill, 7000);
@@ -509,8 +564,8 @@ for (const vp of viewports) {
     await tpage.tap(".k-paused");
     await until((v) => v.controls, 2000);
     await tpage.tap(".k-nav-pause");
-    s1 = await until((v) => !v.paused.includes("control"), 3000);
-    step("play resumes", !s1.paused.includes("control") && s1.control.join() === "pause,resume", s1);
+    s1 = await until((v) => !v.paused.includes("user"), 3000);
+    step("play resumes", !s1.paused.includes("user"), s1);
 
     // home -> overview; the list on screen is marked seen
     await sleep(300);

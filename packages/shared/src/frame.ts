@@ -34,7 +34,8 @@ export interface FrameSettings {
   /** IANA time zone used for schedules, on-this-day and birthdays. */
   timeZone: string;
   /**
-   * Minutes without interaction after which a pause started on the frame itself resumes (0 = never).
+   * Minutes without interaction after which a display's own pause resumes (0 = never). Pause is per
+   * display and never stored on the server (decision 0012).
    * Optional for settings stored before it existed; the kiosk then uses 10.
    */
   pauseMinutes?: number;
@@ -59,10 +60,9 @@ export interface FrameOverrides {
   theme: string | null;
   /** null follows day/evening brightness; otherwise 0..1. */
   dim: number | null;
-  paused: boolean;
 }
 
-export const DEFAULT_FRAME_OVERRIDES: Readonly<FrameOverrides> = { evening: null, theme: null, dim: null, paused: false };
+export const DEFAULT_FRAME_OVERRIDES: Readonly<FrameOverrides> = { evening: null, theme: null, dim: null };
 
 /** What the kiosk receives from GET /api/f/{token}/config */
 export interface KioskConfig {

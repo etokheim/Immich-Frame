@@ -9,7 +9,8 @@ import { activityPollMs, provision, type Fixture } from './fixture.js';
 
 const live = process.env.FRAME_E2E_LIVE === '1';
 const backend = live ? 'live Immich' : 'fake Immich';
-const photoSelector = '.k-themes .gv-print[data-id] img';
+const printSelector = '.k-themes [data-id]';
+const photoSelector = `${printSelector} img`;
 let haOrigin: string | undefined;
 let haServer: Server | undefined;
 let fixture: Fixture;
@@ -66,7 +67,7 @@ async function withKiosk(width: number, height: number, run?: (page: Page) => Pr
         const seen = (w.__seenPrints ??= new Set<string>());
         for (const img of Array.from(document.querySelectorAll<HTMLImageElement>(selector))) {
           if (img.naturalWidth > 0 && img.getBoundingClientRect().width > 0 && getComputedStyle(img).visibility === 'visible') {
-            const id = img.closest<HTMLElement>('.gv-print')?.dataset.id; if (id) seen.add(id);
+            const id = img.closest<HTMLElement>('[data-id]')?.dataset.id; if (id) seen.add(id);
           }
         }
         return seen.size >= 2 && !document.querySelector('.k-state:not([hidden])');
@@ -83,6 +84,12 @@ async function withKiosk(width: number, height: number, run?: (page: Page) => Pr
 }
 
 async function interactions(page: Page) {
+  // Boot may count a decoded photo while its incoming scene is still transitioning.
+  // Advance once and wait for the settlement report before interacting with a live print.
+  await Promise.all([
+    page.waitForRequest(r => new URL(r.url()).pathname === `${fixture.kiosk}/shown`, {timeout:30_000}),
+    page.keyboard.press('ArrowRight'),
+  ]);
   const {fixtureId, beforeIds} = await selectPhoto(page);
   const dialog = page.getByRole('dialog');
   const like = dialog.locator('.k-like');
@@ -119,18 +126,45 @@ async function interactions(page: Page) {
 async function selectPhoto(page: Page) {
   const candidates = await page.locator(`${photoSelector}:visible`).evaluateAll(imgs => [...new Set(imgs
     .filter(img => (img as HTMLImageElement).naturalWidth > 0)
-    .map(img => img.closest<HTMLElement>('.gv-print')?.dataset.id))]);
+    .map(img => img.closest<HTMLElement>('[data-id]')?.dataset.id))]);
   for (const fixtureId of candidates) {
     if (!fixtureId) continue;
     assert.match(fixtureId,/^[\da-f-]+$/i);
     const baseline = await fixture.activities(fixtureId);
     if (baseline.some(a => a.user.id === fixture.actorId && a.type === 'like')) continue;
-    const photo = page.locator(`.k-themes .gv-print[data-id="${fixtureId}"]:visible`).last();
+    const photo = page.locator(`${printSelector}[data-id="${fixtureId}"]:visible`).last();
+    // Keep clicks out of the reveal-controls band and away from tilted edges where Chromium's
+    // touch adjustment can snap onto a neighbouring print. Touch gestures are tested separately.
+    const point = await photo.evaluate(print => {
+      const box = print.getBoundingClientRect();
+      const limitY = innerHeight - Math.min(96, Math.max(48, innerHeight * 0.08));
+      for (const yRatio of [0.5, 0.35, 0.65, 0.2]) for (const xRatio of [0.5, 0.35, 0.65]) {
+        const x = box.left + box.width * xRatio, y = box.top + box.height * yRatio;
+        if (y < limitY && print.contains(document.elementFromPoint(x, y))) return {x,y};
+      }
+      return null;
+    });
+    if (!point) continue;
     const activityPath = `${fixture.kiosk}/activity?assetId=${fixtureId}`;
-    await Promise.all([
-      page.waitForResponse(res => res.url().endsWith(activityPath) && res.ok()),
-      photo.tap(),
-    ]);
+    const diag: {asset: string | null; status: number}[] = [];
+    const onResponse = (res: import('playwright').Response) => {
+      const url = new URL(res.url());
+      if (url.pathname === `${fixture.kiosk}/activity`) diag.push({asset:url.searchParams.get('assetId'), status:res.status()});
+    };
+    page.on('response', onResponse);
+    try {
+      await Promise.all([
+        page.waitForResponse(res => res.url().endsWith(activityPath) && res.ok()),
+        page.mouse.click(point.x, point.y),
+      ]);
+    } catch (error) {
+      console.log('focus diagnostic', {expected:fixtureId, seen:diag, point, state:await page.evaluate(({x,y}) => ({
+        dialog:!!document.querySelector('.k-focus:not([hidden])'),
+        hit:document.elementFromPoint(x,y)?.closest('[data-id]')?.getAttribute('data-id'),
+        theme:document.querySelector('.k-chrome')?.getAttribute('data-chrome-theme'),
+      }), point)});
+      throw error;
+    } finally { page.off('response', onResponse); }
     const dialog = page.getByRole('dialog');
     await dialog.waitFor();
     // The button is enabled before the activity JSON has been consumed by the kiosk.
@@ -153,7 +187,7 @@ async function pageMutation<T = void>(page: Page, method: string, path: string, 
 async function fakeUpdates(page: Page) {
   const admin = fixture.fakeAdmin;
   assert.ok(admin);
-  const visibleAsset = await page.locator(`${photoSelector}:visible`).first().evaluate(img => img.closest<HTMLElement>('.gv-print')?.dataset.id);
+  const visibleAsset = await page.locator(`${photoSelector}:visible`).first().evaluate(img => img.closest<HTMLElement>('[data-id]')?.dataset.id);
   assert.ok(visibleAsset);
   const comment = 'Helsing frå ein annan brukar';
   const other = await admin<{id:string;user:{id:string}}>('/__fake/add-activity',201,'POST',{
@@ -202,9 +236,9 @@ async function fakeUpdates(page: Page) {
 
 
 /** Visible print ids of the scene on the wall (sorted), the e2e notion of "which scene". */
-const sceneIds = (page: Page) => page.evaluate(() => [...new Set([...document.querySelectorAll<HTMLElement>('.k-themes .gv-print[data-id]')]
+const sceneIds = (page: Page) => page.evaluate(selector => [...new Set([...document.querySelectorAll<HTMLElement>(selector)]
   .filter(el => { const r = el.getBoundingClientRect(), cs = getComputedStyle(el); return r.width > 0 && cs.visibility === 'visible' && Number(cs.opacity) > 0.5; })
-  .map(el => el.dataset.id!))].sort().join(','));
+  .map(el => el.dataset.id!))].sort().join(','), printSelector);
 
 async function swipe(page: Page, dx: number) {
   const cdp = await page.context().newCDPSession(page);
@@ -222,7 +256,7 @@ async function swipe(page: Page, dx: number) {
 const wallPoint = (page: Page) => page.evaluate(() => {
   for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) for (const fx of [0.03, 0.97, 0.5, 0.25, 0.75]) {
     const x = Math.round(innerWidth * fx), y = Math.round(innerHeight * fy), hit = document.elementFromPoint(x, y);
-    if (hit?.closest('.k-themes') && !hit.closest('.gv-print, .gv-txt, .gv-mast')) return {x, y};
+    if (hit?.closest('.k-themes') && !hit.closest('[data-id], [data-print], .gv-txt, .gv-mast')) return {x, y};
   }
   return {x:Math.round(innerWidth / 2), y:innerHeight - 16};
 });
@@ -252,22 +286,23 @@ async function navigation(page: Page) {
   for (const deadline = Date.now() + 15_000; Date.now() < deadline && back !== first; ) { await page.waitForTimeout(250); back = await sceneIds(page); }
   assert.equal(back, first, 'swipe right returns to the previous scene');
 
-  // pause on the frame = the shared HA pause state; play resumes it (a swipe showed the bar: let it go first,
-  // since a tap on the wall toggles it)
+  // pause belongs to this display only (decision 0012): no request, nothing in HA's state; play resumes
+  // (a swipe showed the bar: let it go first, since a tap on the wall toggles it)
   await nav.waitFor({state:'hidden', timeout:8_000});
   await page.touchscreen.tap(wall.x, wall.y);
   await nav.waitFor({state:'visible'});
-  const control = (cmd: string) => page.waitForResponse(res => new URL(res.url()).pathname === `${fixture.kiosk}/control` && res.request().method() === 'POST' && res.request().postData() === JSON.stringify({cmd}));
-  const [paused] = await Promise.all([control('pause'), page.locator('.k-nav-pause').tap()]);
-  assert.equal(paused.status(), 204);
-  assert.equal((await haState()).paused, true, 'HA sees the pause from the frame');
+  const controlPosts: string[] = [];
+  page.on('request', r => { if (new URL(r.url()).pathname.endsWith('/control')) controlPosts.push(r.url()); });
+  await page.locator('.k-nav-pause').tap();
+  await page.locator('.k-nav-pause[aria-pressed="true"]').waitFor();
+  assert.equal('paused' in await haState(), false, 'HA state has no frame-wide pause');
   await page.locator('.k-paused').waitFor({state:'visible', timeout:8_000});
   await page.locator('.k-paused').tap();
   await nav.waitFor({state:'visible'});
-  const [resumed] = await Promise.all([control('resume'), page.locator('.k-nav-pause').tap()]);
-  assert.equal(resumed.status(), 204);
-  assert.equal((await haState()).paused, false);
+  await page.locator('.k-nav-pause').tap();
   await page.locator('.k-paused').waitFor({state:'hidden'});
+  await page.locator('.k-nav-pause[aria-pressed="false"]').waitFor();
+  assert.deepEqual(controlPosts, [], 'the pause button never posts to the server');
 
   // a comment by someone else lights the badge with the server's unread count
   const admin = fixture.fakeAdmin!;
@@ -305,7 +340,7 @@ async function navigation(page: Page) {
   assert.ok(await ov.isVisible(), 'closing focus returns to the overview');
   await ov.getByRole('button',{name:'Tilbake til lysbilete'}).tap();
   await ov.waitFor({state:'hidden'});
-  console.log(`navigation verified: swipe next/prev, controls, shared pause, badge ${count} → overview (${recent.length} recent) → seen`);
+  console.log(`navigation verified: swipe next/prev, controls, per-display pause, badge ${count} → overview (${recent.length} recent) → seen`);
 }
 
 test(`${backend}: 1480x1040 boot and ${live ? 'scoped live activity with cleanup' : 'activity, SSE toast, new scene, navigation and overview'}`,{timeout:180_000},async () => {
@@ -326,7 +361,9 @@ test(`${backend}: 560x560 boot`,{timeout:30_000},async () => {
 if (!live) test('fake Immich: confirm hiding a display photo; preview cannot hide', {timeout:90_000}, async () => {
   await withKiosk(1480,1040, async page => {
     const panel = page.getByRole('dialog');
-    const hide = panel.getByRole('button',{name:'Skjul frå ramma',exact:true});
+    // «Skjul frå ramma» sits in the ⋯ («Fleire val») menu, away from Lik and Lukk
+    const more = panel.getByRole('button',{name:'Fleire val',exact:true});
+    const hide = panel.getByRole('menuitem',{name:'Skjul frå ramma',exact:true});
     const confirm = panel.getByText('Skjule dette biletet frå ramma? Det blir ikkje sletta frå Immich.',{exact:true});
     const mutations: string[] = [];
     page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/hide')) mutations.push(new URL(r.url()).pathname); });
@@ -334,7 +371,8 @@ if (!live) test('fake Immich: confirm hiding a display photo; preview cannot hid
     preview.searchParams.set('preview','1');
     await page.goto(preview.href);
     await page.locator('.k-state').waitFor({state:'hidden',timeout:45_000});
-    await page.locator('.k-themes .gv-print[data-id]:visible').first().click({timeout:45_000});
+    await page.locator(`${printSelector}:visible`).first().click({timeout:45_000});
+    await more.click();
     await hide.waitFor();
     assert.ok(await hide.isDisabled());
     assert.deepEqual(mutations,[]);
@@ -342,17 +380,20 @@ if (!live) test('fake Immich: confirm hiding a display photo; preview cannot hid
     await page.goto(fixture.frame.displayUrl);
     await page.locator('.k-state').waitFor({state:'hidden',timeout:45_000});
     const { fixtureId: id } = await selectPhoto(page);
+    assert.equal(await hide.isVisible(), false, 'the menu starts closed');
+    await more.click();
     await hide.click();
     await confirm.waitFor();
     await panel.getByRole('button',{name:'Avbryt',exact:true}).click();
     await confirm.waitFor({state:'hidden'});
     assert.deepEqual(mutations,[]);
     const path = `${fixture.kiosk}/photo/${encodeURIComponent(id)}`;
+    await more.click();
     await hide.click();
     await pageMutation(page,'POST',`${path}/hide`,204,() => panel.getByRole('button',{name:'Skjul',exact:true}).click());
     await page.locator('.k-focus').waitFor({state:'hidden'});
-    await page.waitForFunction(asset => !document.querySelector(`.k-themes .gv-print[data-id="${CSS.escape(asset)}"]`)
-      && !!document.querySelector('.k-themes .gv-print[data-id]'), id);
+    await page.waitForFunction(({selector, asset}) => !document.querySelector(`${selector}[data-id="${CSS.escape(asset)}"]`)
+      && !!document.querySelector(selector), {selector:printSelector, asset:id});
     assert.deepEqual(mutations,[`${path}/hide`]);
     const rows = await fixture.call<{assetId: string; source: string}[]>(`/api/frames/${fixture.frame.id}/hidden`,200);
     assert.ok(rows.some(row => row.assetId === id && row.source === 'display'));
@@ -403,11 +444,79 @@ if (!live) test('fake Immich: screen pause is local and resumes the same embedde
     assert(shown.filter(n => n === 'right').length > rightCount, 'other display did not keep playing');
     assert.equal(shown.filter(n => n === 'left').length, leftCount, 'paused display advanced');
     const state = await fixture.call<ControlState>(`/api/control/${fixture.frame.id}/state`,200,'GET',undefined,{Authorization:`Bearer ${fixture.frame.controlToken}`});
-    assert.equal(state.paused, false, 'screen pause wrote the global setting');
-    const next = page.waitForRequest(r => new URL(r.url()).pathname === `${fixture.kiosk}/shown` && r.frame() === left, {timeout:26_000});
-    await pause(false);
-    await next;
+    assert.equal('paused' in state, false, 'screen pause wrote a frame-wide setting');
+    // Use the real button inside the embedded display. Waking HA's screen must not clear its local pause.
+    const local = left.locator('.k-nav-pause');
+    await left.locator('.k-themes').hover({position:{x:6,y:6}});
+    await local.click({timeout:6000});
+    assert.equal(await local.getAttribute('aria-pressed'), 'true');
+    const nextShown = (f: typeof left) => page.waitForRequest(r => new URL(r.url()).pathname === `${fixture.kiosk}/shown` && r.frame() === f, {timeout:26_000});
+    await Promise.all([nextShown(right), pause(false)]);
+    assert.equal(shown.filter(n => n === 'left').length, leftCount, 'screen wake left the local pause intact');
+    if (!(await local.isVisible())) await left.locator('.k-paused').click({timeout:8000});
+    await Promise.all([nextShown(left), local.click()]);
     assert.equal(await left.evaluate(() => document.body.dataset.mountSentinel), 'original');
+  } finally { await context.close(); }
+});
+
+if (!live) test('fake Immich: the pause button pauses only its own display, and a reload never restores it', {timeout:150_000}, async () => {
+  const context = await browser.newContext({viewport:{width:860,height:560}, hasTouch:true});
+  const errors: string[] = [];
+  const shown = new Map<Page, number>();
+  const open = async () => {
+    const page = await context.newPage();
+    page.setDefaultTimeout(15_000);
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('request', r => {
+      const path = new URL(r.url()).pathname;
+      if (path === `${fixture.kiosk}/shown`) shown.set(page, (shown.get(page) ?? 0) + 1);
+      if (path.endsWith('/control')) errors.push(`unexpected control request ${r.method()}`);
+    });
+    await page.goto(fixture.frame.displayUrl, {waitUntil:'domcontentloaded', timeout:30_000});
+    await page.locator(photoSelector).first().waitFor({timeout:60_000});
+    await page.locator('.k-state:not([hidden])').waitFor({state:'detached', timeout:30_000});
+    return page;
+  };
+  /** Wait until `page` reports one more settled scene than `from`. */
+  const advances = async (page: Page, from: number, ms = 40_000) => {
+    for (const deadline = Date.now() + ms; Date.now() < deadline;) {
+      if ((shown.get(page) ?? 0) > from) return true;
+      await page.waitForTimeout(200);
+    }
+    return false;
+  };
+  try {
+    const a = await open(), b = await open();
+    assert(await advances(a, 0) && await advances(b, 0), 'both displays play');
+    // pause display A from its own control bar
+    const wall = await wallPoint(a);
+    await a.touchscreen.tap(wall.x, wall.y);
+    await a.locator('.k-nav').waitFor({state:'visible'});
+    await a.locator('.k-nav-pause').tap();
+    await a.locator('.k-nav-pause[aria-pressed="true"]').waitFor();
+    await a.locator('.k-paused').waitFor({state:'visible', timeout:8_000});
+    const aPaused = shown.get(a) ?? 0;
+    // B keeps playing and shows no pause
+    assert(await advances(b, shown.get(b) ?? 0), 'the other display kept playing');
+    assert(await advances(b, shown.get(b) ?? 0), 'the other display kept playing (second scene)');
+    assert.equal(await b.locator('.k-paused:not([hidden])').count(), 0, 'no paused pill on the other display');
+    // reloading B (same frame, same browser profile) never picks up A's pause
+    const bBefore = shown.get(b) ?? 0;
+    await b.reload({waitUntil:'domcontentloaded'});
+    await b.locator(photoSelector).first().waitFor({timeout:60_000});
+    assert(await advances(b, bBefore), 'the reloaded display plays');
+    assert(await advances(b, shown.get(b) ?? 0), 'the reloaded display keeps playing');
+    assert.equal(await b.locator('.k-paused:not([hidden])').count(), 0);
+    // A stayed paused the whole time
+    assert.equal(shown.get(a) ?? 0, aPaused, 'the paused display did not advance');
+    assert.equal(await a.locator('.k-paused:not([hidden])').count(), 1, 'A still shows its paused pill');
+    // A reload of A plays again too: the pause lives in this page only
+    const aBefore = shown.get(a) ?? 0;
+    await a.reload({waitUntil:'domcontentloaded'});
+    await a.locator(photoSelector).first().waitFor({timeout:60_000});
+    assert(await advances(a, aBefore) && await advances(a, shown.get(a) ?? 0), 'a reloaded display does not restore a pause');
+    assert.deepEqual(errors, [], 'No browser console errors or control requests');
   } finally { await context.close(); }
 });
 
