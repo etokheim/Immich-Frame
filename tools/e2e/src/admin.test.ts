@@ -108,6 +108,29 @@ async function noOverflow(page: Page) {
   });
   assert.deepEqual(wide,[],`Horizontal overflow on ${page.url()}`);
 }
+async function segmentedGeometry(page: Page) {
+  const groups = await page.locator('.segmented:visible').evaluateAll(elements => elements.map(group => {
+    const style = getComputedStyle(group);
+    const buttons = Array.from(group.querySelectorAll('button'));
+    const inset = parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
+    const outer = parseFloat(style.borderTopLeftRadius);
+    return {
+      name: group.getAttribute('aria-label') ?? document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent,
+      rows: new Set(buttons.map(b => b.getBoundingClientRect().top)).size,
+      matched: buttons.every(b => parseFloat(getComputedStyle(b).borderTopLeftRadius) + inset === outer),
+      overflow: group.scrollWidth > group.clientWidth || buttons.some(b => b.scrollWidth > b.clientWidth),
+      oneTabStop: buttons.filter(b => b.tabIndex === 0).length === 1 &&
+        buttons.find(b => b.tabIndex === 0)?.getAttribute('aria-checked') === 'true',
+    };
+  }));
+  const evening = groups.find(g => g.name === 'Kveldsmodus');
+  assert.equal(evening?.rows, page.viewportSize()?.width === phone.width ? 2 : 1);
+  for (const group of groups) {
+    assert.ok(group.matched, `${group.name}: radii must match across the inset`);
+    assert.ok(!group.overflow, `${group.name}: content must fit the strip`);
+    assert.ok(group.oneTabStop, `${group.name}: only the checked option should be tabbable`);
+  }
+}
 async function signIn(page: Page) {
   await page.goto(`${origin}/login`);
   await page.getByLabel('Brukarnamn').fill('ola');
@@ -546,7 +569,20 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
 
     // Live preview with unsaved settings, a size switcher and a forced evening.
     const tema = page.locator('#tema');
-    await tema.getByRole('radio',{name:'Følg Home Assistant'}).click();
+    await segmentedGeometry(page);
+    const evening = tema.getByRole('radiogroup',{name:'Kveldsmodus'});
+    const schedule = evening.getByRole('radio',{name:'Tidsplan'});
+    const never = evening.getByRole('radio',{name:'Aldri'});
+    await schedule.press('ArrowLeft');
+    assert.equal(await never.getAttribute('aria-checked'),'true');
+    assert.ok(await never.evaluate(el => el === document.activeElement));
+    await never.press('ArrowRight');
+    assert.equal(await schedule.getAttribute('aria-checked'),'true');
+    await schedule.press('ArrowDown');
+    const device = evening.getByRole('radio',{name:'Følg eininga'});
+    assert.equal(await device.getAttribute('aria-checked'),'true');
+    await device.press('ArrowRight');
+    assert.ok(await evening.getByRole('radio',{name:'Følg Home Assistant'}).evaluate(el => el === document.activeElement));
     await tema.getByText('Kveldsmodus når Home Assistant er i mørk modus').waitFor();
     await tema.locator('input[type=range]').fill('50');
     const skjerm = page.locator('#skjerm');
@@ -580,6 +616,7 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     await page.reload();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme),'dark');
     await page.locator('#immich .step-summary').waitFor();
+    await segmentedGeometry(page);
     await contrastOk(page,'dark, collapsed');
     await shot(page,'20-frame-dark');
     await page.getByRole('button',{name:'Endre Kople til Immich'}).click();
@@ -615,6 +652,7 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
       await pg.goto(`${origin}/frames/${frameId}`);
       await pg.getByText('Tilkopla som Bileteramme').first().waitFor();
       await noOverflow(pg);
+      await segmentedGeometry(pg);
       await contrastOk(pg,`phone ${scheme}`);
       await shot(pg,`09-frame-detail-${scheme}`);
       await pg.goto(`${origin}/`);

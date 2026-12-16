@@ -30,7 +30,7 @@ export function Step({ id, title, lead, children, done, collapse }: { id: string
   return (
     <section className={`step${collapse ? " is-collapsible" : ""}${closed ? " is-collapsed" : ""}`} id={id} aria-labelledby={`${id}-title`}>
       <header className="step-head">
-        <span className={`step-n${done ? " done" : ""}`} aria-hidden="true">{done ? "✓" : n}</span>
+        <span className={`step-n${done ? " done" : ""}`} aria-hidden="true">{done ? "✓" : <span>{n}</span>}</span>
         <div className="step-title">
           <h2 id={`${id}-title`}>{title}</h2>
           {closed ? <p className="step-summary">{collapse.summary}</p> : lead && <p className="lead">{lead}</p>}

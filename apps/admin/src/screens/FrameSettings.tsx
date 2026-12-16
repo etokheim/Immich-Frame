@@ -89,7 +89,7 @@ export function ThemeSection({ frame, themes, onFrame, onDraft }: { frame: Admin
       </div>
 
       <div className="evening-mode">
-        <Segmented<EveningMode> label={t("theme.evening")} value={mode} onChange={v => setEvening("mode", v)} wrap
+        <Segmented<EveningMode> label={t("theme.evening")} value={mode} onChange={v => setEvening("mode", v)}
           options={EVENING_MODES.map(v => ({ value: v, label: t(`theme.eveningMode.${v}`) }))} hint={t(`theme.eveningHint.${mode}`)} />
         {mode !== "never" && <p className="hint">{t("theme.eveningOverride")}</p>}
       </div>
