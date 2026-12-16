@@ -17,7 +17,7 @@ import css from "./styles.css?inline";
 import serifUrl from "../fonts/cormorant-garamond-latin.woff2?url";
 import serifItalicUrl from "../fonts/cormorant-garamond-italic-latin.woff2?url";
 import sansUrl from "../fonts/inter-latin.woff2?url";
-import { layoutScene, metrics, type Metrics, type Rect, type SceneLayout } from "./layout.js";
+import { badgeSpot, layoutScene, metrics, type Metrics, type Rect, type SceneLayout } from "./layout.js";
 import { planChapter, SCENE_KINDS, TITLE_KINDS, type PlanData } from "./plan.js";
 import { CROSSFADE, LEAK, LIQUID, ZOOM } from "./shaders.js";
 
@@ -123,6 +123,19 @@ class KnScene implements SceneHandle {
     this.amb?.dispose();
     this.amb = null;
   }
+}
+
+/** Line boxes of the words a scene shows (title, captions), in stage px: what the badge must not cover. */
+function glyphBoxes(s: KnScene): Rect[] {
+  const base = s.el.closest(".k-themes")?.getBoundingClientRect() ?? s.el.getBoundingClientRect();
+  const out: Rect[] = [];
+  for (const el of s.textEls) {
+    if (el.hidden || !el.isConnected) continue;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    for (const r of range.getClientRects()) if (r.width > 1 && r.height > 1) out.push({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height });
+  }
+  return out;
 }
 
 function create(ctx: ThemeContext): ThemeInstance {
@@ -540,6 +553,18 @@ function create(ctx: ThemeContext): ThemeInstance {
     },
 
     chromeVars() {
+      const badgeVars = (): Record<string, string> => {
+        const s = current && !current.destroyed ? current : null;
+        const b = s ? badgeSpot(s.layout.tiles, glyphBoxes(s), s.layout.fullBleed, m) : { top: Math.max(2, Math.round((m.m - 25) / 2)), right: Math.round(m.m * 0.6), height: 25, where: "gutter" as const };
+        return {
+          "--chrome-badge-top": `${b.top}px`,
+          "--chrome-badge-right": `${b.right}px`,
+          "--chrome-badge-height": `${b.height}px`,
+          // the 56 px touch target grows into the dark gutter, not down over the photo below it
+          "--chrome-badge-hit-extra": `${Math.max(12, 56 - b.height)}px`,
+          "--chrome-badge-hit-top": b.where === "gutter" ? `${-Math.min(b.top, Math.max(6, 56 - b.height))}px` : `${-Math.round(Math.max(12, 56 - b.height) / 2)}px`,
+        };
+      };
       return {
         "--chrome-bg": "#151316",
         "--chrome-panel-bg": "linear-gradient(180deg, rgba(27,24,28,.97), rgba(17,15,18,.98))",
@@ -557,12 +582,9 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-line": "rgba(255,240,225,.12)",
         "--chrome-field": "#221f23",
         "--chrome-chip": "#2b272c",
-        // The dark top gutter sits above Kino's m-aligned tiles. Full-bleed heroes have no gutter.
-        "--chrome-badge-top": "1px",
-        "--chrome-badge-right": `${m.m}px`,
-        "--chrome-badge-height": `${Math.min(36, m.m - 2)}px`,
-        "--chrome-badge-hit-extra": "24px",
-        "--chrome-badge-hit-top": "0px",
+        // no clock: the status cluster takes the scene's top-right corner where it is dark wall, else sits
+        // wholly on the top-right photo (re-read after every scene, see badgeSpot)
+        ...badgeVars(),
         "--chrome-badge-icon": "16px",
         "--chrome-toast-top": `${Math.max(12, Math.round(m.m * 0.5))}px`,
         "--chrome-toast-left": `${Math.round(m.m * 0.7)}px`,

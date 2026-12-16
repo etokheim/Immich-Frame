@@ -309,9 +309,12 @@ export function layoutPair(lead: FramePhoto, comp: FramePhoto, m: Metrics, o: { 
   const box = m.box;
   const A = printAspect(lead);
   const B = printAspect(comp);
-  // the companion gets ~45 % of the lead's area, whatever the two orientations are
-  const rs = Math.max(0.42, Math.min(0.8, Math.sqrt((0.45 * A) / B))); // height ratio side by side
-  const rt = Math.max(0.42, Math.min(0.8, Math.sqrt((0.45 * B) / A))); // width ratio stacked
+  // the companion gets about half the lead's area, whatever the two orientations are. A portrait beside a
+  // landscape lead needs nearly the lead's height for that: capping it lower left a postage stamp (≈ 30 %)
+  // stranded beside the lead. It still reads as the companion: narrower, smaller, on the lead's line.
+  const share = 0.5;
+  const rs = Math.max(0.5, Math.min(0.94, Math.sqrt((share * A) / B))); // height ratio side by side
+  const rt = Math.max(0.5, Math.min(0.86, Math.sqrt((share * B) / A))); // width ratio stacked
   const gap = Math.max(m.pad * 1.6, m.W * 0.055);
   const HL = Math.min(box.h * 0.94, (box.w * 0.96 - gap) / (A + rs * B));
   const sideArea = HL * HL * A;
@@ -424,8 +427,11 @@ export interface OtdLayout {
   titleInPan: boolean;
 }
 
-/** "Ein dag som i dag": an exhibition wall grouped by years ago, panned slowly when it is wider than the frame. */
-export function layoutOtd(groups: OtdGroup[], m: Metrics, allowPan: boolean): OtdLayout {
+/**
+ * "Ein dag som i dag": an exhibition wall grouped by years ago, panned slowly when it is wider than the frame.
+ * `labelW` estimates the width of a year label's text (px), so the edge never cuts one mid-word.
+ */
+export function layoutOtd(groups: OtdGroup[], m: Metrics, allowPan: boolean, labelW?: (years: number) => number): OtdLayout {
   const box = m.box;
   const lh = Math.round(m.label * 2.65 + 22 * m.u + 16);
   let title: Rect;
@@ -471,28 +477,64 @@ export function layoutOtd(groups: OtdGroup[], m: Metrics, allowPan: boolean): Ot
     }
     return { xs, ls, end: x - gg + m.pad };
   };
-  // tall frames would shrink a fitted row to postage stamps: there the wall pans with larger prints instead
-  let ph = Math.min(full, Math.max(fitPh, full * (allowPan ? (m.narrow ? 0.78 : 0.5) : 0.3)));
+  let ph: number;
+  if (m.narrow && allowPan) {
+    // tall and square frames (mockup): the most recent year hangs whole, at the largest size that keeps it
+    // inside the frame; the older years wait off-frame and pan in. (A row fitted to the frame would shrink
+    // to postage stamps; a row sized to the full height showed one print and a cut-off sliver.)
+    const g0 = groups[0]?.photos ?? [];
+    const firstA = g0.reduce((s, p) => s + printAspect(p), 0) + gi * Math.max(0, g0.length - 1);
+    const firstFit = firstA ? (box.x + box.w - x0) / firstA : full;
+    ph = Math.min(full, Math.max(fitPh, firstFit, full * 0.5));
+  } else {
+    ph = Math.min(full, Math.max(fitPh, full * (allowPan ? 0.5 : 0.3)));
+  }
   let P = place(ph);
   if (P.end > m.W + 1) {
-    // the wall continues off-frame: make the peek deliberate — the frame edge cuts the straddling print
-    // between ~30 % and ~60 % of its width (never a sliver, never an almost-whole print)
-    // (a gap at the edge counts as a bad cut too: the wall would look like it simply ended)
+    // the wall continues off-frame: make the continuation deliberate. Either the frame edge cuts the
+    // straddling print between ~30 % and ~60 % of its width (never a sliver, never an almost-whole print)
+    // with its year label still legible, or the edge falls on bare wall between two years.
+    const P0 = P;
+    const ph0 = ph;
     const cutErr = (q: ReturnType<typeof place>) => {
+      // a year label that starts on screen must show its whole text («For fem år sid…» reads as clipped)
+      for (const l of q.ls) if (l.x < m.W && l.x + (labelW?.(l.years) ?? 0) > m.W - 4) return 1;
       const s = q.xs.find((it) => it.x < m.W && it.x + it.w > m.W);
-      if (!s) return 1;
+      // bare wall at the edge: fine when the next year starts off-frame and the last print stands clear
+      if (!s) return m.narrow && !q.xs.some((it) => it.x < m.W && it.x + it.w > m.W - m.pad * 0.5) ? 0 : 1;
       const f = (m.W - s.x) / s.w;
       return f >= 0.3 && f <= 0.6 ? 0 : Math.abs(f - 0.45);
     };
     let best = { ph, P, e: cutErr(P) };
-    for (let k = 1; k >= 0.72 && best.e > 0; k -= 0.01) {
-      const q = place(full * k);
+    // tall frames keep their large prints: shrink only a little for a clean edge, else re-space (below)
+    const kMin = m.narrow ? (ph0 / full) * 0.92 : 0.72;
+    for (let k = 1; k >= kMin && best.e > 0; k -= 0.01) {
+      const h = Math.min(ph0, full * k);
+      const q = place(h);
       if (q.end <= m.W + 1) break;
       const e = cutErr(q);
-      if (e < best.e) best = { ph: full * k, P: q, e };
+      if (e < best.e) best = { ph: h, P: q, e };
     }
     ph = best.ph;
     P = best.P;
+    if (best.e > 0) {
+      // no clean cut at any size: keep the largest prints and start the year that would straddle the
+      // edge just off-frame instead (a wider wall gap between two years; the pan brings it in)
+      ph = ph0;
+      P = P0;
+      // the first print (or year label) that does not stand clear of the edge moves off-frame with its year
+      const lim = m.W - m.pad * 0.5;
+      const it = P.xs.find((q) => q.x + q.w > lim);
+      const fromIt = it ? [...P.ls].reverse().find((l) => l.x <= it.x + 0.5) : undefined;
+      const lab = P.ls.find((l) => l.x < m.W && l.x + (labelW?.(l.years) ?? 0) > m.W - 4);
+      const from = fromIt && lab ? (fromIt.x < lab.x ? fromIt : lab) : (fromIt ?? lab);
+      if (from && from.x > x0 + 1) {
+        const dx = m.W + m.pad * 0.5 - from.x;
+        for (const it of P.xs) if (it.x >= from.x - 0.5) it.x += dx;
+        for (const l of P.ls) if (l.x >= from.x - 0.5) l.x += dx;
+        P.end += dx;
+      }
+    }
   }
   // tall frames: the title sits just above the row and the two hang as one group on the optical centre
   let py = rowY + lh + (rowH - lh - ph) / 2;

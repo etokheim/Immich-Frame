@@ -46,6 +46,9 @@ export class FocusHost {
   readonly el: HTMLElement;
   private q: <T extends HTMLElement = HTMLElement>(sel: string) => T;
   private s: OpenState | null = null;
+  /** Extra bottom-sheet height (px) so the newest comment fits whole in a low sheet (reset per photo). */
+  private sheetGrow = 0;
+  private sheetRoom = 0;
   private lastTap = 0;
 
   constructor(private d: FocusDeps) {
@@ -187,6 +190,7 @@ export class FocusHost {
     if (this.s) return;
     const s: OpenState = { photo, source, activity: null, pending: new Set(), closing: false, idle: null };
     this.s = s;
+    this.sheetGrow = 0;
     await this.d.onOpen();
     if (this.s !== s || s.closing) return;
     this.showHideConfirm(false);
@@ -302,8 +306,20 @@ export class FocusHost {
     const print = this.el.querySelector<HTMLElement>(".k-focus-print")!;
     const panel = this.el.querySelector<HTMLElement>(".k-panel")!;
     const land = W / H >= 1.05 && W >= 720;
+    let side = land;
     let pr: { x: number; y: number; w: number; h: number };
     let pn: { x: number; y: number; w: number; h: number };
+    const m = Math.round(Math.max(8, 16 * u));
+    /** Photo size (px) inside a print box: fitted to the box minus the mat. */
+    const fit = (b: { w: number; h: number }) => {
+      let iw = b.w - 2 * m;
+      let ih = iw / a;
+      if (ih > b.h - 2 * m) {
+        ih = b.h - 2 * m;
+        iw = ih * a;
+      }
+      return { iw, ih };
+    };
     if (land) {
       // a theme can narrow the side panel (chrome var --chrome-panel-max, px; default 560)
       const max = parseFloat(getComputedStyle(this.d.chrome).getPropertyValue("--chrome-panel-max")) || 560;
@@ -313,19 +329,38 @@ export class FocusHost {
     } else {
       // bottom sheet: the photo keeps the top of the frame, the panel is its own full-width surface
       // small frames get the one-row header (title · like · close), so the sheet can stay low
-      const ph = Math.round(H < 640 ? Math.max(300, H * 0.54) : Math.min(H - 170, Math.max(H * 0.55, 360)));
       // a theme can float the sheet as an inset card (chrome var --chrome-sheet-inset, px; default 0)
       const inset = Math.max(0, parseFloat(getComputedStyle(this.d.chrome).getPropertyValue("--chrome-sheet-inset")) || 0);
+      // the tight sheet holds header, one comment, quick replies and composer in ~270 px (a floating card
+      // also gives its inset to the wall); more height only padded the thread while the photo shrank to a
+      // fifth of a 560×560 frame
+      const base = H < 640 ? Math.max(270, H * 0.47) + inset : Math.min(H - 170, Math.max(H * 0.55, 360));
+      // ...unless the newest comment would not fit whole: then the sheet grows by what it lacks (see alignThread)
+      const ph = Math.round(Math.min(Math.max(base, H * 0.62), base + this.sheetGrow));
+      this.sheetRoom = Math.max(base, H * 0.62) - ph;
       pn = { x: inset, y: H - ph - inset, w: W - 2 * inset, h: ph };
-      pr = { x: pad, y: pad, w: W - 2 * pad, h: H - ph - inset - pad * 1.6 };
+      // short frames: the photo takes the top edge and sits close to the sheet (every px counts at 560)
+      const top = H < 640 ? Math.round(pad * 0.6) : pad;
+      pr = { x: pad, y: top, w: W - 2 * pad, h: H - ph - inset - top - (H < 640 ? Math.round(pad * 0.6) : pad * 0.6) };
+      // near-square small frames: a portrait photo is much larger beside a slim side panel (the bottom sheet
+      // left it ~190 px tall at 560×560); take that when it clearly wins
+      if (W / H >= 0.85 && W >= 520) {
+        const sPad = Math.min(pad, 12);
+        const pw = Math.round(Math.max(320, W * 0.56));
+        const sp = { x: W - sPad - pw, y: sPad, w: pw, h: H - 2 * sPad };
+        const sr = { x: sPad, y: sPad, w: W - 3 * sPad - pw, h: H - 2 * sPad };
+        const A = (b: { w: number; h: number }) => {
+          const f = fit(b);
+          return f.iw * f.ih;
+        };
+        if (A(sr) > A(pr) * 1.25) {
+          pn = sp;
+          pr = sr;
+          side = true;
+        }
+      }
     }
-    const m = Math.round(Math.max(8, 16 * u));
-    let iw = pr.w - 2 * m;
-    let ih = iw / a;
-    if (ih > pr.h - 2 * m) {
-      ih = pr.h - 2 * m;
-      iw = ih * a;
-    }
+    const { iw, ih } = fit(pr);
     Object.assign(print.style, {
       left: `${pr.x + (pr.w - iw - 2 * m) / 2}px`,
       top: `${pr.y + (pr.h - ih - 2 * m) / 2}px`,
@@ -334,7 +369,7 @@ export class FocusHost {
       padding: `${m}px`,
     });
     Object.assign(panel.style, { left: `${pn.x}px`, top: `${pn.y}px`, width: `${pn.w}px`, height: `${pn.h}px` });
-    panel.dataset.side = land ? "right" : "bottom";
+    panel.dataset.side = side ? "right" : "bottom";
     panel.classList.toggle("compact", pn.h < 550);
     const tight = pn.h < 400;
     panel.classList.toggle("tight", tight);
@@ -342,6 +377,8 @@ export class FocusHost {
     const hideRow = this.q("hide-row"), target = this.q(tight ? "footer" : "actions");
     if (hideRow.parentElement !== target) target.append(hideRow);
     panel.classList.toggle("narrow", pn.w < 420);
+    // slim: the small-square side panel (≈ 320 px), where label pills size to their text
+    panel.classList.toggle("slim", side && pn.w < 340);
     if (this.s.activity) this.alignThread();
   }
 
@@ -401,12 +438,33 @@ export class FocusHost {
     const ul = this.q("comments");
     const lis = [...ul.children] as HTMLElement[];
     for (const li of lis) li.style.visibility = "";
+    // a low bottom sheet (small frames) is sized for one comment, but comment heights vary by theme and
+    // text: when the newest one does not fit whole, grow the sheet once by the difference
+    const last = lis[lis.length - 1];
+    const panel = this.el.querySelector<HTMLElement>(".k-panel")!;
+    if (last && panel.dataset.side === "bottom" && th.clientHeight > 0) {
+      const lack = Math.ceil(last.offsetHeight - th.clientHeight);
+      if (lack > 1 && this.sheetRoom > 1) {
+        this.sheetGrow += Math.min(lack, this.sheetRoom);
+        this.sheetRoom = 0;
+        this.layout(); // re-enters alignThread with the taller thread
+        return;
+      }
+    }
     th.scrollTop = th.scrollHeight;
-    const top = th.scrollTop;
+    let top = th.scrollTop;
+    if (last && last.offsetTop < top) {
+      // the newest comment is taller than the thread (compact side panels, or a sheet that could not grow):
+      // give up its top padding before its author line, so the words stay whole
+      const pt = parseFloat(getComputedStyle(last).paddingTop) || 0;
+      th.scrollTop = last.offsetTop + Math.min(pt, top - last.offsetTop);
+      top = th.scrollTop;
+    }
     th.classList.toggle("scrolled", top > 4);
     if (top <= 4) return;
     // a comment that starts above the visible top is only partly on show: hide it until scrolled to
-    for (const li of lis) if (li.offsetTop < top) li.style.visibility = "hidden";
+    // (never the newest one, which always shows)
+    for (const li of lis) if (li !== last && li.offsetTop < top) li.style.visibility = "hidden";
   }
 
   private commentHtml(c: FrameActivity, pending: boolean): string {
@@ -578,7 +636,7 @@ export function focusHeader(photo: FramePhoto, now: Date): { kicker: string; tit
   const ago = years === null ? "" : years > 0 ? yearsAgoLabel(years) : t("time.thisYear");
   const date = photo.takenAt ? formatTakenDate(photo.takenAt) : "";
   const title = photo.description?.trim() || (people.length ? joinNames(people.slice(0, 3)) : photo.place?.city || date || t("focus.from", { album: photo.albumName }));
-  const kicker = !photo.takenAt ? "" : title === date ? nb(ago) : `${nb(date)} · ${nb(ago.toLowerCase())}`;
+  const kicker = !photo.takenAt ? "" : title === date ? nb(ago) : `${nb(date)}\u00a0· ${nb(ago.toLowerCase())}`;
   const meta: string[] = [];
   if (photo.uploader) meta.push(t("photo.sharedBy", { name: photo.uploader.name }));
   if (title !== t("focus.from", { album: photo.albumName })) meta.push(`«${photo.albumName}»`);

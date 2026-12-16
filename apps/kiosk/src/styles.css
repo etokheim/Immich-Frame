@@ -348,6 +348,15 @@ body {
   border: 0;
   cursor: pointer;
 }
+/* slim side panel (small square frames with a portrait photo): pills share rows by their own width */
+.k-panel.slim .k-chip {
+  flex: 1 1 auto;
+  padding: 0 12px !important;
+}
+.k-panel.slim .k-send {
+  padding-left: 16px;
+  padding-right: 16px;
+}
 /* bottom sheet (portrait and small frames): full width, anchored to the bottom edge, its own surface */
 .k-panel[data-side="bottom"] {
   border-radius: calc(var(--chrome-radius) * 3) calc(var(--chrome-radius) * 3) 0 0;

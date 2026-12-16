@@ -802,6 +802,27 @@
   padding: 0 8px !important;
   font-size: 15px !important;
 }
+/* slim side panel (560×560 with a portrait photo): pills size to their words, two to a row, never clipped */
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.slim .k-chips {
+  display: flex;
+  flex-wrap: wrap;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.slim .k-chip {
+  flex: 1 1 auto;
+  min-width: 56px;
+  padding: 0 12px !important;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.slim .k-send {
+  padding: 0 14px !important;
+}
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.slim .k-compose {
+  gap: 6px;
+}
+/* the whole placeholder («Skriv ein kommentar …») fits the ≈ 200 px field */
+.k-chrome[data-chrome-theme="galleriveggen"] .k-panel.slim .k-compose input {
+  padding: 0 10px 0 12px;
+  font-size: 15.5px;
+}
 .k-chrome[data-chrome-theme="galleriveggen"] .k-panel.narrow .k-kicker {
   font-size: 13px;
   letter-spacing: 0.13em;
