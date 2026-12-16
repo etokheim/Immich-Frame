@@ -266,7 +266,7 @@ export class FocusHost {
       // a theme can float the sheet as an inset card (chrome var --chrome-sheet-inset, px; default 0)
       const inset = Math.max(0, parseFloat(getComputedStyle(this.d.chrome).getPropertyValue("--chrome-sheet-inset")) || 0);
       pn = { x: inset, y: H - ph - inset, w: W - 2 * inset, h: ph };
-      pr = { x: pad, y: pad, w: W - 2 * pad, h: H - ph - pad * 1.6 };
+      pr = { x: pad, y: pad, w: W - 2 * pad, h: H - ph - inset - pad * 1.6 };
     }
     const m = Math.round(Math.max(8, 16 * u));
     let iw = pr.w - 2 * m;
