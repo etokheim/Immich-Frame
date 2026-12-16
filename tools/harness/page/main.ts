@@ -366,6 +366,15 @@ const H = {
       const thread = panel.querySelector<HTMLElement>(".k-thread")!;
       const tr = thread.getBoundingClientRect();
       if (!thread.hidden && tr.height < 50) f.hidden.push(`thread:${Math.round(tr.height)}`);
+      // the newest comment shows whole (a low sheet once hid it, leaving a blank thread)
+      const last = thread.querySelector<HTMLElement>(".k-comments > li:last-child:not(.k-empty)");
+      if (!thread.hidden && last) {
+        // its text (glyph box, not the padded item box) lies inside the thread
+        const range = document.createRange();
+        range.selectNodeContents(last);
+        const lr = range.getBoundingClientRect();
+        if (getComputedStyle(last).visibility === "hidden" || lr.top < tr.top - 1 || lr.bottom > tr.bottom + 1) f.hidden.push("newest-comment");
+      }
       res.focus = f;
     }
     return res;
