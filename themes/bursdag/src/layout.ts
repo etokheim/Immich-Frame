@@ -30,7 +30,7 @@ export function metrics(W: number, H: number, captions = true): Metrics {
   const u = Math.max(0.42, Math.min(1, Math.min(W / 1480, H / 1040)));
   const pad = Math.round(16 + 30 * u);
   // the garland band, then kicker + title on the left and the clock on the right
-  const head = Math.round(garlandH(W, u) + 40 + 74 * u);
+  const head = Math.round(garlandH(W, u) + 50 + 72 * u);
   const cap = captions ? Math.round(Math.max(30, 38 * u + 8)) : 0;
   return { W, H, u, pad, head, cap, hang: Math.round(10 + 6 * u), sag: 0 };
 }
