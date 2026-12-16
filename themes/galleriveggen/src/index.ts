@@ -437,6 +437,8 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-bg": "#fbf9f5",
         "--chrome-panel-bg": "#fdfbf7",
         "--chrome-panel-max": "480",
+        // portrait / small frames: the sheet floats as a paper card like the mockup's
+        "--chrome-sheet-inset": String(Math.round(Math.max(12, Math.min(20, vp.width * 0.03)))),
         "--chrome-toast-bg": "#fdfbf7",
         "--chrome-fg": "#29241e",
         "--chrome-muted": "#73685b",
