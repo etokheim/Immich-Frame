@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E · Bursdag — flagg og helsing</title>
+<style>
+@font-face{font-family:"Cormorant Garamond";font-weight:500 600;src:url(../../../themes/galleriveggen/fonts/cormorant-garamond-latin.woff2) format("woff2")}
+@font-face{font-family:"Cormorant Garamond";font-style:italic;font-weight:400 500;src:url(../../../themes/galleriveggen/fonts/cormorant-garamond-italic-latin.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400 600;src:url(../../../themes/galleriveggen/fonts/inter-latin.woff2) format("woff2")}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#f6f1e7}
+body{font-family:Inter,system-ui,sans-serif;color:#2c2620}
+.wall{position:fixed;inset:0;background:radial-gradient(90% 70% at 50% 30%,#fbf8f1,#f3ede1 70%,#ece4d4)}
+svg.garland{position:fixed;left:0;top:0;width:100%;pointer-events:none;z-index:3}
+.mast{position:fixed;left:var(--pad);right:var(--pad);top:var(--mtop);display:flex;justify-content:space-between;align-items:flex-start;gap:24px;z-index:4}
+.kick{font:600 15px/1.2 Inter;letter-spacing:.16em;text-transform:uppercase;color:#b0493e}
+.ttl{font:italic 500 calc(44px*var(--u) + 10px)/1 "Cormorant Garamond",serif;margin-top:6px}
+.clock{text-align:right}
+.time{font:300 calc(40px*var(--u) + 8px)/1 Inter;letter-spacing:-.01em}
+.day{font:400 17px/1.3 Inter;color:#6f6455;margin-top:4px}
+.scene{position:fixed;inset:0}
+.print{position:absolute;cursor:pointer;background:#fff;padding:var(--m) var(--m) var(--mb);box-shadow:0 1px 1px rgba(60,40,20,.18),0 16px 28px -16px rgba(60,40,20,.55);border-radius:2px}
+.print img{width:100%;height:100%;object-fit:cover;display:block}
+.print .cap{position:absolute;left:var(--m);right:var(--m);bottom:0;height:var(--mb);display:flex;align-items:center;justify-content:space-between;font:500 16px/1 Inter;color:#6f6455}
+.print .cap b{font-weight:500;color:#b0493e}
+.greet{position:absolute;display:flex;flex-direction:column;justify-content:center}
+.greet .k{font:600 15px/1.2 Inter;letter-spacing:.16em;text-transform:uppercase;color:#b0493e}
+.greet h1{font:italic 500 calc(52px*var(--u) + 12px)/1 "Cormorant Garamond",serif;margin-top:14px;color:#3a3129}
+.greet .name{font:600 calc(120px*var(--u) + 18px)/.9 "Cormorant Garamond",serif;color:#2c2620;letter-spacing:-.01em}
+.greet .age{font:400 22px/1.4 Inter;color:#6f6455;margin-top:16px}
+.greet .num{position:absolute;right:0;top:50%;transform:translateY(-58%);font:600 calc(380px*var(--u) + 40px)/1 "Cormorant Garamond",serif;color:transparent;-webkit-text-stroke:1.5px rgba(176,73,62,.28);z-index:-1}
+.dot{position:absolute;border-radius:1px}
+.conf{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.conf i{position:absolute;top:-14px;width:8px;height:12px;border-radius:1px}
+.focus{position:fixed;inset:0;z-index:10;display:flex;background:radial-gradient(120% 90% at 30% 10%,#faf6ee,#efe7d9 70%)}
+.focus .ph{flex:1;display:flex;align-items:center;justify-content:center;padding:28px}
+.focus .ph img{max-width:100%;max-height:100%;border:12px solid #fff;border-bottom-width:40px;box-shadow:0 30px 60px -30px rgba(60,40,20,.6)}
+.panel{width:min(440px,40vw);background:#fffdf8;padding:26px 24px;display:flex;flex-direction:column;gap:14px;box-shadow:-20px 0 40px -30px rgba(60,40,20,.5)}
+.panel h2{font:italic 500 32px/1.1 "Cormorant Garamond",serif}
+.panel .meta{color:#6f6455;font-size:16px}
+.panel .like{align-self:flex-start;border:1px solid rgba(44,38,32,.25);background:#fff;border-radius:999px;padding:12px 20px;font:500 16px Inter;min-height:48px}
+.panel .like.on{background:#c7443a;color:#fff;border-color:#c7443a}
+.panel ul{list-style:none;flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.panel li{background:#f6efe3;border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.4}
+.panel li b{color:#b0493e;font-weight:600}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chips span{background:#f3e7d6;border-radius:999px;padding:10px 14px;font-size:16px}
+.compose{display:flex;gap:8px}
+.compose input{flex:1;min-height:48px;border-radius:999px;border:1px solid rgba(44,38,32,.2);padding:0 16px;font:16px Inter}
+.compose button{min-height:48px;padding:0 18px;border-radius:999px;border:0;background:#b0493e;color:#fff;font:600 16px Inter}
+.dev{position:fixed;right:12px;bottom:12px;z-index:20;display:flex;gap:6px;background:rgba(0,0,0,.45);padding:6px;border-radius:999px}
+.dev button{background:#fff;border:0;border-radius:999px;padding:8px 12px;font:600 13px Inter;cursor:pointer}
+@media (max-width:760px){.panel{position:absolute;left:12px;right:12px;bottom:12px;width:auto;max-height:58%;border-radius:12px}.focus{flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="wall"></div>
+<svg class="garland" id="garland"></svg>
+<header class="mast"><div><div class="kick" id="kick"></div><div class="ttl" id="ttl"></div></div>
+<div class="clock"><div class="time">16:40</div><div class="day">onsdag 16. desember</div></div></header>
+<div class="scene" id="scene"></div>
+<div class="conf" id="conf"></div>
+<div class="focus" id="focus" hidden>
+  <div class="ph"><img id="fimg" alt=""></div>
+  <aside class="panel"><h2>Bursdag i hagen</h2><div class="meta">12. februar 2023 · Ingrid og Mormor</div>
+  <button class="like" id="like">♡ Lik</button>
+  <ul><li><b>Ola</b> Gratulerer så mykje, Ingrid! 🎉</li><li><b>Mormor</b> For ei fin kake!</li></ul>
+  <div class="chips"><span>Hurra!</span><span>Gratulerer!</span><span>❤️</span></div>
+  <div class="compose"><input placeholder="Skriv ein kommentar …"><button>Send</button></div></aside>
+</div>
+<div class="dev"><button data-s="helsing">Helsing</button><button data-s="bord">Bord</button><button data-s="par">Par</button><button id="burst">Konfetti</button><button id="openf">Fokus</button></div>
+<script>
+const P=n=>`../assets/photos/${n}`;
+const PH={cake:{src:P("04-family-birthday.jpg"),a:4/3,date:"12. feb. 2023"},hike:{src:P("02-family-hiking.jpg"),a:4/3,date:"28. okt. 2014"},fish:{src:P("06-family-fishing.jpg"),a:3/4,date:"22. mars 2020"},baby:{src:P("05-family-baby.jpg"),a:1,date:"8. aug. 2015"},mead:{src:P("36-picsum-33-1200x1600.jpg"),a:3/4,date:"12. feb. 2019"},sea:{src:P("40-picsum-37-1200x1600.jpg"),a:3/4,date:"13. feb. 2021"}};
+const PAL=["#d99c95","#d8ad57","#9db39a","#8fa8c2","#c0574b","#e7cfa5"];
+let S="helsing";const sc=document.getElementById("scene");
+function rnd(s){return()=>((s=Math.imul(s,1664525)+1013904223>>>0)/4294967296)}
+function vars(){const W=innerWidth,H=innerHeight,u=Math.max(.42,Math.min(1,Math.min(W/1480,H/1040)));const pad=Math.round(18+30*u);const gh=Math.round(34+40*u);document.body.style.setProperty("--u",u);document.body.style.setProperty("--pad",pad+"px");document.body.style.setProperty("--mtop",gh+6+"px");return{W,H,u,pad,gh}}
+function garland(W,gh){const r=rnd(9);const n=Math.max(7,Math.round(W/70));const sag=gh*.38;let s=`<path d="M -10 6 Q ${W/2} ${6+sag*2} ${W+10} 6" fill="none" stroke="#8a7a66" stroke-width="1.2"/>`;for(let i=0;i<n;i++){const t=(i+.5)/n,x=t*W,y=(1-t)*(1-t)*6+2*(1-t)*t*(6+sag*2)+t*t*6;const w=W/n*.62,h=gh*.62;const ang=Math.atan2(2*(1-t)*(sag*2)-2*t*(sag*2),W)*180/Math.PI;s+=`<g transform="translate(${x} ${y}) rotate(${ang})"><path d="M ${-w/2} 0 L ${w/2} 0 L 0 ${h} Z" fill="${PAL[i%PAL.length]}" opacity=".92"/></g>`}const g=document.getElementById("garland");g.setAttribute("height",gh+sag);g.innerHTML=s}
+function print(p,x,y,h,rot){const m=Math.max(8,h*.05),mb=m+30;const w=p.a*h+2*m,H=h+m+mb;const el=document.createElement("div");el.className="print";el.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${H}px;--m:${m}px;--mb:${mb}px;transform:rotate(${rot}deg)`;el.innerHTML=`<img src="${p.src}"><div class="cap"><span>${p.date}</span><b>♥ 3</b></div>`;el.onclick=()=>openFocus(p);return{el,w,h:H}}
+const outer=(p,h)=>{const m=Math.max(8,h*.05);return{w:p.a*h+2*m,h:h+2*m+30}};
+function dots(W,H,top,pad,avoid){const r=rnd(5);for(let i=0;i<26;i++){const x=pad+r()*(W-2*pad),y=top+r()*(H-top-pad);if(avoid.some(a=>x>a.x-14&&x<a.x+a.w+14&&y>a.y-14&&y<a.y+a.h+14))continue;const d=document.createElement("i");d.className="dot";const z=5+r()*6;d.style.cssText=`left:${x}px;top:${y}px;width:${z}px;height:${z*(r()<.5?1:.45)}px;background:${PAL[i%PAL.length]};transform:rotate(${r()*90}deg);opacity:.8`;sc.append(d)}}
+function render(){const{W,H,u,pad,gh}=vars();garland(W,gh);sc.innerHTML="";const top=gh+(W<700?80:100)*Math.max(.8,u)+10;const kick=document.getElementById("kick"),ttl=document.getElementById("ttl");const avoid=[];
+ if(S==="helsing"){kick.textContent="";ttl.textContent="";const p=PH.cake;const land=W/H>1.05;
+  if(land){const bw=W*.5,bh=H-top-pad;const h=Math.min(bh-50,(bw-40)/p.a);const o=outer(p,h);const x=pad+(bw-o.w)/2+10,y=top+(bh-o.h)/2;const r=print(p,x,y,h,-2.2);sc.append(r.el);avoid.push({x,y,w:o.w,h:o.h});const g=document.createElement("div");g.className="greet";const gx=W*.56,gw=W*.4;g.style.cssText=`left:${gx}px;top:${top}px;width:${gw}px;height:${bh}px`;g.innerHTML=`<div class="num">7</div><div class="k">I dag · 16. desember</div><h1>Gratulerer med dagen,</h1><div class="name">Ingrid</div><div class="age">fyller 7 år · 18 bilete frå bursdagane</div>`;sc.append(g);avoid.push({x:gx,y:top,w:gw,h:bh})}
+  else{const bh=(H-top-pad)*.56;const h=Math.min(bh-30,(W-2*pad)/p.a*.86);const o=outer(p,h);const x=(W-o.w)/2;const r=print(p,x,top,h,-1.6);sc.append(r.el);avoid.push({x,y:top,w:o.w,h:o.h});const g=document.createElement("div");g.className="greet";g.style.cssText=`left:${pad}px;top:${top+o.h+24}px;width:${W-2*pad}px;align-items:center;text-align:center`;g.innerHTML=`<h1>Gratulerer med dagen,</h1><div class="name">Ingrid</div><div class="age">fyller 7 år</div>`;sc.append(g)}
+  dots(W,H,top,pad,avoid)}
+ else{kick.textContent="Ingrid fyller 7";ttl.textContent="Gratulerer med dagen";const set=S==="bord"?[PH.cake,PH.fish,PH.baby,PH.hike]:[PH.mead,PH.sea];const portrait=W/H<.9;const rows=portrait&&set.length>2?[set.slice(0,2),set.slice(2)]:S==="bord"&&W/H<1.6?[set.slice(0,2),set.slice(2)]:[set];const bh=H-top-pad,rowH=bh/rows.length;const r=rnd(3);
+  rows.forEach((row,i)=>{const gap=34*u+12;const sumA=row.reduce((s,p)=>s+p.a+.1,0);const h=Math.min(rowH-34-30*u,(W-2*pad-gap*(row.length-1))/sumA);const ws=row.map(p=>outer(p,h).w);const tw=ws.reduce((a,b)=>a+b,0)+gap*(row.length-1);let x=(W-tw)/2;row.forEach((p,j)=>{const o=outer(p,h);const y=top+i*rowH+(rowH-o.h)/2+(j%2?10:-6)*u;const pr=print(p,x,y,h,(r()-.5)*5);sc.append(pr.el);avoid.push({x,y,w:o.w,h:o.h});x+=ws[j]+gap})});dots(W,H,top,pad,avoid)}
+}
+function burst(){const c=document.getElementById("conf");c.innerHTML="";const r=rnd(Date.now()&255);for(let i=0;i<34;i++){const f=document.createElement("i");f.style.cssText=`left:${r()*100}%;background:${PAL[i%PAL.length]}`;c.append(f);f.animate([{transform:"translate(0,0) rotate(0)"},{transform:`translate(${(r()-.5)*160}px,${innerHeight+40}px) rotate(${(r()-.5)*900}deg)`}],{duration:2200+r()*1400,delay:r()*500,easing:"cubic-bezier(.3,.1,.6,1)",fill:"both"})}}
+function openFocus(p){document.getElementById("fimg").src=p.src;document.getElementById("focus").hidden=false}
+document.getElementById("focus").onclick=e=>{if(e.target.id==="focus")e.currentTarget.hidden=true};
+document.getElementById("like").onclick=e=>{e.target.classList.toggle("on");e.target.textContent=e.target.classList.contains("on")?"♥ Likt":"♡ Lik"};
+document.getElementById("openf").onclick=()=>openFocus(PH.cake);document.getElementById("burst").onclick=burst;
+document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{S=b.dataset.s;render()});
+const q=new URLSearchParams(location.search);if(q.get("scene"))S=q.get("scene");if(q.get("dev")==="0")document.querySelector(".dev").hidden=true;
+addEventListener("resize",render);render();if(q.get("focus"))openFocus(PH.cake);
+</script>
+</body>
+</html>
