@@ -15,7 +15,7 @@
   `FRAME_ANCESTORS`, `IMAGE_CACHE_MB`, `ACTIVITY_POLL_MS`). `IMMICH_ALBUM_IDS` optionally limits the
   server to a comma-separated list of album UUIDs, used to isolate the live test fixture. See
   [deployment](deployment.md) for the complete env reference.
-- **DB** (`node:sqlite`, WAL, migrations in code, `PRAGMA user_version` = migration count; 9 so far):
+- **DB** (`node:sqlite`, WAL, migrations in code, `PRAGMA user_version` = migration count; 10 so far):
   `users`, `sessions`, `oidc_pending`, `frames`, `frame_albums`, `assets`, `album_assets`, `people`,
   `birthdays`, `shown`, `frame_status`, `activity_seen`, `notifications` (5), `immich_credentials` (6), `hidden_assets` (8).
   - `notifications` holds likes/comments by *other* users on the frame's photos (monotonic `seq`;

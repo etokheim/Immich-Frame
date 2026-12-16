@@ -6,7 +6,7 @@ import { DEFAULT_FRAME_OVERRIDES, upgradeEvening, type AlbumMode, type FrameOver
 import type { components } from '@frame/immich-types';
 
 type S = components['schemas'];
-export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null }
+export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null; email: string | null; display_name: string | null }
 export interface Frame { id: string; owner_id: string; name: string; display_token: string; control_token: string; immich_url: string | null; api_key_enc: string | null;
   immich_user_id: string | null; immich_user_name: string | null; settings: string; control_overrides: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number; notifications_seen: number;
   /** Saved key in immich_credentials (migration 6). `api_key_enc` is legacy and moved there at startup. */
@@ -95,6 +95,10 @@ const migrations = [
   `UPDATE frames SET settings=json_set(json_remove(settings,'$.evening.enabled'),'$.evening.mode',
        CASE json_extract(settings,'$.evening.enabled') WHEN 0 THEN 'never' ELSE 'schedule' END)
      WHERE json_type(settings,'$.evening.enabled') IS NOT NULL;`,
+  // 10: profile + admin-assigned migration email; expire old, longer-lived OIDC sessions.
+  `ALTER TABLE users ADD COLUMN email TEXT COLLATE NOCASE;
+   ALTER TABLE users ADD COLUMN display_name TEXT;
+   DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE oidc_subject IS NOT NULL);`,
 ];
 export class Store {
   readonly db: DatabaseSync;

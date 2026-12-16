@@ -18,6 +18,7 @@ const envSchema = z.object({
   OIDC_ISSUER: immichUrl.optional(), OIDC_CLIENT_ID: z.string().min(1).optional(), OIDC_CLIENT_SECRET: z.string().min(1).optional(),
   OIDC_SCOPES: z.string().trim().default('openid profile email groups'),
   OIDC_BUTTON_TEXT: z.string().trim().min(1).max(120).default('Logg inn med SSO'),
+  OIDC_LINK_EXISTING: z.enum(['off','email']).default('off'),
   OIDC_ALLOWED_EMAILS: csv, OIDC_ALLOWED_GROUPS: csv, OIDC_ADMIN_GROUPS: csv,
   FRAME_ANCESTORS: z.string().optional(), HA_ORIGIN: origin.optional(),
   IMAGE_CACHE_MB: z.coerce.number().finite().min(0).default(512), SYNC_MINUTES: z.coerce.number().min(0.1).max(1440).default(5),
@@ -41,7 +42,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
     if (issuer.protocol !== 'https:' && !allowInsecure) throw new Error('OIDC_ISSUER must use HTTPS');
     if (!x.OIDC_SCOPES.split(/\s+/).includes('openid')) throw new Error('OIDC_SCOPES must include openid');
     return {issuer, allowInsecure, clientId:x.OIDC_CLIENT_ID, clientSecret:x.OIDC_CLIENT_SECRET, scopes:x.OIDC_SCOPES,
-      buttonText:x.OIDC_BUTTON_TEXT, allowedEmails:x.OIDC_ALLOWED_EMAILS.map(s => s.toLowerCase()), allowedGroups:x.OIDC_ALLOWED_GROUPS, adminGroups:x.OIDC_ADMIN_GROUPS};
+      buttonText:x.OIDC_BUTTON_TEXT, linkExisting:x.OIDC_LINK_EXISTING, allowedEmails:x.OIDC_ALLOWED_EMAILS.map(s => s.toLowerCase()), allowedGroups:x.OIDC_ALLOWED_GROUPS, adminGroups:x.OIDC_ADMIN_GROUPS};
   })();
   return { appUrl: new URL(x.APP_URL).origin, secret: x.APP_SECRET ?? 'local-development-only-immich-frame-key', dataDir: resolve(x.DATA_DIR), immichUrl: x.IMMICH_URL,
     authMode:x.AUTH_MODE, breakGlass:x.AUTH_ALLOW_LOCAL_BREAK_GLASS, trustProxy:x.TRUST_PROXY, oidc, adminDist:resolve(x.ADMIN_DIST),
