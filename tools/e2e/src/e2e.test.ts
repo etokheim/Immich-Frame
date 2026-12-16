@@ -36,7 +36,7 @@ before(async () => {
     assert(addr && typeof addr !== 'string');
     haOrigin = `http://127.0.0.1:${addr.port}`;
   }
-  fixture = await provision(live, haOrigin);
+  fixture = await provision(live, { haOrigin });
   browser = await chromium.launch(live ? {args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {args:['--disable-gpu']});
 }, {timeout:120_000});
 after(async () => {

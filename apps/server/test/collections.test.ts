@@ -221,3 +221,50 @@ describe('weaving', () => {
     expect(schedule(photos,{...input,count:1,after,state:due}).chapters[0]?.info).toMatchObject({kind:'birthday',person:{id:'second'}});
   });
 });
+
+describe('near-duplicate avoidance', () => {
+  const pair = (name: string, a: CandidatePhoto['capture'], b: CandidatePhoto['capture']) => [
+    photo(`${name}-1`,null,{}, {capture:a}), photo(`${name}-2`,null,{}, {capture:b}),
+  ];
+  const near = [
+    pair('duplicate',{duplicateId:'dup'},{duplicateId:'dup'}),
+    pair('burst',{stackId:'stack'},{stackId:'stack'}),
+    pair('second',{device:'camera',time:1_000},{device:'camera',time:1_999}),
+    pair('close',{device:'phone',time:5_000},{device:'phone',time:7_000}),
+  ];
+  for (const [a,b] of near as [CandidatePhoto,CandidatePhoto][]) {
+    it(`separates ${a.photo.id} and ${b.photo.id} within and across chapters`, () => {
+      const source = [a,b,...fillers(60)];
+      const page = schedule(source,{...options,recent:[a.photo.id],after:'prior-cursor'});
+      expect(page.chapters[0]!.photos.map(p => p.id)).not.toContain(b.photo.id);
+      const output = schedule(source,options).chapters.flatMap(c => c.photos.map(p => p.id));
+      expect(output).toContain(a.photo.id);
+      const afterWindow = schedule([a,{...b,photo:{...b.photo,isNew:true}},...fillers(60)],{
+        ...options,count:1,recent:[...fillers(RECENT_SHOWN).map(x => x.photo.id),a.photo.id],
+      });
+      expect(afterWindow.chapters[0]!.photos.map(p => p.id)).toContain(b.photo.id);
+      for (let i = 0; i < output.length; i++) {
+        const other = output[i] === a.photo.id ? b.photo.id : output[i] === b.photo.id ? a.photo.id : null;
+        if (other) expect(output.slice(Math.max(0,i-RECENT_SHOWN),i)).not.toContain(other);
+      }
+    });
+  }
+  it('does not collapse distinct cameras or photos just outside the threshold', () => {
+    const ps = [photo('a',null,{}, {capture:{device:'a',time:0}}),
+      photo('b',null,{}, {capture:{device:'b',time:0}}),photo('c',null,{}, {capture:{device:'a',time:2001}})];
+    expect(schedule(ps,{...options,count:1}).chapters[0]!.photos.map(p => p.id).sort()).toEqual(['a','b','c']);
+  });
+  it('keeps a tiny all-burst library playing without alternating variants', () => {
+    const photos = near[0]!;
+    const page = schedule(photos, {...options,recent:[photos[0]!.photo.id]});
+    expect(page.chapters).toHaveLength(options.count);
+    expect(page.chapters.every(c => c.photos.length === 1 && c.photos[0]!.id === photos[0]!.photo.id)).toBe(true);
+  });
+  it('does not force a due new chapter with only a recent variant', () => {
+    const [old,variant] = near[0]!;
+    const ps = [old!,{...variant!,photo:{...variant!.photo,isNew:true}},...fillers(20)];
+    const page = schedule(ps,{...options,count:1,recent:[old!.photo.id]});
+    expect(page.chapters[0]!.info.kind).not.toBe('new');
+    expect(page.chapters[0]!.photos.map(p => p.id)).not.toContain(variant!.photo.id);
+  });
+});

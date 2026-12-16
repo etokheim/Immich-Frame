@@ -2,6 +2,7 @@ import type { Chapter, CollectionKind, ProgrammePage } from '@frame/shared';
 import { collections, labelYears, localClock, takenTime } from './collections.js';
 import type { Candidate, CandidatePhoto, CollectionOptions } from './collections.js';
 import { digest } from './crypto.js';
+import { distinctCaptures, nearDuplicate } from './near-duplicates.js';
 
 function random(seed: string) {
   let n = Number.parseInt(digest(seed).slice(0, 8), 16) || 1;
@@ -58,8 +59,8 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
   // Use an adaptive hard window so even small libraries can keep playing.
   const minimum = Math.min(3, photos.length);
   const window = Math.min(RECENT_SHOWN, photos.length - minimum);
-  const ids = new Set(photos.map(x => x.photo.id));
-  let recent = [...new Set(options.recent)].filter(id => ids.has(id)).slice(0, window);
+  const byId = new Map(photos.map(x => [x.photo.id,x]));
+  let recent = [...new Set(options.recent)].filter(id => byId.has(id)).slice(0, RECENT_SHOWN);
   const groups = collections(photos, options.now, options.zone, options);
   const kinds = new Map<CollectionKind, Candidate[]>();
   for (const group of groups) {
@@ -82,7 +83,10 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
     return (1 + 4 / (1 + age)) * (x.favorite ? 2 : 1);
   };
   for (let i = 0; i < options.count; i++) {
-    const blocked = new Set(recent);
+    const blocked = new Set(recent.slice(0, window));
+    const prev = recent.map(id => byId.get(id)!).filter(x => x.capture);
+    const near = new Set(photos.filter(x => x.capture && prev.some(y => nearDuplicate(x,y))).map(x => x.photo.id));
+    const freshPhoto = (x: CandidatePhoto) => !blocked.has(x.photo.id) && !near.has(x.photo.id);
     const available = new Map<Candidate, CandidatePhoto[]>();
     for (const group of groups) {
       if (group.info.kind === lastKind && lastKind !== 'mix') continue;
@@ -90,7 +94,7 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
         const last = storyAt.get(group.album!.id);
         if (chaptersSinceStory < STORY_GAP_CHAPTERS || (last !== undefined && elapsedMs - last < STORIES_INTERVAL_MS)) continue;
       }
-      const fresh = group.photos.filter(x => !blocked.has(x.photo.id));
+      const fresh = distinctCaptures(group.photos.filter(freshPhoto));
       if (fresh.length >= minimumSize(group.info.kind)) available.set(group,fresh);
     }
     const eligible = new Set(available.keys());
@@ -99,8 +103,11 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
     let group: Candidate | undefined;
     if (lastKind !== 'new' && (!cadence || (cadence.elapsedMs >= NEW_INTERVAL_MS && cadence.interveningChapters >= NEW_GAP_CHAPTERS))) {
       const fresh = choose('new');
-      // When due, feature new photos even if they recently appeared elsewhere.
-      const featured = fresh.length ? fresh : list('new');
+      // When due, feature exact repeats, not another variant of a recently shown photo.
+      const featured = fresh.length ? fresh : list('new').flatMap(g => {
+        const eligible = distinctCaptures(g.photos.filter(x => !near.has(x.photo.id)));
+        return eligible.length ? [{...g, photos:eligible}] : [];
+      });
       if (featured.length) group = pick(featured, g => g.weight, rng);
     }
     for (const kind of featuredKinds) {
@@ -133,9 +140,15 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
       }
       // Reserve two mix chapters after each specialty. If none is eligible, keep playing mix.
       if (!group) {
-        group = pick(choose('mix'), g => g.weight, rng);
+        const mix = choose('mix');
+        group = mix.length ? pick(mix, g => g.weight, rng) : undefined;
         mixRemaining = Math.max(0,mixRemaining - 1);
       }
+    }
+    // If a tiny/burst-heavy library runs out, replay exact photos rather than switching to variants.
+    if (!group) {
+      const replay = distinctCaptures(photos.filter(x => !near.has(x.photo.id)));
+      group = {...list('mix')[0]!, photos: replay.length ? replay : [byId.get(recent[0]!) ?? photos[0]!]};
     }
     const kind = group.info.kind;
     const members = available.get(group) ?? group.photos;
@@ -148,10 +161,13 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
       for (let n = 0; n < size; n++) selected.push(members[Math.round(n * (members.length - 1) / Math.max(1,size-1))]!);
     } else {
       const target = Math.min(members.length, 4 + Math.floor(rng() * 5));
-      const size = kind === 'mix' ? Math.max(minimum,target) : target;
+      const extra = kind === 'mix' && target < minimum
+        ? distinctCaptures([...members, ...photos.filter(x => freshPhoto(x) && !members.includes(x))]).slice(members.length)
+        : [];
+      const size = Math.min(kind === 'mix' ? Math.max(minimum,target) : target, members.length + extra.length);
       const pool = [...members];
       while (selected.length < size) {
-        if (!pool.length) pool.push(...photos.filter(x => !blocked.has(x.photo.id) && !selected.includes(x)));
+        if (!pool.length) pool.push(...extra);
         const item = pick(pool, recencyWeight, rng);
         pool.splice(pool.indexOf(item), 1); selected.push(item);
       }
@@ -168,7 +184,7 @@ export function schedule(photos: CandidatePhoto[], options: CollectionOptions & 
     else if (cadence) cadence = {elapsedMs:cadence.elapsedMs + duration,interveningChapters:cadence.interveningChapters + 1};
     chaptersSinceStory = kind === 'album_story' ? 0 : Math.min(chaptersSinceStory + 1,STORY_GAP_CHAPTERS);
     options.onChapter?.(chapter,{day,lastKind,cadence,elapsedMs,featureAt:{...featureAt},nextRotation,mixRemaining,lastAlbum,storyAt,chaptersSinceStory,lastTrip,lastBirthday});
-    recent = [...new Set([...display.map(x => x.id), ...recent])].slice(0,window);
+    recent = [...new Set([...display.map(x => x.id), ...recent])].slice(0,RECENT_SHOWN);
   }
   return {chapters, empty:false};
 }
