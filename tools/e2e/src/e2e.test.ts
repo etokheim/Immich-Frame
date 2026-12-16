@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type Page } from 'playwright';
 import type { ControlState, FrameActivity, NotificationList, ProgrammePage, ProgrammePreview } from '@frame/shared';
@@ -9,15 +10,41 @@ import { activityPollMs, provision, type Fixture } from './fixture.js';
 const live = process.env.FRAME_E2E_LIVE === '1';
 const backend = live ? 'live Immich' : 'fake Immich';
 const photoSelector = '.k-themes .gv-print[data-id] img';
+let haOrigin: string | undefined;
+let haServer: Server | undefined;
 let fixture: Fixture;
 let browser: Browser;
 
 before(async () => {
-  fixture = await provision(live);
+  if (!live) {
+    // A real loopback top document has the same browser network address space
+    // as the fixture frame. A fulfilled Playwright route does not.
+    haServer = createServer((_req, res) => {
+      const frameUrl = fixture.frame.displayUrl;
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end(`
+        <style>iframe{width:48%;height:600px;border:0}</style>
+        <iframe id="left" name="left" allow="screen-wake-lock" src="${frameUrl}"></iframe>
+        <iframe id="right" name="right" allow="screen-wake-lock" src="${frameUrl}"></iframe>
+        <script>window.ready=new Set(); addEventListener('message',e=>{
+          if(e.origin!==${JSON.stringify(new URL(frameUrl).origin)}||e.data?.type!=='immich-family-frame:screen-pause-ready')return;
+          for(const f of document.querySelectorAll('iframe')) if(e.source===f.contentWindow)ready.add(f.id);
+        });</script>`);
+    });
+    const server = haServer;
+    await new Promise<void>((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+    const addr = server.address();
+    assert(addr && typeof addr !== 'string');
+    haOrigin = `http://127.0.0.1:${addr.port}`;
+  }
+  fixture = await provision(live, haOrigin);
   browser = await chromium.launch(live ? {args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {args:['--disable-gpu']});
 }, {timeout:120_000});
 after(async () => {
-  try { await browser?.close(); } finally { await fixture?.close(); }
+  try { await browser?.close(); } finally {
+    haServer?.closeAllConnections();
+    haServer?.close();
+    await fixture?.close();
+  }
 });
 
 async function withKiosk(width: number, height: number, run?: (page: Page) => Promise<void>) {
@@ -330,6 +357,58 @@ if (!live) test('fake Immich: confirm hiding a display photo; preview cannot hid
     const rows = await fixture.call<{assetId: string; source: string}[]>(`/api/frames/${fixture.frame.id}/hidden`,200);
     assert.ok(rows.some(row => row.assetId === id && row.source === 'display'));
   });
+});
+
+if (!live) test('fake Immich: screen pause is local and resumes the same embedded frame', {timeout:80_000}, async () => {
+  const context = await browser.newContext({viewport:{width:1200,height:650}});
+  try {
+    const page = await context.newPage();
+    const frameUrl = fixture.frame.displayUrl;
+    const origin = new URL(frameUrl).origin;
+    assert(haOrigin);
+    const shown: string[] = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname !== `${fixture.kiosk}/shown`) return;
+      const f = request.frame();
+      shown.push(f.name());
+    });
+    page.on('console', m => { if (m.type() === 'error') console.error(m.text().replaceAll(fixture.frame.displayToken,'[display]')); });
+    page.on('pageerror', e => console.error(e.message.replaceAll(fixture.frame.displayToken,'[display]')));
+    page.on('requestfailed', r => { if (r.url() === frameUrl) console.error('display document failed:', r.failure()?.errorText); });
+    const response = await page.request.get(frameUrl);
+    assert.equal(response.status(), 200);
+    assert(response.headers()['content-security-policy']?.includes(`frame-ancestors 'self' ${haOrigin}`));
+    await page.goto(haOrigin);
+    await page.waitForFunction(() => (window as unknown as {ready:Set<string>}).ready.size === 2, null, {timeout:7000})
+      .catch(async error => {
+        console.error('embed diagnostic', await page.evaluate(() => ({origin:location.origin, ready:[...(window as unknown as {ready:Set<string>}).ready]})), page.frames().map(f => f.url().replaceAll(fixture.frame.displayToken,'[display]')));
+        throw error;
+      });
+    const left = await (await page.locator('#left').elementHandle())!.contentFrame();
+    const right = await (await page.locator('#right').elementHandle())!.contentFrame();
+    assert(left && right);
+    await Promise.all([left.waitForSelector(photoSelector), right.waitForSelector(photoSelector)]);
+    for (const deadline = Date.now() + 12_000; (!shown.includes('left') || !shown.includes('right')) && Date.now() < deadline;) await page.waitForTimeout(100);
+    assert(shown.includes('left') && shown.includes('right'), 'both displays must show a settled scene before testing pause');
+    await left.evaluate(() => { document.body.dataset.mountSentinel = 'original'; });
+    const pause = (paused: boolean) => page.locator('#left').evaluate((iframe, data) => {
+      (iframe as HTMLIFrameElement).contentWindow!.postMessage({type:'immich-family-frame:screen-pause', paused:data.paused}, data.origin);
+    }, {paused, origin});
+    await pause(true);
+    const frameIds = () => Promise.all([left.frameElement().then(el => el.getAttribute('id')), right.frameElement().then(el => el.getAttribute('id'))]);
+    assert.deepEqual(await frameIds(), ['left','right']);
+    const leftCount = shown.filter(n => n === 'left').length;
+    const rightCount = shown.filter(n => n === 'right').length;
+    for (const deadline = Date.now() + 26_000; shown.filter(n => n === 'right').length <= rightCount && Date.now() < deadline;) await page.waitForTimeout(150);
+    assert(shown.filter(n => n === 'right').length > rightCount, 'other display did not keep playing');
+    assert.equal(shown.filter(n => n === 'left').length, leftCount, 'paused display advanced');
+    const state = await fixture.call<ControlState>(`/api/control/${fixture.frame.id}/state`,200,'GET',undefined,{Authorization:`Bearer ${fixture.frame.controlToken}`});
+    assert.equal(state.paused, false, 'screen pause wrote the global setting');
+    const next = page.waitForRequest(r => new URL(r.url()).pathname === `${fixture.kiosk}/shown` && r.frame() === left, {timeout:26_000});
+    await pause(false);
+    await next;
+    assert.equal(await left.evaluate(() => document.body.dataset.mountSentinel), 'original');
+  } finally { await context.close(); }
 });
 
 if (!live) test('fake Immich: previews birthdays and holidays through the built server', async () => {

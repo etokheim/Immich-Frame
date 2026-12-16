@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Chapter, FramePhoto, FrameSettings, KioskConfig, ProgrammePage } from "@frame/shared";
 import { DEFAULT_FRAME_SETTINGS } from "@frame/shared";
 import type { SceneHandle, ThemeInstance } from "@frame/theme-api";
-import { ControlState, haSchemeMessage, schemeParam } from "../src/engine/control.js";
+import { ControlState, haSchemeMessage, haScreenPausedMessage, schemeParam } from "../src/engine/control.js";
 import { Director, type ThemeHost } from "../src/engine/director.js";
 
 const oslo = (hh: number, mm = 0) => new Date(Date.UTC(2026, 11, 14, hh - 1, mm));
@@ -54,6 +54,16 @@ describe("evening resolution in the kiosk", () => {
     expect(msg("https://ha.example.invalid", { type: "other", scheme: "dark" })).toBeNull();
     expect(msg("https://ha.example.invalid", { type: "immich-family-frame:scheme", scheme: "dim" })).toBeNull();
     expect(msg("https://ha.example.invalid", "dark")).toBeNull();
+  });
+  it("accepts explicit screen pause values only from the allowlisted parent", () => {
+    const parent = {} as Window;
+    const origin = "https://ha.example.invalid";
+    const event = { source: parent, origin, data: { type: "immich-family-frame:screen-pause", paused: true } };
+    expect(haScreenPausedMessage(event, parent, [origin])).toBe(true);
+    expect(haScreenPausedMessage({ ...event, data: { ...event.data, paused: false } }, parent, [origin])).toBe(false);
+    expect(haScreenPausedMessage({ ...event, source: {} as Window }, parent, [origin])).toBeNull();
+    expect(haScreenPausedMessage({ ...event, origin: "https://another.example.invalid" }, parent, [origin])).toBeNull();
+    expect(haScreenPausedMessage({ ...event, data: { ...event.data, paused: "false" } }, parent, [origin])).toBeNull();
   });
 });
 

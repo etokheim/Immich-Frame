@@ -242,6 +242,28 @@ describe("Director scheduling", () => {
     d.stop();
   });
 
+  it("screen wake leaves the existing frame-wide pause in place", async () => {
+    const { host, entered } = makeHost();
+    const { api } = makeApi([{ chapters: [chapter("c1", 8)], empty: false }]);
+    const renderingPaused = vi.fn();
+    const d = new Director({ api, host, config, now: () => Date.now(), onPause: renderingPaused });
+    try {
+      d.start();
+      await vi.advanceTimersByTimeAsync(0);
+      d.pause("screen");
+      d.pause("control");
+      d.resume("screen");
+      expect(d.pauseReasons).toEqual(["control"]);
+      expect(renderingPaused.mock.calls).toEqual([[true]]);
+      await vi.advanceTimersByTimeAsync(TEMPO_MS.normal * 2);
+      expect(entered).toHaveLength(1);
+      d.resume("control");
+      await vi.advanceTimersByTimeAsync(TEMPO_MS.normal + 10);
+      expect(entered).toHaveLength(2);
+      expect(renderingPaused.mock.calls).toEqual([[true], [false]]);
+    } finally { d.stop(); }
+  });
+
   it("applies tempo and plan dwell weight", async () => {
     const { host, entered } = makeHost();
     const { api } = makeApi([{ chapters: [chapter("c1", 10)], empty: false }]);
