@@ -13,6 +13,8 @@ const fixtures: {src: string; taken: string; width: number; height: number; peop
 const fixed = '2026-12-14T08:00:00.000Z';
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 export const MARIT = uuid(1), FRAME_USER = uuid(2), ALBUM = uuid(3), SECOND_ALBUM = uuid(4);
+/** Other family members in shared albums (they like and comment, never own albums). */
+export const OLA = uuid(12), KARI = uuid(13);
 export const CHRISTMAS_ALBUM = uuid(8), MAY_ALBUM = uuid(9), TRIP_ALBUM = uuid(10), BIRTHDAY_ALBUM = uuid(11);
 export const assetId = (index: number) => uuid(100 + index);
 export const PRIVATE_ALBUM = uuid(7);
@@ -21,7 +23,7 @@ export const FRAME_KEY = 'fake-frame-key', OWNER_KEY = 'fake-owner-key';
 export const PERMISSIONS = ['user.read', 'album.read', 'asset.read', 'asset.view', 'activity.read', 'activity.create', 'activity.delete', 'person.read'];
 const user = (id: string, name: string): S['UserResponseDto'] => ({ id, name, email: `${id}@example.invalid`, profileImagePath: '', avatarColor: 'primary', profileChangedAt: fixed });
 const marit = user(MARIT, 'Marit'), frame = user(FRAME_USER, 'Bileteramme');
-const users = new Map([[MARIT, marit], [FRAME_USER, frame]]);
+const users = new Map([[MARIT, marit], [FRAME_USER, frame], [OLA, user(OLA, 'Ola')], [KARI, user(KARI, 'Kari')]]);
 const jpg = promisify(readFile);
 const indices = (start: number, end: number) => Array.from({length:end-start},(_,i) => start+i);
 const december = indices(8,14), may = indices(14,20), trip = indices(20,28), vintage = indices(28,34);
@@ -76,7 +78,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
   const dto = (album: Album): S['AlbumResponseDto'] => ({ id: album.id, albumName: album.name, description: album.description ?? '', createdAt: fixed, updatedAt: album.updatedAt ?? fixed,
     albumThumbnailAssetId: album.assets.values().next().value ?? null, shared: album.shared, albumUsers: [{user: marit, role: 'owner'}, ...(album.shared ? [{user: frame, role: 'viewer' as const}] : [])],
     hasSharedLink: false, assetCount: album.assets.size, isActivityEnabled: album.enabled });
-  const member = (a: Album, id: string) => id === MARIT || (id === FRAME_USER && a.shared);
+  const member = (a: Album, id: string) => id === MARIT || ((id === FRAME_USER || id === OLA || id === KARI) && a.shared);
   const visible = (id: string, who: Identity) => who.id === MARIT || [...albums.values()].some(a => member(a, who.id) && a.assets.has(id));
   const strip = ({albumId: _, ...row}: Activity): S['ActivityResponseDto'] => row;
   function create(body: S['ActivityCreateDto'], actor: S['UserResponseDto']): Activity | null {
@@ -123,7 +125,8 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
   app.get('/api/assets/:id/thumbnail', auth('asset.view'), async c => {
     const id = c.req.param('id')!, x = photos.get(id);
     if (!x || !visible(id, who(c))) return c.json({message: 'Not found or no asset.view access'}, 400);
-    if (c.req.query('size') !== 'preview') return c.json({message: 'Only preview is supported'}, 400);
+    // `thumbnail` would be a ≈250 px WebP on a real server; the fake serves the same fixture JPEG
+    if (c.req.query('size') !== 'preview' && c.req.query('size') !== 'thumbnail') return c.json({message: 'Only preview and thumbnail are supported'}, 400);
     return c.body(await jpg(new URL(`photos/${x.originalFileName}`, assetsDir)), 200, {'Content-Type': 'image/jpeg'});
   });
   app.get('/api/activities', auth('activity.read'), c => {

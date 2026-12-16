@@ -176,6 +176,72 @@ describe("Director scheduling", () => {
     d.stop();
   });
 
+  it("prev() re-enters the previous scene and next() returns to where the viewer was", async () => {
+    const { host, entered } = makeHost();
+    const { api } = makeApi([{ chapters: [chapter("c1", 4), chapter("c2", 4)], empty: false }]);
+    const d = new Director({ api, host, config, now: () => Date.now() });
+    const ids = () => entered[entered.length - 1]!.photos.map((p) => p.id).join(",");
+    d.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(d.canGoBack).toBe(false);
+    expect(d.prev()).toBe(false);
+    d.next();
+    await vi.advanceTimersByTimeAsync(0);
+    d.next();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ids()).toBe("c2-0,c2-1");
+    expect(d.canGoBack).toBe(true);
+    // back across the chapter boundary, then once more
+    expect(d.prev()).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ids()).toBe("c1-2,c1-3");
+    d.prev();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ids()).toBe("c1-0,c1-1");
+    expect(d.canGoBack).toBe(false);
+    // forward again replays the same scenes in order, then continues with new ones
+    d.next();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ids()).toBe("c1-2,c1-3");
+    d.next();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ids()).toBe("c2-0,c2-1");
+    d.next();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ids()).toBe("c2-2,c2-3");
+    // autoplay keeps going from there after a dwell
+    d.prev();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ids()).toBe("c2-0,c2-1");
+    await vi.advanceTimersByTimeAsync(TEMPO_MS.normal + 10);
+    expect(ids()).toBe("c2-2,c2-3");
+    d.stop();
+  });
+
+  it("prev() while paused moves one scene and stays paused; history is bounded", async () => {
+    const { host, entered } = makeHost();
+    const { api } = makeApi([{ chapters: [chapter("c1", 80)], empty: false }]);
+    const d = new Director({ api, host, config, now: () => Date.now() });
+    d.start();
+    await vi.advanceTimersByTimeAsync(0);
+    for (let i = 0; i < 30; i++) {
+      d.next();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    d.pause("control");
+    let backs = 0;
+    while (d.prev()) {
+      await vi.advanceTimersByTimeAsync(0);
+      backs++;
+    }
+    expect(backs).toBe(24);
+    const n = entered.length;
+    await vi.advanceTimersByTimeAsync(TEMPO_MS.normal * 3);
+    expect(entered).toHaveLength(n);
+    expect(d.pauseReasons).toEqual(["control"]);
+    d.stop();
+  });
+
   it("applies tempo and plan dwell weight", async () => {
     const { host, entered } = makeHost();
     const { api } = makeApi([{ chapters: [chapter("c1", 10)], empty: false }]);

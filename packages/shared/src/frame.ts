@@ -22,6 +22,11 @@ export interface FrameSettings {
   evening: EveningSettings;
   /** IANA time zone used for schedules, on-this-day and birthdays. */
   timeZone: string;
+  /**
+   * Minutes without interaction after which a pause started on the frame itself resumes (0 = never).
+   * Optional for settings stored before it existed; the kiosk then uses 10.
+   */
+  pauseMinutes?: number;
 }
 
 export const DEFAULT_FRAME_SETTINGS: FrameSettings = {
@@ -32,6 +37,7 @@ export const DEFAULT_FRAME_SETTINGS: FrameSettings = {
   matchContent: true,
   evening: { enabled: true, start: "20:00", end: "07:00", themeId: "kino", dim: 0.85 },
   timeZone: "Europe/Oslo",
+  pauseMinutes: 10,
 };
 
 /** Persistent control API state, separate from the owner's settings. */

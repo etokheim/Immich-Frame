@@ -117,6 +117,13 @@ export function ThemeSection({ frame, themes, onFrame }: { frame: AdminFrame; th
         </select>
         <span className="hint">{t("theme.timeZoneHint")}</span>
       </label>
+      <label className="select-field">
+        <span>{t("theme.pause")}</span>
+        <select value={String(draft.pauseMinutes ?? 10)} onChange={e => set("pauseMinutes", Number(e.target.value))}>
+          {[5, 10, 30, 60, 0].map(m => <option key={m} value={m}>{m ? t("theme.pauseMinutes", { n: m }) : t("theme.pauseNever")}</option>)}
+        </select>
+        <span className="hint">{t("theme.pauseHint")}</span>
+      </label>
       </Advanced>
 
       {error && <Notice tone="error">{error}</Notice>}

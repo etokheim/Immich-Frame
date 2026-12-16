@@ -3,9 +3,9 @@ import type { AddressInfo } from 'node:net';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { ControlCommand, FrameActivity, FrameEvent, FrameOverrides, KioskConfig, PhotoActivity, ProgrammePage, ProgrammePreview } from '@frame/shared';
+import type { ControlCommand, FrameActivity, FrameEvent, FrameOverrides, KioskConfig, NotificationList, PhotoActivity, ProgrammePage, ProgrammePreview, RecentPage, TimelinePage } from '@frame/shared';
 import { DEFAULT_FRAME_OVERRIDES, DEFAULT_FRAME_SETTINGS } from '@frame/shared';
-import { ALBUM, MARIT, assetId, BIRTHDAY_ALBUM, CHRISTMAS_ALBUM, createFakeImmich, FRAME_KEY, FRAME_USER, LIMITED_KEY, MAY_ALBUM, OWNER_KEY, PRIVATE_ALBUM, SECOND_ALBUM, TRIP_ALBUM } from '@frame/fake-immich';
+import { ALBUM, KARI, MARIT, OLA, assetId, BIRTHDAY_ALBUM, CHRISTMAS_ALBUM, createFakeImmich, FRAME_KEY, FRAME_USER, LIMITED_KEY, MAY_ALBUM, OWNER_KEY, PRIVATE_ALBUM, SECOND_ALBUM, TRIP_ALBUM } from '@frame/fake-immich';
 import { createServer } from '../src/index.js';
 import { readConfig } from '../src/config.js';
 import { ImmichClient } from '../src/immich.js';
@@ -513,4 +513,124 @@ it('buckets login attempts by IP and username; only trusts forwarding from a con
     const plain = await call(login,200,'POST',{username:'admin',password},{'X-Forwarded-Proto':'http'},local);
     expect(plain.headers.get('set-cookie')).not.toMatch(/; Secure/);
   } finally { await proxy.service.close(); }
+});
+
+it('serves recent shares, a paginated timeline and thumbnails from the frame set only', async () => {
+  await onboard(); const f = await frame(); await call(`${f.admin}/sync`,200,'POST');
+  const recent = async (q = '') => (await (await call(`${f.kiosk}/overview/recent${q}`,200)).json()) as RecentPage;
+  // the initial import is listed (by upload time) but never presented as newly shared
+  const before = await recent('?limit=60');
+  expect(before.photos).toHaveLength(57);
+  expect(before.photos.every(p => p.sharedAt === null && !p.isNew)).toBe(true);
+  const added: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    added.push(((await (await call('/__fake/add-asset-to-album',201,'POST',{albumId:ALBUM},{},immich)).json()) as {assetId:string}).assetId);
+    clock += 60_000; await call(`${f.admin}/sync`,200,'POST');
+  }
+  const after = await recent();
+  expect(after.photos).toHaveLength(24);
+  expect(after.photos.slice(0,2).map(p => p.id)).toEqual([added[1],added[0]]);
+  expect(after.photos.slice(0,2).every(p => p.isNew && p.sharedAt !== null)).toBe(true);
+  expect(after.photos.slice(2).every(p => p.sharedAt === null)).toBe(true);
+  const first = after.photos[0]!;
+  expect(first).toMatchObject({src:`${f.kiosk}/photo/${first.id}`,thumb:`${f.kiosk}/photo/${first.id}?size=thumb`});
+  const body = JSON.stringify(after);
+  expect(body).not.toContain(immich); expect(body).not.toContain(FRAME_KEY);
+  for (const q of ['?limit=0','?limit=61','?limit=x']) await call(`${f.kiosk}/overview/recent${q}`,400);
+
+  // timeline: every eligible photo exactly once, newest taken date first, undated last
+  const seen: string[] = []; let cursor: string | null = null, pages = 0, years: TimelinePage['years'];
+  do {
+    const page = (await (await call(`${f.kiosk}/timeline?limit=10${cursor ? `&cursor=${cursor}` : ''}`,200)).json()) as TimelinePage;
+    if (!cursor) years = page.years; else expect(page.years).toBeUndefined();
+    seen.push(...page.photos.map(p => p.id)); cursor = page.nextCursor; pages++;
+  } while (cursor && pages < 20);
+  expect(seen).toHaveLength(59); expect(new Set(seen).size).toBe(59);
+  expect(years!.reduce((a,y) => a + y.count,0)).toBe(59);
+  const all = (await (await call(`${f.kiosk}/timeline?limit=120`,200)).json()) as TimelinePage;
+  expect(all.nextCursor).toBeNull();
+  const taken = all.photos.map(p => p.takenAt ?? '');
+  expect(taken).toEqual([...taken].sort().reverse());
+  const year = Number(taken.find(t => t.startsWith('20'))!.slice(0,4)) - 1;
+  const jumped = (await (await call(`${f.kiosk}/timeline?year=${year}&limit=5`,200)).json()) as TimelinePage;
+  expect(jumped.photos.every(p => !p.takenAt || Number(p.takenAt.slice(0,4)) <= year)).toBe(true);
+  for (const q of ['?cursor=%%%','?cursor=bm9wZQ','?year=20','?limit=500']) await call(`${f.kiosk}/timeline${q}`,400);
+
+  const thumb = await call(first.thumb,200);
+  expect(thumb.headers.get('content-type')).toBe('image/jpeg');
+  expect(thumb.headers.get('etag')).not.toBe((await call(first.src,200)).headers.get('etag'));
+  await call(`${first.src}?size=original`,400);
+  await call(`${f.kiosk}/photo/${assetId(62)}?size=thumb`,404);
+  await call('/api/f/wrong/overview/recent',404); await call('/api/f/wrong/timeline',404);
+});
+
+it('lists likes and comments by others as notifications, marks them seen and syncs displays', async () => {
+  await onboard(); const f = await frame();
+  const p = assetId(1);
+  // activity that exists before the first sync is history: listed, never unread
+  await call('/__fake/add-activity',201,'POST',{albumId:ALBUM,assetId:p,type:'like',userId:KARI},{},immich);
+  await call(`${f.admin}/sync`,200,'POST');
+  const list = async (q = '') => (await (await call(`${f.kiosk}/notifications${q}`,200)).json()) as NotificationList;
+  expect(await list()).toMatchObject({unread:0,items:[{type:'like',user:{name:'Kari'},unread:false}]});
+  const sse = nextEvent(await call(`${f.kiosk}/events`,200));
+  try {
+    await call('/__fake/add-activity',201,'POST',{albumId:ALBUM,assetId:p,type:'comment',comment:'Kjekt!',userId:OLA},{},immich);
+    await call(`${f.kiosk}/activity`,201,'POST',{type:'like',assetId:p});
+    expect(await sse.next('notifications')).toMatchObject({type:'notifications',unread:1});
+    const unread = await list();
+    expect(unread.unread).toBe(1);
+    expect(unread.items[0]).toMatchObject({type:'comment',comment:'Kjekt!',user:{name:'Ola'},unread:true,photo:{id:p,thumb:`${f.kiosk}/photo/${p}?size=thumb`}});
+    // the frame's own like is never a notification
+    expect(unread.items.some(n => n.user.id === FRAME_USER)).toBe(false);
+    expect((await list('?limit=0')).items).toEqual([]);
+    await call(`${f.kiosk}/notifications?limit=51`,400);
+    // the admin preview cannot clear them; a real display can, and every display hears it
+    await call(`${f.kiosk}/notifications/seen`,204,'POST',{upTo:unread.latestSeq},{'X-Frame-Preview':'1'});
+    expect((await list()).unread).toBe(1);
+    await call(`${f.kiosk}/notifications/seen`,400,'POST',{upTo:-1});
+    await call(`${f.kiosk}/notifications/seen`,403,'POST',{upTo:unread.latestSeq},{Origin:'https://elsewhere.invalid'});
+    await call('/api/f/wrong/notifications/seen',404,'POST',{upTo:1});
+    await call(`${f.kiosk}/notifications/seen`,204,'POST',{upTo:unread.latestSeq + 1000});
+    expect(await sse.next('notifications')).toMatchObject({unread:0,latestSeq:unread.latestSeq});
+    expect(await list()).toMatchObject({unread:0,latestSeq:unread.latestSeq});
+    expect((await list()).items.every(n => !n.unread)).toBe(true);
+    // seen never moves past what exists: the next new comment is unread again
+    const later = await (await call('/__fake/add-activity',201,'POST',{albumId:ALBUM,assetId:assetId(2),type:'like',userId:MARIT},{},immich)).json() as FrameActivity;
+    expect(await sse.next('notifications')).toMatchObject({unread:1});
+    expect((await list()).items[0]).toMatchObject({id:later.id,user:{name:'Marit'},unread:true});
+    // an unlike removes it again
+    await call(`/api/activities/${later.id}`,204,'DELETE',undefined,{'x-api-key':OWNER_KEY},immich);
+    expect(await sse.next('notifications')).toMatchObject({unread:0});
+    expect((await list()).items.some(n => n.id === later.id)).toBe(false);
+  } finally { await sse.close(); }
+  // excluded albums drop out of the list and the count
+  await call(`${f.admin}/albums/${ALBUM}`,200,'PATCH',{excluded:true});
+  await call(`${f.admin}/sync`,200,'POST');
+  expect(await list()).toMatchObject({unread:0,items:[]});
+});
+
+it('lets a display pause and resume the shared HA pause state', async () => {
+  await onboard(); const f = await frame(), other = await frame();
+  const auth = {Authorization:`Bearer ${f.controlToken}`};
+  const sse = nextEvent(await call(`${f.kiosk}/events`,200));
+  try {
+    await call(`${f.kiosk}/control`,204,'POST',{cmd:'pause'});
+    expect(await sse.next('control')).toEqual({type:'control',command:{cmd:'pause'}});
+    expect(await (await call(`/api/control/${f.id}/state`,200,'GET',undefined,auth)).json()).toMatchObject({paused:true});
+    expect(((await (await call(`${f.kiosk}/config`,200)).json()) as KioskConfig).overrides?.paused).toBe(true);
+    await call(`${f.kiosk}/control`,204,'POST',{cmd:'resume'});
+    expect(await sse.next('control')).toEqual({type:'control',command:{cmd:'resume'}});
+    expect(((await (await call(`${f.kiosk}/config`,200)).json()) as KioskConfig).overrides?.paused).toBe(false);
+    // only pause/resume; nothing else a wall screen could abuse
+    for (const bad of [{cmd:'next'},{cmd:'theme',value:'kino'},{cmd:'dim',value:0},{cmd:'pause',x:1}]) await call(`${f.kiosk}/control`,400,'POST',bad);
+    await call(`${f.kiosk}/control`,204,'POST',{cmd:'pause'},{'X-Frame-Preview':'1'});
+    expect(((await (await call(`${f.kiosk}/config`,200)).json()) as KioskConfig).overrides?.paused).toBe(false);
+    await call(`${f.kiosk}/control`,403,'POST',{cmd:'pause'},{Origin:'https://elsewhere.invalid'});
+    expect(((await (await call(`${other.kiosk}/config`,200)).json()) as KioskConfig).overrides?.paused).toBe(false);
+    // per-frame rate limit on the display endpoints
+    let limited = false;
+    for (let i = 0; i < 260 && !limited; i++) limited = (await fetch(`${origin}${f.kiosk}/notifications?limit=0`)).status === 429;
+    expect(limited).toBe(true);
+    await call(`${other.kiosk}/notifications?limit=0`,200);
+  } finally { await sse.close(); }
 });

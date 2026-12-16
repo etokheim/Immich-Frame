@@ -94,7 +94,7 @@ function create(ctx: ThemeContext): ThemeInstance {
     <div class="gv-card" hidden><div class="gv-card-k"></div><div class="gv-display gv-card-t"></div></div>
     <header class="gv-mast">
       <div class="gv-placard"><div class="gv-pk"></div><div class="gv-pt"></div></div>
-      <div class="gv-clock"><div class="gv-time"></div><div class="gv-day"></div><div class="gv-progress" aria-hidden="true"><i></i></div></div>
+      <div class="gv-clock" data-chrome-anchor="clock"><div class="gv-time"></div><div class="gv-day"></div><div class="gv-progress" aria-hidden="true"><i></i></div></div>
     </header>`;
   const scenesEl = root.querySelector<HTMLElement>(".gv-scenes")!;
   const tex = wallTextures();

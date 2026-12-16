@@ -78,6 +78,21 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
 - [C] Evening schedule and dimming, the HA control endpoint documented with HA YAML (rest_command), and
   status sensors. MQTT discovery is optional and later.
 
+## Navigation and overview ◐  (branch `feat/navigation-overview`)
+Owner request: quick next/previous, a pause button, a home screen to browse and see likes/comments.
+- Decisions 0012 (swipe + control bar, shared pause, idle resume), 0013 (notifications), 0014 (overview).
+- [C] Server: `notifications` table fed by the activity poller, per-frame seen seq, `/overview/recent`,
+  `/timeline`, `/notifications`, `/notifications/seen`, display `/control` (pause/resume), thumbnail proxy
+  size, per-frame rate limit; integration tests.
+- [O] Kiosk: director `prev()` with history, NavHost (swipe/keys/control bar/status cluster),
+  NotificationModel, OverviewHost; Theme API additions (additive in v1); admin `pauseMinutes` setting.
+- Verified: unit/integration tests, Playwright e2e against fake Immich (swipe, controls, shared pause in HA
+  state, badge, overview, seen), harness navigation step at the five viewports for Galleriveggen and Kino.
+- Open: real-device check on the Surface Pro 2 (swipe feel inside the HA iframe, overview scroll
+  smoothness, legibility at 2 m); live check against the test Immich user (notifications from a second
+  test user); Kino's default badge corner slightly overlaps the top-right photo in some layouts (a theme
+  could set `--chrome-badge-*` or render its own).
+
 ## Phase 5: More themes ☐
 - [O] `kjokkenbordet` (sketch C, with review fixes: calmer wood, larger photos, chrome kept clear of prints),
   `lysbilete` (slide projector, vintage affinity), `stille` (calm single photo), occasion themes (bursdag, jul).

@@ -21,6 +21,7 @@ const raw: RawPhoto[] = JSON.parse(fixtureSrc.replace(/^[^=]*=/, "").trim().repl
 export const USERS = {
   marit: { id: "u-marit", name: "Marit" },
   ola: { id: "u-ola", name: "Ola" },
+  kari: { id: "u-kari", name: "Kari" },
   frame: { id: "u-frame", name: "Bestemor" },
 };
 
@@ -180,6 +181,8 @@ export function seedActivity(): Map<string, FrameActivity[]> {
   add(act("like", P(7).id, USERS.marit, null, 60 * 24 * 300));
   add(act("like", P(7).id, USERS.ola, null, 60 * 24 * 300));
   add(act("like", P(29).id, USERS.ola, null, 600));
+  add(act("comment", P(12).id, USERS.kari, "Den dagen gløymer eg aldri. Takk for at du delte!", 35));
+  add(act("like", P(3).id, USERS.kari, null, 20));
   return m;
 }
 

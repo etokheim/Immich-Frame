@@ -16,7 +16,11 @@
   server to a comma-separated list of album UUIDs, used to isolate the live test fixture. See
   [deployment](deployment.md) for the complete env reference.
 - **DB** (`node:sqlite`, WAL, migrations in code): `users`, `sessions`, `oidc_pending`, `frames`,
-  `frame_albums`, `assets`, `album_assets`, `people`, `birthdays`, `shown`, `frame_status`, `activity_seen`.
+  `frame_albums`, `assets`, `album_assets`, `people`, `birthdays`, `shown`, `frame_status`, `activity_seen`,
+  `notifications`.
+  - `notifications` holds likes/comments by *other* users on the frame's photos (monotonic `seq`;
+    `initial` marks history from an album's activity baseline, which is never unread);
+    `frames.notifications_seen` is the highest seq seen by any display of the frame (decision 0013).
   - `frames` holds `immich_url`, `api_key_enc` (AES-GCM) and `settings` (JSON validated by zod, matching
     `FrameSettings` in `packages/shared`).
 - **Immich client:** typed from the spec snapshot. Pagination follows `docs/immich-api.md`. Has timeouts,
@@ -36,12 +40,18 @@
   birthday, occasion and on-this-day chapters, then rotates album stories, trips, vintage and mix.
   It excludes recent `shown` and queued assets when possible and carries cooldowns and rotation across
   known cursors. Selection is deterministic for the frame's seed and the current inputs.
-- **Image proxy:** `GET /api/f/{token}/photo/{assetId}` streams Immich `preview` (≤1440 px). It refuses
+- **Image proxy:** `GET /api/f/{token}/photo/{assetId}` streams Immich `preview` (≤1440 px);
+  `?size=thumb` streams Immich `thumbnail` (≈250 px) for overview grids. Never originals. It refuses
   assets outside the frame's set and keeps an on-disk LRU cache. Headers: `Cache-Control: private,
-  max-age=86400`, `ETag` = thumbhash.
+  max-age=86400`, `ETag` = thumbhash (prefixed for thumbnails).
 - **Activity:** proxies list/create/delete as the frame user, choosing an album that contains the asset
   and has activity enabled. A **live poller** (per frame, `ACTIVITY_POLL_MS`, default 60 s) diffs album
-  activity and pushes new likes and comments by others to kiosks over SSE.
+  activity and pushes new likes and comments by others to kiosks over SSE. It also records them as
+  notifications and pushes the frame's unread count (`notifications` event); a like that is taken back
+  disappears again.
+- **Overview:** read-only, display-token scoped views of the frame's eligible assets: recent shares
+  (post-first-sync photos by first-seen time, then the initial import by upload time), a keyset-paginated
+  timeline by taken date with a year index, and the notification list (decision 0014).
 - **Control and status:** `POST /api/control/{frameId}` authenticates with a per-frame bearer token,
   stores sticky overrides, and fans out over SSE to displays of that frame. The kiosk reports status
   every minute; the same bearer token authorizes the compact HA state endpoint. See [Home Assistant](home-assistant.md).
@@ -61,6 +71,16 @@ All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame
 | `POST /shown` | `ShownReport` | 204 |
 | `POST /status` | `FrameStatusReport` | 204 |
 | `GET /events` | SSE | `FrameEvent` stream (event name = `type`); 25 s heartbeat comment |
+| `GET /overview/recent` | `?limit=1..60` (24) | `RecentPage` (`OverviewPhoto[]`, newest shares first) |
+| `GET /timeline` | `?cursor=&year=YYYY&limit=1..120` (60) | `TimelinePage` (newest taken first, undated last; `years` on the first page) |
+| `GET /notifications` | `?limit=0..50` (20) | `NotificationList` (`items`, `unread`, `latestSeq`) |
+| `POST /notifications/seen` | `MarkSeenRequest` `{upTo}` | 204; clamps to the newest seq; SSE `notifications` to every display |
+| `POST /control` | `KioskControlRequest` `{cmd:"pause"\|"resume"}` | 204; same persisted override and SSE fan-out as the HA command |
+
+The overview, notification and control routes share a per-frame rate limit (240 requests/min, 429 with
+`Retry-After`). `OverviewPhoto` extends `FramePhoto` with `thumb` (the `?size=thumb` proxy URL) and
+`sharedAt` (first seen; `null` for the initial import). The admin preview's `X-Frame-Preview: 1` turns
+`/notifications/seen` and `/control` into no-ops.
 
 The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/index.html` for any token
 and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
@@ -151,7 +171,17 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
   theme's `enter(scene, previous)`. Holds each scene for `dwell × tempo`.
   - At chapter boundaries it may switch themes (content matching, the evening schedule, or an album
     override) with an engine-level chapter transition.
-  - Handles pause, resume, next, hidden pages, and SSE commands.
+  - Handles pause, resume, next, **prev** (a bounded history of the last 24 scenes, across chapter and
+    theme boundaries), hidden pages, and SSE commands.
+- **Navigation (`engine/nav.ts`, decision 0012):** horizontal swipe (touch and pointer drag) and arrow keys
+  move one scene; a tap on bare wall or the bottom edge band, or a moving mouse, reveals the control bar
+  (‹ · pause/play · Oversikt · ›), which hides after 4 s. The kiosk's pause posts the shared HA pause
+  (`POST /control`) and resumes by itself after `settings.pauseMinutes` without interaction; an HA pause
+  is never auto-resumed. A status cluster (paused pill, unread badge) sits beside the theme's clock.
+- **Notifications (`engine/notifications.ts`, decision 0013):** mirrors the server's unread count (boot
+  fetch + SSE), exposed to themes as `engine.notifications` / `ThemeInstance.notifications?()`.
+- **Overview (`engine/overview.ts`, decision 0014):** full-screen «Oversikt» with Nyleg delt, Varsel and
+  a lazy year/month timeline; photos open focus mode on top; returns to the slideshow after 2 min idle.
 - **Stage and backends:** decision 0007. The DOM backend comes first, with an optional WebGL effect overlay.
 - **Engine services for themes:** image loader and LRU, FLIP and motion helpers (respecting the `motion`
   setting), effect overlay, i18n and date formatting, a focus-mode host, a toast host, and a seeded RNG.
@@ -181,7 +211,9 @@ login, frames, frame detail, users, my account, instance. Frame detail covers:
 - Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
 - Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
 - E2E (Playwright): `npm run e2e` runs the kiosk suite (boot at 1480×1040 and 560×560, like/comment
-  round-trips, an SSE activity toast, a newly synced chapter, birthday/holiday previews) and the admin suite
+  round-trips, an SSE activity toast, a newly synced chapter, swipe next/prev, the control bar, the shared
+  pause reaching HA state, the notification badge, the overview and marking notifications seen,
+  birthday/holiday previews) and the admin suite
   (`tools/e2e/src/admin.test.ts`: onboarding, login, frame creation, a limited key's missing permissions,
   the valid key, albums, theme settings reaching the kiosk config, the copied display URL playing photos,
   users, account and instance, screenshots at 1280×800 and 390×844 in `tools/harness/out/admin/`, phone

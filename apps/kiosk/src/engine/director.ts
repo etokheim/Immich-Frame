@@ -5,7 +5,10 @@ import { ApiError, type KioskApi } from "../api.js";
 /** Base hold per scene at dwell weight 1 (ms). */
 export const TEMPO_MS: Record<Tempo, number> = { roleg: 13000, normal: 9000, livleg: 6000 };
 
-export type PauseReason = "user" | "control" | "focus" | "hidden";
+export type PauseReason = "user" | "control" | "focus" | "hidden" | "overview";
+
+/** Scenes kept for `prev()` (plans, not DOM). */
+export const BACK_HISTORY = 24;
 export type DirectorState = "loading" | "playing" | "empty" | "offline" | "unknown_frame";
 
 /** What the director needs from the theme layer. Implemented by ThemeRuntime; mocked in tests. */
@@ -69,6 +72,12 @@ export class Director {
   private advanceOnce = false;
   private replayIdx = 0;
   private everShown = false;
+  /** Scenes shown before the current one, oldest first (bounded): what prev() walks back through. */
+  private past: Step[] = [];
+  /** The step prev() queued: when it enters, the scene it replaces is not pushed onto `past`. */
+  private backTarget: Step | null = null;
+  /** Between taking a step off the queue and committing it as `current` (preload + transition). */
+  private showing = false;
 
   current: { step: Step; scene: SceneHandle } | null = null;
   transitioning = false;
@@ -168,6 +177,39 @@ export class Director {
     this.resumeWaiters.splice(0).forEach((r) => r());
   }
 
+  /** True when prev() has a scene to return to. */
+  get canGoBack(): boolean {
+    return this.past.length > 0;
+  }
+
+  /**
+   * Go back one scene (decision 0012): re-enter the last shown scene and put the current one back at the
+   * head of the queue, so next() returns to it. While a scene is being prepared or entered, the request
+   * waits for it to land first. Returns false when there is no history.
+   */
+  prev(hint?: string): boolean {
+    if (!this.past.length) return false;
+    if (this.showing) {
+      if (this.transitioning) this.transitionAbort?.abort();
+      void new Promise<void>((r) => this.enteredWaiters.push(r)).then(() => this.prev(hint));
+      return true;
+    }
+    const back = this.past.pop()!;
+    if (this.current) this.steps.unshift(this.current.step);
+    this.steps.unshift(back);
+    this.backTarget = back;
+    this.next(hint);
+    return true;
+  }
+
+  /** prev() and wait until that scene has fully entered (harness, tests). */
+  back(hint?: string): Promise<void> {
+    if (!this.canGoBack) return Promise.resolve();
+    const p = new Promise<void>((r) => this.enteredWaiters.push(r));
+    this.prev(hint);
+    return p;
+  }
+
   /** next() and wait until the following scene has fully entered (harness). */
   advance(hint?: string): Promise<void> {
     const p = new Promise<void>((r) => this.enteredWaiters.push(r));
@@ -205,7 +247,7 @@ export class Director {
     const first = this.steps[0];
     if (first) {
       // put the remaining photos of the chapter back as a chapter so the new theme can plan them
-      const rest = this.steps.flatMap((s) => s.plan.photos);
+      const rest = this.steps.filter((s) => s.chapter.id === first.chapter.id).flatMap((s) => s.plan.photos);
       const seen = new Set<string>();
       const photos = rest.filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
       this.chapters.unshift({ ...first.chapter, photos });
@@ -230,6 +272,21 @@ export class Director {
         if (this.state === "unknown_frame") return;
         await this.sleepUntilNudged(this.opts.retryMs ?? 60000);
         continue;
+      }
+      // a scene from history can belong to a theme that is no longer active (prev() across a theme change)
+      const host = this.opts.host;
+      if (host.currentId !== step.themeId) {
+        this.showing = true;
+        try {
+          await this.settle();
+          await host.switchTo(step.themeId, this.current?.scene ?? null, new AbortController().signal);
+          this.current = null;
+        } catch (err) {
+          console.error("[director] theme switch failed", err);
+        } finally {
+          this.showing = false;
+        }
+        if (this.stopped) break;
       }
       await this.show(step);
       if (this.stopped) break;
@@ -350,6 +407,15 @@ export class Director {
   }
 
   private async show(step: Step): Promise<void> {
+    this.showing = true;
+    try {
+      await this.showStep(step);
+    } finally {
+      this.showing = false;
+    }
+  }
+
+  private async showStep(step: Step): Promise<void> {
     const host = this.opts.host;
     const inst = host.instance;
     if (!inst) return;
@@ -390,6 +456,12 @@ export class Director {
     }
     if (!scene) return;
     this.everShown = true;
+    const before = this.current?.step;
+    if (before && step !== this.backTarget && before !== step) {
+      this.past.push(before);
+      if (this.past.length > BACK_HISTORY) this.past.shift();
+    }
+    if (step === this.backTarget) this.backTarget = null;
     this.current = { step, scene };
     if (this.paused) this.applyPause(true);
     if (this.state === "loading" || this.state === "empty") this.setState("playing");

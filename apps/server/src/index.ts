@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { ControlState, ProgrammePreview } from '@frame/shared';
+import type { ControlCommand, ControlState, ProgrammePreview } from '@frame/shared';
 import { NEW_MS } from './collections.js';
 import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -315,6 +315,21 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const {id} = c.get('frame'); db.run('UPDATE frames SET control_token=? WHERE id=?',token(),id);
     return c.json(appFrame(db.frame(id)!));
   });
+  /** Persist a command's sticky part (same state for HA and the kiosk's own pause button) and fan it out. */
+  function applyCommand(f: Frame, command: ControlCommand) {
+    const overrides = overridesOf(f);
+    switch (command.cmd) {
+      case 'pause': overrides.paused = true; break;
+      case 'resume': overrides.paused = false; break;
+      case 'evening': overrides.evening = command.value; break;
+      case 'theme': overrides.theme = command.value; break;
+      case 'dim': overrides.dim = command.value; break;
+    }
+    if (['pause','resume','evening','theme','dim'].includes(command.cmd)) {
+      db.run('UPDATE frames SET control_overrides=? WHERE id=?',JSON.stringify(overrides),f.id);
+    }
+    service.publish(f.id,{type:'control',command});
+  }
   const controlIpLimit = controlRateLimit(now, 120);
   const commandLimit = controlRateLimit(now, 30);
   function checkControlLimit(c: Context, retryAfter: number) {
@@ -335,18 +350,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     // The body read awaits I/O. Recheck rotation/deletion and use the latest overrides.
     const current = db.frame(f.id);
     if (!current || current.control_token !== f.control_token) throw new ApiError(401,'invalid_control_token');
-    const overrides = overridesOf(current);
-    switch (command.cmd) {
-      case 'pause': overrides.paused = true; break;
-      case 'resume': overrides.paused = false; break;
-      case 'evening': overrides.evening = command.value; break;
-      case 'theme': overrides.theme = command.value; break;
-      case 'dim': overrides.dim = command.value; break;
-    }
-    if (['pause','resume','evening','theme','dim'].includes(command.cmd)) {
-      db.run('UPDATE frames SET control_overrides=? WHERE id=?',JSON.stringify(overrides),f.id);
-    }
-    service.publish(f.id,{type:'control',command});
+    applyCommand(current,command);
     return c.body(null,204);
   });
   app.get('/api/control/:frameId/state', c => {
@@ -390,13 +394,14 @@ export function createServer(options: {config?: Config; now?: () => number; work
     return c.json(service.programme(c.get('frame'),Math.min(10,Number(count)),after));
   });
   app.get('/api/f/:token/photo/:assetId', async c => {
-    const f = c.get('frame'), id = c.req.param('assetId'), row = db.photo(f.id,id);
+    const f = c.get('frame'), id = c.req.param('assetId'), row = db.photo(f.id,id), size = c.req.query('size');
+    if (size !== undefined && size !== 'thumb') throw new ApiError(400,'invalid_size');
     if (!row) throw new ApiError(404,'unknown_asset');
     const {thumbhash,updatedAt} = JSON.parse(row.data) as {thumbhash: string | null; updatedAt: string};
-    const etag = `"${thumbhash && /^[a-zA-Z0-9+/=_-]+$/.test(thumbhash) ? thumbhash : digest(row.data)}"`;
+    const etag = `"${size ? 't' : ''}${thumbhash && /^[a-zA-Z0-9+/=_-]+$/.test(thumbhash) ? thumbhash : digest(row.data)}"`;
     const tags = c.req.header('If-None-Match')?.split(',').map(x => x.trim().replace(/^W\//,''));
     if (tags?.some(x => x === '*' || x === etag)) return c.body(null,304,{'ETag':etag,'Cache-Control':'private, max-age=86400'});
-    const preview = await service.cache.open(`${f.id}:${f.immich_url}:${f.immich_user_id}:${id}:${updatedAt}:${etag}`,() => service.client(f).preview(id));
+    const preview = await service.cache.open(`${f.id}:${f.immich_url}:${f.immich_user_id}:${id}:${updatedAt}:${etag}`,() => service.client(f).preview(id,size ? 'thumbnail' : 'preview'));
     const current = db.frame(f.id);
     if (current?.display_token !== f.display_token || current.immich_url !== f.immich_url || current.immich_user_id !== f.immich_user_id || !db.photo(f.id,id)) {
       if (preview.body instanceof ReadableStream) void preview.body.cancel().catch(() => undefined);
@@ -433,6 +438,38 @@ export function createServer(options: {config?: Config; now?: () => number; work
       await client.deleteActivity(id); return c.body(null,204);
     }
     throw new ApiError(404,'unknown_activity');
+  });
+  // Overview and notifications: read-only views of the frame's own eligible assets, rate limited per frame.
+  const overviewLimit = controlRateLimit(now, 240);
+  const limited = async (c: Context<AppEnv>, next: () => Promise<void>) => { checkControlLimit(c,overviewLimit(c.get('frame').id)); await next(); };
+  const intQuery = (c: Context, name: string, def: number, min: number, max: number) => {
+    const raw = c.req.query(name);
+    if (raw === undefined) return def;
+    if (!/^\d{1,4}$/.test(raw) || Number(raw) < min || Number(raw) > max) throw new ApiError(400,`invalid_${name}`);
+    return Number(raw);
+  };
+  app.get('/api/f/:token/overview/recent', limited, c => c.json(service.recent(c.get('frame'),intQuery(c,'limit',24,1,60))));
+  app.get('/api/f/:token/timeline', limited, c => {
+    const cursor = c.req.query('cursor'), year = c.req.query('year');
+    if (cursor !== undefined && (cursor.length > 400 || !/^[A-Za-z0-9_-]+$/.test(cursor))) throw new ApiError(400,'invalid_cursor');
+    if (year !== undefined && !/^\d{4}$/.test(year)) throw new ApiError(400,'invalid_year');
+    return c.json(service.timeline(c.get('frame'),intQuery(c,'limit',60,1,120),cursor,year === undefined ? undefined : Number(year)));
+  });
+  app.get('/api/f/:token/notifications', limited, c => c.json(service.notifications(c.get('frame'),intQuery(c,'limit',20,0,50))));
+  app.post('/api/f/:token/notifications/seen', limited, async c => {
+    const f = c.get('frame'), input = await body(c,schema.markSeen);
+    // the admin preview must not clear the household's notifications
+    if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
+    service.markSeen(f,input.upTo);
+    return c.body(null,204);
+  });
+  app.post('/api/f/:token/control', limited, async c => {
+    const f = c.get('frame'), input = await body(c,schema.kioskControl);
+    if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
+    const current = db.frame(f.id);
+    if (current?.display_token !== f.display_token) throw new ApiError(404,'unknown_frame');
+    applyCommand(current,{cmd:input.cmd});
+    return c.body(null,204);
   });
   app.post('/api/f/:token/shown', async c => {
     if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
