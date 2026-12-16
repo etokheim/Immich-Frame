@@ -12,7 +12,9 @@
     "@frame/shared": "*",
     "@frame/theme-api": "*",
     "@frame/theme-galleriveggen": "*",
-    "@frame/theme-kino": "*"
+    "@frame/theme-kino": "*",
+    "@frame/theme-jul": "*",
+    "@frame/theme-bursdag": "*"
   },
   "devDependencies": {
     "playwright": "1.65.2",
