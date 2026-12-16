@@ -33,4 +33,5 @@ Paper-white focus panel and toasts, rose-red accent, the toast sits under the ga
 ## Performance notes
 - The garland is one inline SVG (redrawn on resize), the paper grain one 200 px tile made once.
 - Falling confetti: ≤ 34 small divs with one WAAPI transform each, removed when the transition ends.
-- A real-device check on the Surface Pro 2 is still required.
+- Harness SwiftShader FPS during transitions ≈ 59–60 at all five viewports (indicative only); a real-device
+  check on the Surface Pro 2 is still required.
