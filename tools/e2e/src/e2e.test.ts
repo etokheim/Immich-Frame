@@ -296,6 +296,42 @@ test(`${backend}: 560x560 boot`,{timeout:30_000},async () => {
   await withKiosk(560,560);
 });
 
+if (!live) test('fake Immich: confirm hiding a display photo; preview cannot hide', {timeout:90_000}, async () => {
+  await withKiosk(1480,1040, async page => {
+    const panel = page.getByRole('dialog');
+    const hide = panel.getByRole('button',{name:'Skjul frå ramma',exact:true});
+    const confirm = panel.getByText('Skjule dette biletet frå ramma? Det blir ikkje sletta frå Immich.',{exact:true});
+    const mutations: string[] = [];
+    page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/hide')) mutations.push(new URL(r.url()).pathname); });
+    const preview = new URL(fixture.frame.displayUrl);
+    preview.searchParams.set('preview','1');
+    await page.goto(preview.href);
+    await page.locator('.k-state').waitFor({state:'hidden',timeout:45_000});
+    await page.locator('.k-themes .gv-print[data-id]:visible').first().click({timeout:45_000});
+    await hide.waitFor();
+    assert.ok(await hide.isDisabled());
+    assert.deepEqual(mutations,[]);
+
+    await page.goto(fixture.frame.displayUrl);
+    await page.locator('.k-state').waitFor({state:'hidden',timeout:45_000});
+    const { fixtureId: id } = await selectPhoto(page);
+    await hide.click();
+    await confirm.waitFor();
+    await panel.getByRole('button',{name:'Avbryt',exact:true}).click();
+    await confirm.waitFor({state:'hidden'});
+    assert.deepEqual(mutations,[]);
+    const path = `${fixture.kiosk}/photo/${encodeURIComponent(id)}`;
+    await hide.click();
+    await pageMutation(page,'POST',`${path}/hide`,204,() => panel.getByRole('button',{name:'Skjul',exact:true}).click());
+    await page.locator('.k-focus').waitFor({state:'hidden'});
+    await page.waitForFunction(asset => !document.querySelector(`.k-themes .gv-print[data-id="${CSS.escape(asset)}"]`)
+      && !!document.querySelector('.k-themes .gv-print[data-id]'), id);
+    assert.deepEqual(mutations,[`${path}/hide`]);
+    const rows = await fixture.call<{assetId: string; source: string}[]>(`/api/frames/${fixture.frame.id}/hidden`,200);
+    assert.ok(rows.some(row => row.assetId === id && row.source === 'display'));
+  });
+});
+
 if (!live) test('fake Immich: previews birthdays and holidays through the built server', async () => {
   const previewFixture = await provision(false);
   try {

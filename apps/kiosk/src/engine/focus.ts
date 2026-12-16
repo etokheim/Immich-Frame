@@ -22,6 +22,8 @@ export interface FocusDeps {
   /** Called before opening (director settles transitions and pauses). */
   onOpen: () => Promise<void> | void;
   onClose: () => void;
+  /** Omitted in the admin preview. */
+  onHide?: (photoId: string) => Promise<void>;
   /** The current on-screen element for a photo (it can change on resize). */
   elementFor: (photoId: string) => HTMLElement | null;
   /** Activity for this asset changed (likes/comments) — engine refreshes caches/decorations. */
@@ -68,11 +70,19 @@ export class FocusHost {
         </div>
         <div class="k-thread" data-k="thread"><div class="k-thread-h">${escapeHtml(t("comments.title"))}</div><ul class="k-comments" data-k="comments"></ul></div>
         <div class="k-chips" data-k="chips">${QUICK.map((k) => `<button class="k-chip" type="button">${escapeHtml(t(k))}</button>`).join("")}</div>
-        <form class="k-compose" data-k="form" autocomplete="off">
-          <input data-k="input" type="text" enterkeyhint="send" maxlength="500" placeholder="${escapeHtml(t("comment.placeholder"))}" aria-label="${escapeHtml(t("comment.placeholder"))}">
-          <button class="k-send" type="submit" data-k="send" disabled>${escapeHtml(t("action.send"))}</button>
-        </form>
-        <p class="k-off" data-k="off" hidden>${escapeHtml(t("activity.off"))}</p>
+        <div class="k-panel-footer">
+          <form class="k-compose" data-k="form" autocomplete="off">
+            <input data-k="input" type="text" enterkeyhint="send" maxlength="500" placeholder="${escapeHtml(t("comment.placeholder"))}" aria-label="${escapeHtml(t("comment.placeholder"))}">
+            <button class="k-send" type="submit" data-k="send" disabled>${escapeHtml(t("action.send"))}</button>
+          </form>
+          <p class="k-off" data-k="off" hidden>${escapeHtml(t("activity.off"))}</p>
+          <div class="k-hide-row"><button class="k-chip" type="button" data-k="hide" ${d.onHide ? "" : "disabled"}>${escapeHtml(t("focus.hide"))}</button></div>
+        </div>
+        <div class="k-hide-confirm" data-k="hide-confirm" hidden>
+          <p>${escapeHtml(t("focus.hideConfirm"))}</p>
+          <p role="alert" data-k="hide-error" hidden>${escapeHtml(t("focus.hideError"))}</p>
+          <div class="k-hide-actions"><button class="k-chip" type="button" data-k="hide-cancel">${escapeHtml(t("focus.hideCancel"))}</button><button class="k-chip" type="button" data-k="hide-accept">${escapeHtml(t("focus.hideAccept"))}</button></div>
+        </div>
       </aside>`;
     d.chrome.appendChild(el);
     this.el = el;
@@ -80,6 +90,14 @@ export class FocusHost {
 
     this.q("close").addEventListener("click", () => void this.close());
     el.querySelector(".k-focus-scrim")!.addEventListener("click", () => void this.close());
+    this.q("hide").addEventListener("click", () => {
+      if (!this.s || this.s.closing || !d.onHide) return;
+      this.showHideConfirm(true);
+      this.q("hide-error").hidden = true;
+      this.q("hide-cancel").focus();
+    });
+    this.q("hide-cancel").addEventListener("click", () => this.cancelHide());
+    this.q("hide-accept").addEventListener("click", () => void this.confirmHide());
     this.q("like").addEventListener("click", () => void this.toggleLike());
     const print = el.querySelector<HTMLElement>(".k-focus-print")!;
     print.addEventListener("click", () => {
@@ -111,7 +129,9 @@ export class FocusHost {
     el.addEventListener("pointerdown", () => this.touch(), { passive: true });
     el.addEventListener("keydown", () => this.touch());
     window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && this.s) void this.close();
+      if (e.key !== "Escape" || !this.s) return;
+      if (!this.q("hide-confirm").hidden) this.cancelHide();
+      else void this.close();
     });
   }
 
@@ -120,6 +140,35 @@ export class FocusHost {
   }
   get photoId(): string | null {
     return this.s?.photo.id ?? null;
+  }
+
+  private showHideConfirm(show: boolean) {
+    const confirm = this.q("hide-confirm");
+    confirm.hidden = !show;
+    for (const child of confirm.parentElement!.children) {
+      if (child !== confirm) (child as HTMLElement).inert = show;
+    }
+  }
+
+  private cancelHide() {
+    if (this.q<HTMLButtonElement>("hide-accept").disabled) return;
+    this.showHideConfirm(false);
+    this.q("hide").focus();
+  }
+
+  private async confirmHide() {
+    const s = this.s, hide = this.d.onHide;
+    const accept = this.q<HTMLButtonElement>("hide-accept"), cancel = this.q<HTMLButtonElement>("hide-cancel");
+    if (!s || s.closing || !hide || accept.disabled) return;
+    accept.disabled = cancel.disabled = true;
+    this.q("hide-error").hidden = true;
+    try {
+      await hide(s.photo.id);
+    } catch {
+      if (this.s === s) this.q("hide-error").hidden = false;
+    } finally {
+      accept.disabled = cancel.disabled = false;
+    }
   }
 
   private syncSend() {
@@ -134,10 +183,11 @@ export class FocusHost {
 
   async open(photo: FramePhoto, source: HTMLElement | null): Promise<void> {
     if (this.s) return;
-    this.s = { photo, source, activity: null, pending: new Set(), closing: false, idle: null };
+    const s: OpenState = { photo, source, activity: null, pending: new Set(), closing: false, idle: null };
+    this.s = s;
     await this.d.onOpen();
-    const s = this.s;
-    if (!s) return;
+    if (this.s !== s || s.closing) return;
+    this.showHideConfirm(false);
     this.renderHeader(photo);
     this.renderActivity();
     const input = this.q<HTMLInputElement>("input");
@@ -145,12 +195,9 @@ export class FocusHost {
     this.syncSend();
 
     const fimg = this.el.querySelector<HTMLImageElement>(".k-focus-print img")!;
-    try {
-      const img = await this.d.images.get(photo);
-      fimg.src = img.src;
-    } catch {
-      fimg.src = photo.src;
-    }
+    const img = await this.d.images.get(photo).catch(() => null);
+    if (this.s !== s || s.closing) return;
+    fimg.src = img?.src ?? photo.src;
     this.el.hidden = false;
     this.layout();
     this.touch();
@@ -194,7 +241,7 @@ export class FocusHost {
     await Promise.all(anims);
   }
 
-  async close(): Promise<void> {
+  async close(skipFlight = false): Promise<void> {
     const s = this.s;
     if (!s || s.closing) return;
     s.closing = true;
@@ -205,32 +252,34 @@ export class FocusHost {
     const scrim = this.el.querySelector<HTMLElement>(".k-focus-scrim")!;
     const target = this.d.elementFor(s.photo.id) ?? s.source;
     const targetImg = target?.isConnected ? (target.querySelector("img") ?? target) : null;
-    const anims: Promise<void>[] = [
-      this.d.motion.animate(panel, [{ opacity: 1 }, { opacity: 0, transform: panel.dataset.side === "right" ? "translateX(20px)" : "translateY(20px)" }], {
-        duration: 280,
-        easing: "ease-in",
-        fill: "forwards",
-        essential: true,
-      }),
-      this.d.motion.animate(scrim, [{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 140, fill: "forwards", essential: true }),
-    ];
-    if (targetImg) {
-      const to = targetImg.getBoundingClientRect();
-      const cur = print.querySelector("img")!.getBoundingClientRect();
-      const dx = to.left + to.width / 2 - (cur.left + cur.width / 2);
-      const dy = to.top + to.height / 2 - (cur.top + cur.height / 2);
-      const sc = to.width / Math.max(1, cur.width);
-      anims.push(
-        this.d.motion.animate(print, [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], {
-          duration: 640,
-          easing: EASE,
+    if (!skipFlight && !this.el.hidden) {
+      const anims: Promise<void>[] = [
+        this.d.motion.animate(panel, [{ opacity: 1 }, { opacity: 0, transform: panel.dataset.side === "right" ? "translateX(20px)" : "translateY(20px)" }], {
+          duration: 280,
+          easing: "ease-in",
           fill: "forwards",
+          essential: true,
         }),
-      );
-    } else {
-      anims.push(this.d.motion.animate(print, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards", essential: true }));
+        this.d.motion.animate(scrim, [{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 140, fill: "forwards", essential: true }),
+      ];
+      if (targetImg) {
+        const to = targetImg.getBoundingClientRect();
+        const cur = print.querySelector("img")!.getBoundingClientRect();
+        const dx = to.left + to.width / 2 - (cur.left + cur.width / 2);
+        const dy = to.top + to.height / 2 - (cur.top + cur.height / 2);
+        const sc = to.width / Math.max(1, cur.width);
+        anims.push(
+          this.d.motion.animate(print, [{ transform: "none" }, { transform: `translate(${dx}px, ${dy}px) scale(${sc})` }], {
+            duration: 640,
+            easing: EASE,
+            fill: "forwards",
+          }),
+        );
+      } else {
+        anims.push(this.d.motion.animate(print, [{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: "forwards", essential: true }));
+      }
+      await Promise.all(anims);
     }
-    await Promise.all(anims);
     if (target) target.style.visibility = "";
     if (s.source && s.source !== target) s.source.style.visibility = "";
     this.el.hidden = true;

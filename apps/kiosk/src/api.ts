@@ -40,6 +40,7 @@ export interface KioskApi {
   programme(after: string | null, count: number): Promise<ProgrammePage>;
   activity(assetId: string): Promise<PhotoActivity>;
   createActivity(req: CreateActivityRequest): Promise<FrameActivity>;
+  hidePhoto(assetId: string): Promise<void>;
   deleteActivity(id: string): Promise<void>;
   shown(report: ShownReport): Promise<void>;
   status(report: FrameStatusReport): Promise<void>;
@@ -112,6 +113,7 @@ export function httpApi(token: string, base = "/api", fetchImpl: typeof fetch = 
     activity: (assetId) => call<PhotoActivity>("GET", `/activity?assetId=${encodeURIComponent(assetId)}`),
     createActivity: (req) => call<FrameActivity>("POST", "/activity", req),
     deleteActivity: (id) => call<void>("DELETE", `/activity/${encodeURIComponent(id)}`),
+    hidePhoto: async (id) => { if (!preview) await call<void>("POST", `/photo/${encodeURIComponent(id)}/hide`); },
     shown: async (r) => { if (!preview) await call<void>("POST", "/shown", r); },
     status: async (r) => { if (!preview) await call<void>("POST", "/status", r); },
     recent: (limit) => call<RecentPage>("GET", `/overview/recent?limit=${Math.min(60, Math.max(1, limit))}`),

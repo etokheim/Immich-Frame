@@ -176,7 +176,6 @@ const H = {
       pick = els.slice().sort((a, b) => score(b.photo.id) - score(a.photo.id))[0]!;
     }
     pick.el.click();
-    await new Promise((r) => setTimeout(r, 1400));
     return pick.photo.id;
   },
 
@@ -313,7 +312,7 @@ const H = {
           // only what is actually on screen (lazy lists scroll; horizontal strips scroll)
           if (r.bottom < 0 || r.top > Hh || r.right < 0 || r.left > W) continue;
           if (view && (r.bottom < view.top || r.top > view.bottom)) continue;
-          const extra = b.classList.contains("k-badge") || b.classList.contains("k-paused") ? 12 : 0; // ::before widens the hit area
+          const extra = b.classList.contains("k-badge") || b.classList.contains("k-paused") ? parseFloat(getComputedStyle(b).getPropertyValue("--chrome-badge-hit-extra")) || 12 : 0; // ::before widens the hit area
           if (r.height + extra < 44 || r.width + extra < 44) c.smallTargets.push(`${label(b)}:${Math.round(r.width)}x${Math.round(r.height)}`);
           if (!root.classList.contains("k-ov") && (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > Hh + 1)) c.outside.push(label(b));
         }

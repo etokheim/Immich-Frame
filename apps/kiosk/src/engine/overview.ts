@@ -239,6 +239,17 @@ export class OverviewHost {
   }
 
   // ------------------------------------------------------------------ recent
+  assetsChanged(ids: string[]): void {
+    if (!ids.length) return;
+    for (const el of this.el.querySelectorAll<HTMLElement>("[data-id]")) {
+      if (ids.includes(el.dataset.id ?? "")) el.remove();
+    }
+    for (const id of ids) this.photos.delete(id);
+    this.loadedAt = 0;
+    this.resetTimeline(this.startYear, this.open_);
+    if (this.open_) void this.loadRecent();
+  }
+
   private async loadRecent() {
     const strip = this.q("recent");
     if (!strip.childElementCount) strip.innerHTML = `<p class="k-ov-note">${escapeHtml(t("overview.loading"))}</p>`;

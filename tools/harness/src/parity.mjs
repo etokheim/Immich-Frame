@@ -142,7 +142,8 @@ for (const vp of viewports) {
     await page.evaluate(() => window.H.advance("cut"));
     await sleep(500);
     await page.evaluate((id) => window.H.openFocus(id), st === "focus" ? "asset-01" : "asset-00");
-    await sleep(300);
+    await page.locator(".k-focus").waitFor({ state: "visible" });
+    await page.waitForFunction(() => !document.querySelector(".k-focus").getAnimations({ subtree: true }).some((a) => a.playState === "running"));
     await shot("prod", st);
   }
   if (states.includes("toast")) {

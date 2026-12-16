@@ -23,6 +23,7 @@ export function hidePhoto(service: FrameService, f: Frame, assetId: string, sour
   }
   db.run('INSERT OR IGNORE INTO hidden_assets(frame_id,asset_id,hidden_at,source) VALUES(?,?,?,?)', f.id, assetId, service.now(), source);
   service.publish(f.id, {type: 'photos_hidden', assetIds: [assetId]});
+  service.publishNotifications(f.id);
   return true;
 }
 
@@ -50,6 +51,7 @@ export function mountHiddenAdmin(app: Hono<AppEnv>, service: FrameService) {
   });
   app.delete('/api/frames/:frameId/hidden/:assetId', c => {
     if (!db.run('DELETE FROM hidden_assets WHERE frame_id=? AND asset_id=?', c.get('frame').id, c.req.param('assetId')).changes) throw new ApiError(404, 'unknown_asset');
+    service.publishNotifications(c.get('frame').id);
     return c.body(null, 204);
   });
   app.get('/api/frames/:frameId/hidden/:assetId/photo', async c => {
@@ -65,7 +67,7 @@ export function mountHiddenAdmin(app: Hono<AppEnv>, service: FrameService) {
 }
 
 /**
- * POST /api/f/:token/photo/:assetId/hide — display-token scoped, for a future kiosk button. 20 per
+ * POST /api/f/:token/photo/:assetId/hide — display-token scoped, for the kiosk focus panel. 20 per
  * minute per frame and 120 per minute per IP; 204 also when the photo was already hidden.
  */
 export function mountHiddenDisplay(app: Hono<AppEnv>, service: FrameService, config: Config) {
@@ -73,6 +75,7 @@ export function mountHiddenDisplay(app: Hono<AppEnv>, service: FrameService, con
   const limited = (c: Context, retry: number) => { if (retry) { c.header('Retry-After', String(retry)); throw new ApiError(429, 'rate_limited'); } };
   app.post('/api/f/:token/photo/:assetId/hide', c => {
     const f = c.get('frame');
+    if (c.req.header('X-Frame-Preview') === '1') return c.body(null, 204);
     limited(c, perIp(clientIp(c, config)));
     limited(c, perFrame(f.id));
     if (service.store.frame(f.id)?.display_token !== f.display_token) throw new ApiError(404, 'unknown_frame');

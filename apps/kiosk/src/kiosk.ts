@@ -231,6 +231,15 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     },
   });
 
+  const hiding = new Set<string>();
+  const applyHidden = (ids: string[], advance = false) => {
+    if (!ids.length) return;
+    if (focus.photoId && ids.includes(focus.photoId)) void focus.close(true);
+    for (const id of ids) summaries.delete(id);
+    overview.assetsChanged(ids);
+    if (!director.dropAssets(ids) && advance) director.next();
+    nav.refresh();
+  };
   const focus = new FocusHost({
     chrome: stage.chrome,
     api: o.api,
@@ -239,12 +248,23 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     now,
     frameUser: () => config.frameUser,
     inactivityMs: o.inactivityMs,
+    onHide: o.preview ? undefined : async (id) => {
+      hiding.add(id);
+      try {
+        await o.api.hidePhoto(id);
+        if (focus.photoId === id) void focus.close(true);
+        if (overview.isOpen) await overview.close();
+        applyHidden([id], true);
+      } finally {
+        hiding.delete(id);
+      }
+    },
     onOpen: async () => {
       toasts.suspend(true);
       director.pause("focus");
       nav.refresh();
-      await director.settle();
       stage.root.dataset.focus = "";
+      await director.settle();
     },
     onClose: () => {
       delete stage.root.dataset.focus;
@@ -481,8 +501,8 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
         break;
       }
       case "photos_hidden":
-        for (const id of e.assetIds) summaries.delete(id);
-        director.dropAssets(e.assetIds);
+        // The requesting display handles its own response; all others act on the SSE event.
+        applyHidden(e.assetIds.filter((id) => !hiding.has(id)));
         break;
     }
   };

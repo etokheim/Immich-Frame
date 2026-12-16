@@ -182,7 +182,15 @@ for (const vp of viewports) {
   {
     await boot({ order: ["c-new", "c-mix"] });
     await sleep(600);
-    const id = await page.evaluate(() => window.H.openFocus());
+    const openFocus = async () => {
+      const id = await page.evaluate(() => window.H.openFocus());
+      await page.locator(".k-focus").waitFor({ state: "visible" });
+      await page.waitForFunction(() => window.H.kiosk.focus.photoId !== null &&
+        !document.querySelector(".k-focus").getAnimations({ subtree: true }).some((a) => a.playState === "running"));
+      return id;
+    };
+    const waitClosed = () => page.waitForFunction(() => !window.H.kiosk.focus.isOpen && !window.H.kiosk.director.pauseReasons.includes("focus"));
+    const id = await openFocus();
     await shot("focus-open");
     const e2e = (rec.e2e = { photo: id, steps: [] });
     const step = (name, ok, detail) => {
@@ -228,18 +236,18 @@ for (const vp of viewports) {
     const last = await page.locator(".k-comments li").last().textContent();
     step("live comment shows in the open thread", last.includes("Kjekt å sjå"), last);
     await page.click(".k-close");
-    await sleep(1100);
+    await waitClosed();
     const closed = await page.evaluate(() => ({ open: window.H.kiosk.focus.isOpen, paused: window.H.kiosk.director.pauseReasons }));
     step("Lukk closes and resumes", !closed.open && !closed.paused.includes("focus"), closed);
     // Esc / tap outside
-    await page.evaluate(() => window.H.openFocus());
+    await openFocus();
     await page.keyboard.press("Escape");
-    await sleep(1000);
-    step("Esc closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
-    await page.evaluate(() => window.H.openFocus());
-    // a point on the scrim in every layout (the portrait/small bottom sheet spans the bottom edge)
-    await page.mouse.click(4, 4);
-    await sleep(1000);
+    await waitClosed();
+    step("Esc closes", true);
+    await openFocus();
+    // Use Playwright hit testing: a corner can be covered while the print is still in flight.
+    await page.locator(".k-focus-scrim").click({ position: { x: 4, y: 4 } });
+    await waitClosed();
     step("tap outside closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
 
     // 5) toast: live activity by someone else

@@ -85,6 +85,12 @@ export class MockApi implements KioskApi {
     await this.delay(null);
   }
 
+  async hidePhoto(id: string): Promise<void> {
+    this.calls.push(`hide:${id}`);
+    this.order = this.order.map((c) => ({ ...c, photos: c.photos.filter((p) => p.id !== id) })).filter((c) => c.photos.length > 0);
+    await this.delay(undefined);
+  }
+
   shown(r: ShownReport) {
     this.shownLog.push(r);
     return this.delay(undefined);

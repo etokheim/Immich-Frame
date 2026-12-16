@@ -74,6 +74,7 @@ export class Director {
   private everShown = false;
   /** Scenes shown before the current one, oldest first (bounded): what prev() walks back through. */
   private past: Step[] = [];
+  private hiddenSteps = new WeakSet<Step>();
   /** The step prev() queued: when it enters, the scene it replaces is not pushed onto `past`. */
   private backTarget: Step | null = null;
   /** Between taking a step off the queue and committing it as `current` (preload + transition). */
@@ -246,11 +247,17 @@ export class Director {
     const gone = new Set(ids);
     if (!gone.size) return false;
     const keep = (c: Chapter): Chapter => ({ ...c, photos: c.photos.filter((p) => !gone.has(p.id)) });
-    if (this.steps.some((s) => s.plan.photos.some((p) => gone.has(p.id)))) this.replanAtNextScene();
+    const affected = (s: Step) => s.plan.photos.some((p) => gone.has(p.id));
+    if (this.steps.some(affected)) this.replanAtNextScene();
+    this.past = this.past.filter((step) => !affected(step));
+    if (this.backTarget && affected(this.backTarget)) this.backTarget = null;
     this.chapters = this.chapters.map(keep).filter((c) => c.photos.length > 0);
     this.history = this.history.map(keep).filter((c) => c.photos.length > 0);
     const onScreen = this.visibleAssetIds().some((id) => gone.has(id));
-    if (onScreen) this.next();
+    if (onScreen) {
+      if (this.current) this.hiddenSteps.add(this.current.step);
+      this.next();
+    }
     return onScreen;
   }
 
@@ -473,7 +480,7 @@ export class Director {
     if (!scene) return;
     this.everShown = true;
     const before = this.current?.step;
-    if (before && step !== this.backTarget && before !== step) {
+    if (before && !this.hiddenSteps.has(before) && step !== this.backTarget && before !== step) {
       this.past.push(before);
       if (this.past.length > BACK_HISTORY) this.past.shift();
     }
