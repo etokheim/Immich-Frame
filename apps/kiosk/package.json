@@ -18,7 +18,8 @@
     "@frame/shared": "*",
     "@frame/theme-api": "*",
     "@frame/theme-galleriveggen": "*",
-    "@frame/theme-kino": "*"
+    "@frame/theme-kino": "*",
+    "@frame/theme-kjokkenbordet": "*"
   },
   "devDependencies": {
     "vite": "^8.0.0",

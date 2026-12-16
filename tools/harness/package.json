@@ -12,7 +12,8 @@
     "@frame/shared": "*",
     "@frame/theme-api": "*",
     "@frame/theme-galleriveggen": "*",
-    "@frame/theme-kino": "*"
+    "@frame/theme-kino": "*",
+    "@frame/theme-kjokkenbordet": "*"
   },
   "devDependencies": {
     "playwright": "1.65.2",

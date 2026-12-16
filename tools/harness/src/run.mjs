@@ -110,7 +110,8 @@ for (const vp of viewports) {
   await sleep(800);
   const fxDbg = theme === "kino" ? "gl" : "effects";
   const prog = (min, run = 1) => `(() => { const f = window.H.kiosk.debug.${fxDbg}; return f && f.runs - window.__runs0 === ${run} && f.progress >= ${min}; })()`;
-  const MIDS =
+  const MIDS = theme === "kjokkenbordet"
+    ? { skuv: [{ label: "600ms", ms: 600 }], lyft: [{ label: "650ms", ms: 650 }], samle: [{ label: "900ms", ms: 900 }], flytt: [{ label: "800ms", ms: 800 }], krossfade: [{ label: "330ms", ms: 330 }] } :
     theme === "kino"
       ? {
           lyslekkasje: [{ label: "early", fn: prog(0.3) }, { label: "peak", fn: prog(0.5) }],
@@ -165,7 +166,7 @@ for (const vp of viewports) {
   if (!flag("skip-fps")) {
     await boot();
     await sleep(800);
-    const FPS_RUN = theme === "kino" ? ["lyslekkasje", "flytande", "zoom", "morf", "flytande"] : ["omheng", "lyssveip", "blekk", "omheng", "lyssveip"];
+    const FPS_RUN = theme === "kjokkenbordet" ? ["skuv", "lyft", "samle", "skuv", "lyft"] : theme === "kino" ? ["lyslekkasje", "flytande", "zoom", "morf", "flytande"] : ["omheng", "lyssveip", "blekk", "omheng", "lyssveip"];
     for (const tr of FPS_RUN) {
       const m = await page.evaluate((h) => window.H.measure(h), tr);
       rec.fps.push(m);
@@ -393,7 +394,7 @@ for (const vp of viewports) {
 
     let s0 = await until((v) => v.badge !== null);
     step("badge shows the seeded unread count", s0.badge === "3" && s0.unread === 3, s0);
-    if (theme === "galleriveggen") step("badge sits beside the clock", s0.badgeAnchored === "clock", s0.badgeAnchored);
+    if (theme === "galleriveggen" || theme === "kjokkenbordet") step("badge sits beside the clock", s0.badgeAnchored === "clock", s0.badgeAnchored);
     await shot("nav-badge");
 
     const empty = await tpage.evaluate(() => window.H.emptyPoint());
