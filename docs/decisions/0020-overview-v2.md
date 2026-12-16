@@ -27,8 +27,9 @@ Extends 0014 (the overview) and amends 0017 (hidden photos).
   - **Skjulte** — the frame's hidden photos, **veiled until asked**: rows show the date, album, who hid it
     (on the frame / in the setup) and a thumbhash placeholder; «Sjå bileta» loads the real thumbnails for
     this viewing only, and «Slør bileta igjen» veils them again. «Vis på ramma» shows a photo again.
-- **Settings slot.** The header has room for a gear button (`OverviewDeps.openSettings`); it is rendered
-  only when a handler is passed, so there is no dead button until the per-device settings page exists.
+- **Settings.** The overview header's gear calls `OverviewDeps.openSettings` to open the per-device
+  settings page ([decision 0019](0019-devices-appearance-and-evening.md)). The gear is hidden if a host
+  does not provide that handler.
 - **Server.** New display-token routes, read-only and computed from the local library cache (assets,
   album memberships, notifications, and the like mirror below) — no request goes to Immich:
   `GET overview/albums`, `GET overview/albums/{albumId}?cursor&limit≤120`,

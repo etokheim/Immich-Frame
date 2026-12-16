@@ -23,7 +23,7 @@
   is saved with `PUT /api/f/{token}/devices/{id}`; the server echoes a `device` SSE event so a second tab of
   the same device follows. The record is cached in `localStorage`; changes made offline are kept as
   pending and sent with the next status report. The admin lists the same records under «Einingar»
-  (`GET/PATCH/DELETE /api/frames/{frameId}/devices/{id}`).
+  (`GET /api/frames/{frameId}/devices`; `PATCH` and `DELETE` at `/api/frames/{frameId}/devices/{id}`).
 - **Appearance (Utsjånad) is a theme concern.** A theme manifest declares `schemes` (`["light","dark"]` or
   one). Sources, per frame with a device override: Følg eininga (`prefers-color-scheme`), Følg Home
   Assistant (the dashboard's `?scheme=`/postMessage), Tidsplan (dark inside the evening window), Alltid lys,
