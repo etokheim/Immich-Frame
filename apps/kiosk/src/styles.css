@@ -285,6 +285,29 @@ body {
   overflow: hidden;
   user-select: text;
 }
+.k-photo-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.k-photo-actions .k-likes { min-width: 0; }
+.k-photo-actions .k-liketext {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.k-panel.narrow:not(.tight) .k-photo-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+}
+.k-panel.narrow:not(.tight) .k-likes:not([hidden]) { display: contents; }
+.k-panel.narrow:not(.tight) .k-like { justify-self: start; grid-area: 1 / 1; }
+.k-panel.narrow:not(.tight) .k-hide-row { grid-area: 1 / 2; }
+.k-panel.narrow:not(.tight) .k-liketext:not(:empty) { grid-area: 2 / 1 / auto / -1; }
+.k-hide-row { flex: none; }
 .k-hide-row button:disabled,
 .k-hide-actions button:disabled {
   opacity: .5;
@@ -305,7 +328,8 @@ body {
 }
 .k-hide-confirm p { margin: 0; }
 .k-hide-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.k-panel-footer { display: contents; }
+.k-panel-footer,
+.k-panel.tight .k-photo-actions { display: contents; }
 .k-panel.tight .k-panel-footer {
   grid-area: form;
   display: flex;

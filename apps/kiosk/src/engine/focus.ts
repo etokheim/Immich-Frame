@@ -64,19 +64,21 @@ export class FocusHost {
           <button class="k-close" type="button" data-k="close"><span>${escapeHtml(t("action.close"))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
         </div>
         <div class="k-meta" data-k="meta"></div>
-        <div class="k-likes" data-k="likes">
-          <button class="k-like" type="button" aria-pressed="false" data-k="like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg><span></span></button>
-          <span class="k-liketext" data-k="liketext"></span>
+        <div class="k-photo-actions" data-k="actions">
+          <div class="k-likes" data-k="likes">
+            <button class="k-like" type="button" aria-pressed="false" data-k="like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg><span></span></button>
+            <span class="k-liketext" data-k="liketext"></span>
+          </div>
+          <div class="k-hide-row" data-k="hide-row"><button class="k-chip" type="button" data-k="hide" ${d.onHide ? "" : "disabled"}>${escapeHtml(t("focus.hide"))}</button></div>
         </div>
         <div class="k-thread" data-k="thread"><div class="k-thread-h">${escapeHtml(t("comments.title"))}</div><ul class="k-comments" data-k="comments"></ul></div>
         <div class="k-chips" data-k="chips">${QUICK.map((k) => `<button class="k-chip" type="button">${escapeHtml(t(k))}</button>`).join("")}</div>
-        <div class="k-panel-footer">
+        <div class="k-panel-footer" data-k="footer">
           <form class="k-compose" data-k="form" autocomplete="off">
             <input data-k="input" type="text" enterkeyhint="send" maxlength="500" placeholder="${escapeHtml(t("comment.placeholder"))}" aria-label="${escapeHtml(t("comment.placeholder"))}">
             <button class="k-send" type="submit" data-k="send" disabled>${escapeHtml(t("action.send"))}</button>
           </form>
           <p class="k-off" data-k="off" hidden>${escapeHtml(t("activity.off"))}</p>
-          <div class="k-hide-row"><button class="k-chip" type="button" data-k="hide" ${d.onHide ? "" : "disabled"}>${escapeHtml(t("focus.hide"))}</button></div>
         </div>
         <div class="k-hide-confirm" data-k="hide-confirm" hidden>
           <p>${escapeHtml(t("focus.hideConfirm"))}</p>
@@ -333,8 +335,12 @@ export class FocusHost {
     });
     Object.assign(panel.style, { left: `${pn.x}px`, top: `${pn.y}px`, width: `${pn.w}px`, height: `${pn.h}px` });
     panel.dataset.side = land ? "right" : "bottom";
-    panel.classList.toggle("compact", pn.h < 470);
-    panel.classList.toggle("tight", pn.h < 400);
+    panel.classList.toggle("compact", pn.h < 550);
+    const tight = pn.h < 400;
+    panel.classList.toggle("tight", tight);
+    // Use the existing photo actions row; on tight sheets the like sits in the title row instead.
+    const hideRow = this.q("hide-row"), target = this.q(tight ? "footer" : "actions");
+    if (hideRow.parentElement !== target) target.append(hideRow);
     panel.classList.toggle("narrow", pn.w < 420);
     if (this.s.activity) this.alignThread();
   }
