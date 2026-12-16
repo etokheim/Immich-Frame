@@ -17,6 +17,7 @@ import type { ImageCache } from "./images.js";
 import type { Motion } from "./motion.js";
 import { thumbHashDataUrl } from "./thumbhash.js";
 import { LRU, timeout } from "./util.js";
+import { MATCH_MIN_GAP_MS, matchTheme } from "./match.js";
 
 export interface Stage {
   root: HTMLElement;
@@ -165,16 +166,32 @@ export class ThemeRuntime implements ThemeHost {
 
   select(chapter: Chapter): string {
     const cfg = this.o.config();
-    const candidates = [
+    const overrides = [
       chapter.themeOverride,
       chapter.info.album ? cfg.albumThemes[chapter.info.album.id] : null,
       this.o.forcedTheme(),
-      this.o.eveningTheme(),
-      cfg.settings.themeId,
-      this.o.fallbackId ?? "galleriveggen",
     ];
-    for (const c of candidates) if (this.has(c)) return c;
+    for (const id of overrides) if (this.has(id)) return id;
+
+    const evening = this.o.eveningTheme();
+    const matched = cfg.settings.matchContent ? this.matched(chapter, this.has(evening)) : null;
+    const defaults = [matched, evening, cfg.settings.themeId, this.o.fallbackId ?? "galleriveggen"];
+    for (const id of defaults) if (this.has(id)) return id;
     return Object.keys(this.o.modules)[0]!;
+  }
+
+  private lastMatch: { at: number; chapterId: string } | null = null;
+
+  /** Content-matched chapter theme (decision 0005), at most one new match every few minutes. */
+  private matched(chapter: Chapter, evening: boolean): string | null {
+    const id = matchTheme(chapter, this.o.modules, { dark: evening });
+    if (!id) return null;
+    const now = this.o.services.now?.().getTime() ?? Date.now();
+    const last = this.lastMatch;
+    if (last?.chapterId === chapter.id) return id;
+    if (last && now - last.at < MATCH_MIN_GAP_MS) return null;
+    this.lastMatch = { at: now, chapterId: chapter.id };
+    return id;
   }
 
   async switchTo(id: string, scene: SceneHandle | null, signal: AbortSignal): Promise<ThemeInstance> {

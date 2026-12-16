@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="nn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Lysbilete · Immich Family Frame (skisse G)</title>
+<style>
+/* Sketch G — Lysbilete: a slide evening in a dark living room. Single slides are projected on the wall;
+   chapter openers and small groups lie as cardboard slide mounts on a light table. */
+:root{
+  --room:#14100c; --cream:#efe4cf; --muted:#b9a88e; --mount:#e9dfcb; --pen:#2d3a5c;
+  --serif:'Cormorant Garamond',Georgia,serif; --sans:Inter,'Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--room);color:var(--cream);font-family:var(--sans)}
+.room{position:fixed;inset:0;background:radial-gradient(70% 70% at 50% 45%,#231b14 0%,#120e0b 70%,#0b0907 100%)}
+.scene{position:fixed;inset:0}
+/* projected slide */
+.beam{position:absolute;pointer-events:none;background:radial-gradient(closest-side,rgba(255,226,180,.16),rgba(255,226,180,.05) 60%,rgba(255,226,180,0));}
+.proj{position:absolute;cursor:pointer;overflow:hidden;border-radius:3px}
+.proj img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.proj::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(75% 75% at 50% 48%,rgba(255,236,200,.10),rgba(255,236,200,0) 55%,rgba(10,6,2,.42) 100%),linear-gradient(rgba(255,190,120,.07),rgba(255,190,120,.07))}
+.lamp{position:absolute;pointer-events:none;border-radius:3px;background:radial-gradient(75% 75% at 50% 48%,#f6e7c8,#d9c19a 70%,#a98d68);opacity:0}
+.cap{position:absolute;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap}
+.cap .d{font:italic 500 clamp(28px,4.2vmin,44px)/1.05 var(--serif);color:var(--cream)}
+.cap .m{font:400 clamp(17px,2.1vmin,21px)/1.3 var(--sans);color:var(--muted)}
+.cap .n{font:600 15px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:#8d7c63}
+/* light table + slide mounts */
+.table{position:absolute;border-radius:6px;background:radial-gradient(90% 120% at 50% 30%,#fbf3e2,#eadbbd 70%,#d8c49f);box-shadow:0 30px 80px -30px #000}
+.mount{position:absolute;background:var(--mount);border-radius:5px;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 6px 14px -8px rgba(60,40,10,.6);cursor:pointer}
+.mount .win{position:absolute;overflow:hidden;border-radius:4px;background:#000}
+.mount .win img{width:100%;height:100%;object-fit:cover;display:block}
+.mount .lab{position:absolute;left:0;right:0;text-align:center;font:italic 500 clamp(17px,2.2vmin,23px)/1 var(--serif);color:var(--pen)}
+.head{position:absolute;display:flex;flex-direction:column;gap:6px;color:#3a2c1c}
+.head .k{font:600 15px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:#8a6a40}
+.head .t{font:italic 500 clamp(34px,6vmin,64px)/1 var(--serif)}
+.head .s{font:400 clamp(17px,2.1vmin,21px)/1.3 var(--sans);color:#6b5639}
+.clock{position:fixed;top:18px;right:24px;text-align:right;color:var(--muted)}
+.clock .tm{font:300 30px/1 var(--sans);color:var(--cream);opacity:.8}.clock .dy{font:16px var(--sans)}
+#focus{position:fixed;inset:0;background:radial-gradient(100% 90% at 40% 40%,rgba(28,22,16,.96),rgba(8,6,4,.98));display:grid;grid-template-columns:1fr minmax(300px,400px);gap:28px;padding:28px}
+#focus .big{display:flex;align-items:center;justify-content:center;min-height:0}#focus .big img{max-width:100%;max-height:100%;border-radius:3px}
+.panel{background:#efe4cf;color:#2b2118;border-radius:6px;padding:22px;display:flex;flex-direction:column;gap:14px;min-height:0;box-shadow:0 30px 70px -20px #000}
+.panel h2{font:italic 500 32px/1.1 var(--serif)}.panel .meta{color:#6b5639;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{min-height:48px;padding:0 18px;border:1px solid rgba(60,40,20,.25);background:#f8f1e3;border-radius:6px;font:500 16px var(--sans);cursor:pointer;color:#2b2118}
+.btn.on{background:#a4442c;color:#fff}
+.thread{flex:1;overflow:auto;border-top:1px dashed rgba(60,40,20,.3);padding-top:10px;display:flex;flex-direction:column;gap:12px;min-height:60px}
+.compose{display:flex;gap:8px}.compose input{flex:1;min-height:48px;border:1px solid rgba(60,40,20,.25);border-radius:6px;padding:0 14px;font:16px var(--sans);background:#fbf7ee}
+@media (max-aspect-ratio:1/1){#focus{grid-template-columns:1fr;grid-template-rows:1fr auto}.panel{max-height:52vh}}
+.dev{position:fixed;left:10px;bottom:10px;display:flex;gap:6px;opacity:.45}
+.dev button{font:13px var(--sans);padding:6px 10px;border-radius:6px;border:0}
+</style>
+</head>
+<body>
+<div class="room"></div>
+<div id="stage"></div>
+<div class="clock"><div class="tm">20:15</div><div class="dy">måndag 14. desember</div></div>
+<div id="focus" hidden><div class="big"><img alt=""></div>
+ <div class="panel"><h2 class="ft"></h2><div class="meta fm"></div>
+  <div class="row"><button class="btn like">♡ Lik</button><button class="btn" id="close">Lukk</button></div>
+  <div class="thread"><div><b>Ola</b><p>Hugsar du den bilen?</p></div><div><b>Marit</b><p>Det var sommaren før me flytta.</p></div></div>
+  <div class="row"><button class="btn">❤️ Så fint!</button><button class="btn">Kva tid var dette?</button></div>
+  <div class="compose"><input placeholder="Skriv ein kommentar …"><button class="btn">Send</button></div></div></div>
+<div class="dev"><button id="next">Neste ›</button><span id="lbl" style="font:13px var(--sans);align-self:center;color:#aaa"></span></div>
+<script src="../assets/fixture.js"></script>
+<script>
+// Simulated: fixture photos re-dated to 1978–1994 for the vintage chapter; labels are invented.
+const P=window.FIXTURE_PHOTOS; const YEARS=[1978,1981,1983,1985,1987,1988,1990,1994];
+const MONTHS=['januar','februar','mars','april','mai','juni','juli','august','september','oktober','november','desember'];
+const lab=(i,k)=>{const d=new Date(P[i].taken);return `${k?MONTHS[d.getMonth()].slice(0,3)+'. ':''}${YEARS[i%YEARS.length]}`;};
+const SCENES=[
+ {kind:'lysbord',ps:[2,5,3],title:'Gamle bilete',sub:'1978–1994 · 12 lysbilete'},
+ {kind:'projeksjon',p:2,n:1},{kind:'projeksjon',p:3,n:2},{kind:'projeksjon',p:5,n:3},
+ {kind:'lysbord',ps:[10,24,40,26]},{kind:'projeksjon',p:16,n:8},
+];
+let idx=+(new URLSearchParams(location.search).get('scene')||0),cur=null;const stage=document.getElementById('stage');
+function projRect(i){const W=innerWidth,H=innerHeight,m=Math.max(22,Math.min(W,H)*.05),p=P[i],a=p.width/p.height;
+ const bw=W-2*m,bh=H-m*2-Math.max(70,H*.12);let w=bw,h=w/a;if(h>bh){h=bh;w=h*a;}return{x:(W-w)/2,y:m+(bh-h)/2,w,h,m};}
+function build(sc){const el=document.createElement('div');el.className='scene';const W=innerWidth,H=innerHeight;
+ if(sc.kind==='projeksjon'){const r=projRect(sc.p);
+  el.innerHTML=`<div class="beam" style="left:${r.x-r.w*.12}px;top:${r.y-r.h*.12}px;width:${r.w*1.24}px;height:${r.h*1.24}px"></div>
+  <div class="lamp" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"></div>
+  <div class="proj" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><img src="${P[sc.p].src}" alt=""></div>
+  <div class="cap" style="left:${r.x}px;top:${r.y+r.h+r.m*.45}px;max-width:${r.w}px"><span class="d">${lab(sc.p,true)}</span><span class="m">Molde · Delt av Marit</span><span class="n">${sc.n} av 12</span></div>`;
+ } else { const m=Math.max(22,Math.min(W,H)*.05),port=W/H<1;
+  const t={x:m,y:m*1.4,w:W-2*m,h:H-m*2.4};const n=sc.ps.length;
+  const headH=sc.title?(port?150:120):0;
+  const cols=port?Math.min(2,n):n,rows=Math.ceil(n/cols);
+  const s=Math.min((t.w-m*(cols+1))/cols,(t.h-headH-m*(rows+1))/rows*0.98);
+  let html=`<div class="table" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px"></div>`;
+  if(sc.title)html+=`<div class="head" style="left:${t.x+m}px;top:${t.y+m*.7}px"><div class="k">Lysbiletkveld</div><div class="t">${sc.title}</div><div class="s">${sc.sub}</div></div>`;
+  const gx=t.x+(t.w-(cols*s+(cols-1)*m))/2,gy=t.y+headH+(t.h-headH-(rows*s+(rows-1)*m*.6))/2;
+  sc.ps.forEach((pi,k)=>{const c=k%cols,r=Math.floor(k/cols),x=gx+c*(s+m),y=gy+r*(s+m*.6),a=P[pi].width/P[pi].height;
+   const ww=a>=1?s*.78:s*.52,wh=a>=1?s*.52:s*.78;
+   html+=`<div class="mount" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;transform:rotate(${(k%2?1:-1)*0.8}deg)">
+   <div class="win" style="left:${(s-ww)/2}px;top:${(s-wh)/2-s*.04}px;width:${ww}px;height:${wh}px"><img src="${P[pi].src}" alt=""></div>
+   <div class="lab" style="bottom:${s*.06}px">${lab(pi,false)}</div></div>`;});
+  el.innerHTML=html;}
+ el.querySelectorAll('.proj,.mount').forEach(x=>x.onclick=()=>openFocus(sc));
+ return el;}
+async function show(i,tr){idx=(i+SCENES.length)%SCENES.length;const sc=SCENES[idx];
+ const nx=build(sc);await Promise.all([...nx.querySelectorAll('img')].map(x=>x.decode().catch(()=>{})));
+ const old=cur;cur=nx;tr=tr||(sc.kind==='lysbord'||old?.dataset.kind==='lysbord'?'karusell':'klikk');nx.dataset.kind=sc.kind;
+ document.getElementById('lbl').textContent=`${idx+1}/${SCENES.length} · ${tr}`;stage.appendChild(nx);
+ if(!old||tr==='cut')return;
+ if(tr==='klikk'){ // slide pulled out → bare lamp → next slide drops in with a small jolt and a lamp flicker
+  nx.style.visibility='hidden';const op=old.querySelector('.proj'),oc=old.querySelector('.cap');
+  oc&&oc.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'});
+  await op.animate([{transform:'none',opacity:1},{transform:'translateX(4%)',opacity:0}],{duration:240,easing:'ease-in',fill:'forwards'}).finished;
+  const lamp=old.querySelector('.lamp');await lamp.animate([{opacity:0},{opacity:.5},{opacity:.42}],{duration:200,fill:'forwards'}).finished;
+  nx.style.visibility='';nx.querySelector('.lamp').style.opacity=.42;old.remove();
+  const np=nx.querySelector('.proj');
+  await np.animate([{transform:'translateX(-4%)',opacity:0},{transform:'translateY(3px)',opacity:.9,offset:.55},{transform:'translateY(-1px)',opacity:.78,offset:.7},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'}).finished;
+  nx.querySelector('.lamp').style.opacity=0;
+  nx.querySelector('.cap').animate([{opacity:0},{opacity:1}],{duration:500,fill:'backwards'});
+ } else { // karusell: everything travels one slot to the left, the tray advances
+  const W=innerWidth;old.animate([{transform:'none',opacity:1},{transform:`translateX(${-W*.25}px)`,opacity:0}],{duration:700,easing:'cubic-bezier(.5,0,.75,0)',fill:'forwards'}).finished.then(()=>old.remove());
+  await nx.animate([{transform:`translateX(${W*.25}px)`,opacity:0},{transform:'none',opacity:1}],{duration:800,delay:350,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'}).finished;}
+}
+function openFocus(sc){const f=document.getElementById('focus');const pi=sc.p??sc.ps[0];f.hidden=false;f.querySelector('img').src=P[pi].src;
+ f.querySelector('.ft').textContent=lab(pi,true);f.querySelector('.fm').textContent='Delt av Marit · frå albumet «Gamle lysbilete»';}
+document.getElementById('close').onclick=()=>document.getElementById('focus').hidden=true;
+document.querySelector('.like').onclick=e=>{e.target.classList.toggle('on');e.target.textContent=e.target.classList.contains('on')?'♥ Likt':'♡ Lik';};
+document.getElementById('next').onclick=()=>show(idx+1);
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')show(idx+1);if(e.key==='Escape')document.getElementById('close').click();});
+addEventListener('resize',()=>{const n=build(SCENES[idx]);n.dataset.kind=SCENES[idx].kind;cur.replaceWith(n);cur=n;});
+show(idx,'cut');window.SK={show,openFocus:()=>openFocus(SCENES[idx])};
+</script>
+</body>
+</html>

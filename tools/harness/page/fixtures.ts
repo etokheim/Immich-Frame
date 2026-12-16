@@ -137,6 +137,22 @@ export const chapters: Chapter[] = [
     photos: [P(29), P(40), P(12), P(31), P(59), P(36), P(57), P(11)],
     themeOverride: null,
   },
+  // old photos (decision 0004 `vintage`): the content-matched chapter theme (Lysbilete) takes it over when
+  // «Tilpass tema til bileta» is on. The sketch photos are re-dated to 1978–1994 for it.
+  {
+    id: "c-vintage",
+    info: info("vintage", { title: "Gamle bilete", yearRange: [1978, 1994] }),
+    photos: [
+      [2, "1978-07-14T14:10:00"],
+      [10, "1981-08-02T11:00:00"],
+      [3, "1983-03-27T19:30:00"],
+      [26, "1985-10-17T12:00:00"],
+      [5, "1987-08-08T16:20:00"],
+      [40, "1990-08-29T10:00:00"],
+      [24, "1994-11-05T13:45:00"],
+    ].map(([i, takenAt]) => ({ ...P(i as number), takenAt: takenAt as string, isNew: false })),
+    themeOverride: null,
+  },
 ];
 
 export function config(overrides: Partial<KioskConfig["settings"]> = {}): KioskConfig {

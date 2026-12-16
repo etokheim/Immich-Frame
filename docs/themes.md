@@ -137,11 +137,21 @@ themes/<id>/
 - **Live activity:** `onActivity` may decorate a photo that is on screen, for example with a small heart
   bloom.
 
+## Content matching («Tilpass tema til bileta»)
+With `settings.matchContent` on, the engine may hand a chapter to a **`role: "chapter"`** theme whose
+`affinities` fit it (`apps/kiosk/src/engine/match.ts`): `collection` must equal the chapter kind, `occasion`
+the chapter occasion, and `takenBefore` matches when at least 60 % of the dated photos are older than that year.
+The best score ≥ 0.5 wins. Main themes never replace each other by content (their affinities are
+descriptive), so a household's chosen look stays put. Precedence: chapter/album override → HA `theme` command →
+content match → evening theme → main theme. In the evening only `tone: "dark"` chapter themes may take over, and a
+new match is made at most once every three minutes. Switches happen only at chapter boundaries.
+
 ## Testing a theme
 `npm run harness -- --theme <id> [--viewports 860x560,600x800] [--skip-fps]` serves `tools/harness/page`
 (Vite), mounts the real engine with an in-memory mock of the Kiosk API (`tools/harness/page/mockApi.ts`)
 and the fixture chapters in `tools/harness/page/fixtures.ts`: a `new` chapter from Marit, an
-`on_this_day` chapter, a `mix` chapter and `album_story` chapters of 1–8 photos with mixed orientations.
+`on_this_day` chapter, a `mix` chapter, `album_story` chapters of 1–8 photos with mixed orientations and a
+`vintage` chapter (re-dated 1978–1994; the harness checks it is handed to Lysbilete).
 Time is fixed to 2026-12-14 12:00 and the RNG is seeded. In headless Chromium with SwiftShader GL it
 captures, for each decision 0006 viewport:
 - every scene of every fixture chapter (entered with `hint: "cut"`);
@@ -172,5 +182,5 @@ before calling a theme done. A real-device check on the Surface Pro 2 is require
 | `galleriveggen` | main (default, light) | dom | Phase 1–2 |
 | `kino` | main / evening (dark) | gl | Phase 4 |
 | `kjokkenbordet` | main (light) | dom | Phase 5 |
-| `lysbilete` | chapter (vintage affinity) | dom | Phase 5 |
-| `stille` | main (calm, minimal motion) | dom | Phase 5 |
+| `lysbilete` | chapter (vintage affinity, dark) | dom | Phase 5 (implemented) |
+| `stille` | main (calm, one photo, minimal motion) | dom | Phase 5 (implemented) |

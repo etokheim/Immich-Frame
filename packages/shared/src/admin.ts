@@ -100,4 +100,6 @@ export interface AdminTheme {
 export const BUILT_IN_THEMES: readonly AdminTheme[] = [
   { id: 'galleriveggen', name: 'Galleriveggen', role: 'main', tone: 'light' },
   { id: 'kino', name: 'Kino', role: 'main', tone: 'dark' },
+  { id: 'stille', name: 'Stille', role: 'main', tone: 'light' },
+  { id: 'lysbilete', name: 'Lysbilete', role: 'chapter', tone: 'dark' },
 ];
