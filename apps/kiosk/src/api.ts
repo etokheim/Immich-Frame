@@ -1,5 +1,11 @@
 import type {
+  AlbumList,
+  AlbumPage,
   CreateActivityRequest,
+  DisplayHiddenPhoto,
+  HistoryPage,
+  LikedPage,
+  LikedSort,
   FrameActivity,
   FrameEvent,
   FrameStatusReport,
@@ -48,6 +54,18 @@ export interface KioskApi {
   /** Overview timeline page (newest taken date first); `year` starts at that year. */
   timeline(cursor: string | null, limit: number, year?: number | null): Promise<TimelinePage>;
   notifications(limit: number): Promise<NotificationList>;
+  /** Overview «Album»: the frame's included albums with covers. */
+  albums(): Promise<AlbumList>;
+  /** Photos of one album, newest taken first. */
+  album(id: string, cursor: string | null, limit: number): Promise<AlbumPage>;
+  /** Overview «Likt»: liked photos; `who` = "all", "mine" or an Immich user id. */
+  liked(who: string, sort: LikedSort, cursor: string | null, limit: number): Promise<LikedPage>;
+  /** Overview «Varsel»: likes, comments and new shares, newest first. */
+  history(cursor: string | null, limit: number): Promise<HistoryPage>;
+  /** Overview «Skjulte»: photos hidden from this frame. */
+  hidden(): Promise<DisplayHiddenPhoto[]>;
+  /** Show a hidden photo on the frame again (no-op in the admin preview). */
+  unhide(assetId: string): Promise<void>;
   /** Mark notifications up to `upTo` seen for the whole frame (no-op in the admin preview). */
   markSeen(upTo: number): Promise<void>;
   /** Subscribe to the SSE stream. `onOpen(false)` signals a broken connection (it reconnects itself). */
@@ -121,6 +139,24 @@ export function httpApi(token: string, base = "/api", fetchImpl: typeof fetch = 
       return call<TimelinePage>("GET", `/timeline?${q}`);
     },
     notifications: (limit) => call<NotificationList>("GET", `/notifications?limit=${Math.min(50, Math.max(0, limit))}`),
+    albums: () => call<AlbumList>("GET", "/overview/albums"),
+    album: (id, cursor, limit) => {
+      const q = new URLSearchParams({ limit: String(Math.min(120, Math.max(1, limit))) });
+      if (cursor) q.set("cursor", cursor);
+      return call<AlbumPage>("GET", `/overview/albums/${encodeURIComponent(id)}?${q}`);
+    },
+    liked: (who, sort, cursor, limit) => {
+      const q = new URLSearchParams({ who, sort, limit: String(Math.min(60, Math.max(1, limit))) });
+      if (cursor) q.set("cursor", cursor);
+      return call<LikedPage>("GET", `/overview/liked?${q}`);
+    },
+    history: (cursor, limit) => {
+      const q = new URLSearchParams({ limit: String(Math.min(50, Math.max(1, limit))) });
+      if (cursor) q.set("cursor", cursor);
+      return call<HistoryPage>("GET", `/overview/history?${q}`);
+    },
+    hidden: () => call<DisplayHiddenPhoto[]>("GET", "/hidden"),
+    unhide: async (id) => { if (!preview) await call<void>("DELETE", `/hidden/${encodeURIComponent(id)}`); },
     markSeen: async (upTo) => { if (!preview) await call<void>("POST", "/notifications/seen", { upTo }); },
     events(onEvent, onOpen) {
       if (typeof EventSource === "undefined") return { close() {} };

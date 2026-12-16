@@ -279,60 +279,63 @@ export function SyncSection({ frame, onFrame }: { frame: AdminFrame; onFrame: (f
   );
 }
 
-/** Photos hidden from this frame (stored here, not in Immich), plus a quick way to hide what is on screen now. */
+/**
+ * Photos hidden from this frame (stored here, not in Immich). Optional and folded at the very end of the
+ * frame page: hiding happens on the frame itself (tap a photo, «Skjul frå ramma»), and the frame's
+ * overview has a «Skjulte» tab for showing photos again (decision 0020). There is no «on screen now»
+ * block here: with several displays per frame it could only show one of them.
+ */
 export function HiddenSection({ frame, onChanged }: { frame: AdminFrame; onChanged: () => void }) {
   const [items, setItems] = useState<HiddenPhoto[] | null>(null);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const path = `/frames/${frame.id}/hidden`;
   const load = useCallback(() => api<HiddenPhoto[]>(path).then(setItems).catch(e => setError(errorText(codeOf(e)))), [path]);
-  useEffect(() => { if (frame.configured) void load(); }, [frame.configured, frame.hiddenCount, load]);
-  const onScreen = isOnline(frame.status, Date.now()) ? (frame.status?.visibleAssetIds ?? []).filter(id => !items?.some(h => h.assetId === id)) : [];
-  const act = async (id: string, method: "POST" | "DELETE") => {
+  useEffect(() => { if (frame.configured && open) void load(); }, [frame.configured, frame.hiddenCount, open, load]);
+  const show = async (id: string) => {
     setBusy(id); setError(null);
     try {
-      await api(method === "POST" ? path : `${path}/${encodeURIComponent(id)}`, method === "POST" ? { method, body: { assetId: id } } : { method });
+      await api(`${path}/${encodeURIComponent(id)}`, { method: "DELETE" });
       await load(); onChanged();
     } catch (e) { setError(errorText(codeOf(e))); }
     finally { setBusy(null); }
   };
   const when = (h: HiddenPhoto) => (h.takenAt ? formatTakenDate(h.takenAt.slice(0, 10)) : t("hidden.undated"));
+  const title = t("hidden.title");
+  const summary = frame.hiddenCount === 0 ? t("hidden.empty") : frame.hiddenCount === 1 ? t("summary.hiddenOne") : t("summary.hiddenCount", { count: frame.hiddenCount });
   return (
-    <Step id="skjulte" title={t("hidden.title")} lead={t("hidden.lead")}>
-      {onScreen.length > 0 && (
-        <div className="on-screen">
-          <h3>{t("hidden.onScreen")}</h3>
-          <p className="hint">{t("hidden.onScreenLead")}</p>
-          <ul className="thumbs">
-            {onScreen.map((id, i) => (
-              <li key={id} className="thumb">
-                <img src={`/api/f/${encodeURIComponent(frame.displayToken)}/photo/${encodeURIComponent(id)}`} alt="" loading="lazy" />
-                <Button className="btn btn-secondary btn-small" busy={busy === id} aria-label={t("hidden.hideLabel", { n: i + 1 })} onClick={() => void act(id, "POST")}>{t("hidden.hide")}</Button>
+    <section className={`step is-collapsible${open ? "" : " is-collapsed"}`} id="skjulte" aria-labelledby="skjulte-title">
+      <header className="step-head">
+        <div className="step-title">
+          <h2 id="skjulte-title">{title}</h2>
+          {open ? <p className="lead">{t("hidden.lead")}</p> : <p className="step-summary">{summary}</p>}
+        </div>
+        <button type="button" className="btn btn-quiet btn-small step-toggle" aria-expanded={open} aria-controls="skjulte-body"
+          aria-label={t(open ? "section.closeLabel" : "section.editLabel", { title })} onClick={() => setOpen(!open)}>
+          {open ? t("section.close") : t("hidden.open")}
+          <span className="step-chevron" aria-hidden="true" />
+        </button>
+      </header>
+      <div className="step-body" id="skjulte-body" hidden={!open}>
+        {items && items.length === 0 && <p className="muted-box">{t("hidden.empty")}</p>}
+        {items && items.length > 0 && (
+          <ul className="thumbs hidden-list">
+            {items.map(h => (
+              <li key={h.assetId} className="thumb" data-asset={h.assetId}>
+                <img src={h.thumbUrl} alt="" loading="lazy" />
+                <div className="thumb-meta">
+                  <span className="thumb-date">{when(h)}</span>
+                  <span className="hint">{[h.albumName, h.source === "display" ? t("hidden.byDisplay") : t("hidden.byAdmin")].filter(Boolean).join(" · ")}</span>
+                </div>
+                <Button className="btn btn-secondary btn-small" busy={busy === h.assetId} aria-label={t("hidden.showLabel", { when: when(h) })}
+                  onClick={() => void show(h.assetId)}>{t("hidden.show")}</Button>
               </li>
             ))}
           </ul>
-        </div>
-      )}
-      {items && items.length === 0 && <p className="muted-box">{t("hidden.empty")}</p>}
-      {items && items.length > 0 && (
-        <div className="hidden-group">
-        {onScreen.length > 0 && <h3>{t("hidden.listTitle", { count: items.length })}</h3>}
-        <ul className="thumbs hidden-list">
-          {items.map(h => (
-            <li key={h.assetId} className="thumb" data-asset={h.assetId}>
-              <img src={h.thumbUrl} alt="" loading="lazy" />
-              <div className="thumb-meta">
-                <span className="thumb-date">{when(h)}</span>
-                <span className="hint">{[h.albumName, h.source === "display" ? t("hidden.byDisplay") : t("hidden.byAdmin")].filter(Boolean).join(" · ")}</span>
-              </div>
-              <Button className="btn btn-secondary btn-small" busy={busy === h.assetId} aria-label={t("hidden.showLabel", { when: when(h) })}
-                onClick={() => void act(h.assetId, "DELETE")}>{t("hidden.show")}</Button>
-            </li>
-          ))}
-        </ul>
-        </div>
-      )}
-      {error && <Notice tone="error">{error}</Notice>}
-    </Step>
+        )}
+        {error && <Notice tone="error">{error}</Notice>}
+      </div>
+    </section>
   );
 }

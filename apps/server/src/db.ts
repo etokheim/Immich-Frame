@@ -99,6 +99,13 @@ const migrations = [
   `UPDATE frames SET settings=json_set(json_remove(settings,'$.evening.enabled'),'$.evening.mode',
        CASE json_extract(settings,'$.evening.enabled') WHEN 0 THEN 'never' ELSE 'schedule' END)
      WHERE json_type(settings,'$.evening.enabled') IS NOT NULL;`,
+  // 10: mirror of asset likes on the frame's albums (everyone's, the frame user's too) for the overview's
+  // «Likt» tab. Rebuilt per album by every activity poll; existing frames fill it on their next poll.
+  // Idempotent (IF NOT EXISTS), so re-running it on a rewound user_version is harmless.
+  `CREATE TABLE IF NOT EXISTS likes(frame_id TEXT NOT NULL, album_id TEXT NOT NULL, id TEXT NOT NULL, asset_id TEXT NOT NULL, user_id TEXT NOT NULL,
+       user_name TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(frame_id,id),
+       FOREIGN KEY(frame_id,album_id) REFERENCES frame_albums ON DELETE CASCADE);
+   CREATE INDEX IF NOT EXISTS likes_by_asset ON likes(frame_id,asset_id);`,
 ];
 export class Store {
   readonly db: DatabaseSync;

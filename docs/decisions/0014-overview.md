@@ -1,5 +1,9 @@
 # 0014 — Overview ("Oversikt")
 
+> Amended by 0020: the sections below are now tabs (Nytt = Nyleg delt + Alle bilete; Varsel became a
+> history with new shares), plus Album, Likt and Skjulte. Notifications are marked seen when «Varsel» is
+> shown, not when the overview opens.
+
 - **Purpose.** A home screen for browsing, reached from the control bar (⌂ Oversikt) or the
   notification badge. Full screen, touch first, Nynorsk, engine-owned and skinned with chrome variables
   like focus mode.

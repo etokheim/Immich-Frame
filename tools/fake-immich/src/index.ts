@@ -165,6 +165,20 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
       albums.set(id, {id, name: b.name, assets: new Set(b.assetIds), enabled: true, shared: b.shared ?? true});
       return c.json({id}, 201);
     });
+    // Likes and comments from several family members (and the frame user) for the overview's «Likt» and «Varsel».
+    app.post('/__fake/seed-social', c => {
+      const seeded: string[] = [];
+      const add = (i: number, userId: string, type: 'like' | 'comment', comment?: string) => {
+        const row = create({albumId: ALBUM, assetId: assetId(i), type, ...(comment ? {comment} : {})}, users.get(userId)!);
+        if (row) seeded.push(row.id);
+      };
+      for (const u of [OLA, KARI, MARIT]) add(5, u, 'like');
+      for (const u of [OLA, KARI, MARIT, FRAME_USER]) add(6, u, 'like');
+      for (const u of [KARI, FRAME_USER]) add(9, u, 'like');
+      add(11, MARIT, 'like'); add(12, OLA, 'like');
+      add(7, KARI, 'comment', 'For eit fint bilete!'); add(12, MARIT, 'comment', 'Kjekt å sjå dette att.');
+      return c.json({ids: seeded}, 201);
+    });
     app.post('/__fake/add-activity', async c => {
       const b = await c.req.json<S['ActivityCreateDto'] & {userId?: string}>();
       const actor = users.get(b.userId ?? MARIT), row = actor && create(b, actor);

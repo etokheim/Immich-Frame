@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { ControlCommand, FrameActivity, FrameEvent, FrameOverrides, KioskConfig, NotificationList, PhotoActivity, ProgrammePage, ProgrammePreview, RecentPage, TimelinePage } from '@frame/shared';
+import type { AlbumList, AlbumPage, ControlCommand, DisplayHiddenPhoto, FrameActivity, FrameEvent, FrameOverrides, HistoryPage, KioskConfig, LikedPage, NotificationList, PhotoActivity, ProgrammePage, ProgrammePreview, RecentPage, TimelinePage } from '@frame/shared';
 import { DEFAULT_FRAME_OVERRIDES, DEFAULT_FRAME_SETTINGS } from '@frame/shared';
 import { ALBUM, KARI, MARIT, OLA, assetId, BIRTHDAY_ALBUM, CHRISTMAS_ALBUM, createFakeImmich, FRAME_KEY, FRAME_USER, LIMITED_KEY, MAY_ALBUM, OWNER_KEY, PRIVATE_ALBUM, SECOND_ALBUM, TRIP_ALBUM } from '@frame/fake-immich';
 import { createServer } from '../src/index.js';
@@ -609,6 +609,100 @@ it('lists likes and comments by others as notifications, marks them seen and syn
   await call(`${f.admin}/albums/${ALBUM}`,200,'PATCH',{excluded:true});
   await call(`${f.admin}/sync`,200,'POST');
   expect(await list()).toMatchObject({unread:0,items:[]});
+});
+
+it('serves albums, likes by person and a history of likes, comments and shares from the local cache (overview v2)', async () => {
+  await onboard(); const f = await frame();
+  const like = (i: number, userId: string, albumId = ALBUM) => call('/__fake/add-activity',201,'POST',{albumId,assetId:assetId(i),type:'like',userId},{},immich);
+  // likes before the first sync come in with the album's activity baseline
+  for (const u of [KARI,OLA,MARIT,FRAME_USER]) await like(1,u);
+  for (const u of [KARI,FRAME_USER]) await like(2,u);
+  await like(3,OLA);
+  await call('/__fake/add-activity',201,'POST',{albumId:ALBUM,assetId:assetId(3),type:'comment',comment:'Fint!',userId:OLA},{},immich);
+  await call(`${f.admin}/sync`,200,'POST');
+  const get = async <T,>(path: string) => (await (await call(`${f.kiosk}${path}`,200)).json()) as T;
+
+  // albums: included ones with eligible photos, by name, with a thumbnail cover
+  const {albums} = await get<AlbumList>('/overview/albums');
+  expect(albums.map(a => a.name)).toEqual([...albums.map(a => a.name)].sort((a,b) => a.localeCompare(b,'nn')));
+  expect(albums.find(a => a.id === ALBUM)).toMatchObject({name:'Familiebilete',count:40,latestSharedAt:null});
+  expect(albums.some(a => a.id === PRIVATE_ALBUM)).toBe(false);
+  for (const a of albums) expect(a.cover?.thumb).toBe(`${f.kiosk}/photo/${a.cover!.id}?size=thumb`);
+  const seen: string[] = []; let cursor: string | null = null, first: AlbumPage | null = null;
+  do {
+    const page: AlbumPage = await get<AlbumPage>(`/overview/albums/${ALBUM}?limit=15${cursor ? `&cursor=${cursor}` : ''}`);
+    first ??= page; if (cursor) expect(page.album).toBeUndefined();
+    seen.push(...page.photos.map(p => p.id)); cursor = page.nextCursor;
+  } while (cursor);
+  expect(first!.album).toMatchObject({id:ALBUM,count:40});
+  expect(new Set(seen).size).toBe(40);
+  await call(`${f.kiosk}/overview/albums/${PRIVATE_ALBUM}`,404);
+  await call(`${f.kiosk}/overview/albums/${ALBUM}?limit=121`,400);
+
+  // likes: everyone's (the frame's own too), filtered by person, sorted by count
+  const most = await get<LikedPage>('/overview/liked?who=all&sort=most');
+  expect(most.photos.map(p => [p.id,p.likes])).toEqual([[assetId(1),4],[assetId(2),2],[assetId(3),1]]);
+  expect(most.photos[0]!.likedBy).toHaveLength(4);
+  expect(most.people![0]).toMatchObject({id:FRAME_USER,isMine:true,count:2});
+  expect(most.people!.find(p => p.id === KARI)).toMatchObject({name:'Kari',count:2,isMine:false});
+  expect((await get<LikedPage>('/overview/liked?who=mine')).photos.map(p => p.id).sort()).toEqual([assetId(1),assetId(2)]);
+  expect((await get<LikedPage>(`/overview/liked?who=${OLA}`)).photos.map(p => p.id).sort()).toEqual([assetId(1),assetId(3)]);
+  const paged = await get<LikedPage>('/overview/liked?sort=most&limit=2');
+  expect(paged.photos).toHaveLength(2);
+  const rest = await get<LikedPage>(`/overview/liked?sort=most&limit=2&cursor=${paged.nextCursor}`);
+  expect(rest).toMatchObject({nextCursor:null,photos:[{id:assetId(3)}]}); expect(rest.people).toBeUndefined();
+  for (const q of ['?sort=best','?who=%3Cx%3E','?cursor=%%%','?limit=61']) await call(`${f.kiosk}/overview/liked${q}`,400);
+  // the frame's own like shows at once (before the next poll); unliking removes it
+  const mine = await (await call(`${f.kiosk}/activity`,201,'POST',{type:'like',assetId:assetId(5)})).json() as FrameActivity;
+  expect((await get<LikedPage>('/overview/liked?who=mine')).photos.map(p => p.id)).toContain(assetId(5));
+  await call(`${f.kiosk}/activity/${mine.id}`,204,'DELETE');
+  expect((await get<LikedPage>('/overview/liked?who=mine')).photos.map(p => p.id)).not.toContain(assetId(5));
+  // a like that arrives later is mirrored by the poller
+  await like(4,KARI);
+  await expect.poll(async () => (await get<LikedPage>(`/overview/liked?who=${KARI}`)).photos.map(p => p.id), {timeout:4000}).toContain(assetId(4));
+
+  // history: likes and comments by others plus batches of new shares, newest first
+  clock += 60_000;
+  const {assetId:added} = await (await call('/__fake/add-asset-to-album',201,'POST',{albumId:ALBUM},{},immich)).json() as {assetId:string};
+  await call(`${f.admin}/sync`,200,'POST');
+  const hist = await get<HistoryPage>('/overview/history?limit=50');
+  // (the fake stamps activity with the real clock, the server's clock is fixed: check the share by kind)
+  expect(hist.items.filter(i => i.kind === 'share')).toHaveLength(1);
+  expect(hist.items.find(i => i.kind === 'share')).toMatchObject({kind:'share',count:1,user:{name:'Marit'},albumName:'Familiebilete',photos:[{id:added}]});
+  expect(hist.items.filter(i => i.kind !== 'share').every(i => i.user.id !== FRAME_USER)).toBe(true);
+  expect(hist.items.some(i => i.kind === 'comment' && i.comment === 'Fint!')).toBe(true);
+  const h1 = await get<HistoryPage>('/overview/history?limit=2');
+  const h2 = await get<HistoryPage>(`/overview/history?limit=50&cursor=${h1.nextCursor}`);
+  expect([...h1.items,...h2.items].map(i => i.id)).toEqual(hist.items.map(i => i.id));
+  for (const q of ['?limit=0','?cursor=bm9wZQ']) await call(`${f.kiosk}/overview/history${q}`,400);
+  const body = JSON.stringify([albums,most,hist]);
+  expect(body).not.toContain(immich); expect(body).not.toContain(FRAME_KEY);
+
+  // hidden photos on the display: list with display thumbnails, show again (not from the admin preview)
+  await call(`${f.kiosk}/status`,204,'POST',{viewport:{width:800,height:600,dpr:1},themeId:'galleriveggen',chapterId:null,visibleAssetIds:[assetId(2),assetId(3)],fps:null,userAgent:'t',evening:false});
+  await call(`${f.kiosk}/photo/${assetId(2)}/hide`,204,'POST');
+  // the last status report forgets it (the admin's frame list shows its first visible photo)
+  expect((await (await call(`${f.admin}/status`,200)).json() as {visibleAssetIds:string[]}).visibleAssetIds).toEqual([assetId(3)]);
+  const hidden = await get<DisplayHiddenPhoto[]>('/hidden');
+  expect(hidden).toMatchObject([{assetId:assetId(2),source:'display',thumb:`${f.kiosk}/hidden/${assetId(2)}/photo`}]);
+  expect((await call(hidden[0]!.thumb!,200)).headers.get('content-type')).toBe('image/jpeg');
+  await call(`${f.kiosk}/photo/${assetId(2)}`,404);
+  await call(`${f.kiosk}/hidden/${assetId(5)}/photo`,404);
+  expect((await get<LikedPage>('/overview/liked?who=mine')).photos.map(p => p.id)).not.toContain(assetId(2));
+  await call(`${f.kiosk}/hidden/${assetId(2)}`,204,'DELETE',undefined,{'X-Frame-Preview':'1'});
+  await call(`${f.kiosk}/hidden/${assetId(2)}`,403,'DELETE',undefined,{Origin:'https://elsewhere.invalid'});
+  expect(await get<DisplayHiddenPhoto[]>('/hidden')).toHaveLength(1);
+  await call(`${f.kiosk}/hidden/${assetId(2)}`,204,'DELETE');
+  await call(`${f.kiosk}/hidden/${assetId(2)}`,404,'DELETE');
+  expect(await get<DisplayHiddenPhoto[]>('/hidden')).toEqual([]);
+  await call(`${f.kiosk}/photo/${assetId(2)}`,200);
+  await call('/api/f/wrong/hidden',404); await call('/api/f/wrong/overview/albums',404);
+
+  // excluding the album drops its albums card and likes
+  await call(`${f.admin}/albums/${ALBUM}`,200,'PATCH',{excluded:true});
+  await call(`${f.admin}/sync`,200,'POST');
+  expect((await get<AlbumList>('/overview/albums')).albums.some(a => a.id === ALBUM)).toBe(false);
+  expect((await get<LikedPage>('/overview/liked')).photos.filter(p => [assetId(1),assetId(3)].includes(p.id))).toEqual([]);
 });
 
 it('has no frame-wide pause: legacy pause endpoints are gone and a stored pause flag is ignored', async () => {

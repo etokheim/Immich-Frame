@@ -84,7 +84,7 @@ async function elShot(page: Page, selector: string, name: string, timeout?: numb
 }
 /** Jumping to each setup step via its anchor leaves the step heading below the sticky top bar. */
 async function anchorsClearTopbar(page: Page) {
-  for (const id of ['immich','album','skjulte','tema','skjerm','home-assistant','synk']) {
+  for (const id of ['immich','album','tema','skjerm','home-assistant','synk','skjulte']) {
     await page.evaluate(x => { location.hash = ''; document.getElementById(x)!.scrollIntoView({block:'start',behavior:'instant'}); }, id);
     const gap = await page.evaluate(x => {
       const bar = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
@@ -523,7 +523,8 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     await album.getByText('7 av 8 album blir viste').waitFor();
     await elShot(page,'#album','16b-albums-all-except');
 
-    // Hide from the display endpoint (the future kiosk button) and from "on screen now" in the admin.
+    // Hide from the display endpoint (the kiosk focus button) and through the admin API. The admin page keeps
+    // only a folded list at the very end (decision 0020): no «on screen now» block, nothing in the step nav.
     const frame = await (await page.request.get(`${origin}/api/frames/${hytta}`)).json() as {displayToken:string};
     const kiosk = `${origin}/api/f/${frame.displayToken}`;
     const programme = await (await page.request.get(`${kiosk}/programme?count=3`)).json() as {chapters:{photos:{id:string}[]}[]};
@@ -532,13 +533,17 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     // A real screen reports two photos, which also completes setup for the collapse check below.
     assert.equal((await page.request.post(`${kiosk}/status`,{data:{viewport:{width:1480,height:1040,dpr:1},themeId:'galleriveggen',chapterId:null,
       visibleAssetIds:[second,third],fps:58,userAgent:'e2e',evening:false}})).status(),204);
+    assert.equal((await page.request.post(`${origin}/api/frames/${hytta}/hidden`,{data:{assetId:second}})).status(),204);
     await page.reload();
     const hidden = page.locator('#skjulte');
-    await hidden.locator('.hidden-list .thumb').first().waitFor();
-    assert.equal(await hidden.locator('.hidden-list .thumb').count(),1);
-    await hidden.getByText('Skjult frå skjermen').waitFor();
-    await hidden.locator('.on-screen').getByRole('button',{name:'Skjul biletet 1 frå ramma'}).click();
+    assert.equal(await page.locator('.steps > section').last().getAttribute('id'),'skjulte','hidden photos come last');
+    assert.equal(await page.locator('.steps-nav a[href="#skjulte"]').count(),0);
+    assert.equal(await hidden.locator('.step-summary').textContent(),'2 skjulte bilete');
+    assert.equal(await hidden.locator('.on-screen').count(),0);
+    assert.ok(!(await hidden.locator('.hidden-list').isVisible()));
+    await hidden.getByRole('button',{name:'Endre Skjulte bilete'}).click();
     await hidden.locator('.hidden-list .thumb').nth(1).waitFor();
+    await hidden.getByText('Skjult frå skjermen').waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('#skjulte img')].every(i => i.complete && i.naturalWidth > 0));
     await elShot(page,'#skjulte','17-hidden');
     const ids = (await (await page.request.get(`${kiosk}/programme?count=10`)).json() as {chapters:{photos:{id:string}[]}[]}).chapters.flatMap(c => c.photos.map(p => p.id));
@@ -655,6 +660,7 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
       await shot(pg,`09-frame-detail-${scheme}`);
       await pg.goto(`${origin}/`);
       await pg.getByRole('link',{name:'Opne Hytta'}).click();
+      await pg.locator('#skjulte').getByRole('button',{name:'Endre Skjulte bilete'}).click();
       await pg.locator('#skjulte .hidden-list .thumb').first().waitFor();
       await elShot(pg,'#skjulte',`17-hidden-${scheme}`);
     } finally {

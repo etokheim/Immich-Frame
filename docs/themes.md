@@ -129,7 +129,10 @@ themes/<id>/
     `--chrome-badge-right`; `--chrome-ov-bg` (overview background over an opaque `--chrome-bg`,
     default `--chrome-scrim`) and `--chrome-mat` (mats around overview prints, default `--chrome-field`).
     The overview's controls also follow `--chrome-control-radius`, `--chrome-accent`, `--chrome-chip`,
-    `--chrome-line` and the two fonts.
+    `--chrome-line` and the two fonts. Its tab bar, filter chips and sort toggle (decision 0020) use the
+    accent fill when selected, with `--chrome-on-accent` (default `#fff`) for text and icons on it; a
+    theme with a light accent (Kino, Jul, Lysbilete) sets a dark `--chrome-on-accent`. The
+    overview root carries `data-ov-tab="nytt|album|likt|varsel|skjulte"` for tab-specific skinning.
   - Reaction counts for a caption: `engine.activity(photo)` (cached; `null` when activity is off).
     Photo colour for ambient light: `engine.colorOf(photo)` (average sRGB, cached). Visual interest for
     choosing which photo gets the biggest slot: `engine.interestOf(photo)` (0..1, contrast + colourfulness +
