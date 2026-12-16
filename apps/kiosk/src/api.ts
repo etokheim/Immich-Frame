@@ -37,7 +37,7 @@ export interface EventStreamHandle {
 /** The kiosk's view of the server (docs/architecture.md, "Kiosk HTTP API"). Mocked by the harness. */
 export interface KioskApi {
   config(): Promise<KioskConfig>;
-  programme(after: string | null, count: number): Promise<ProgrammePage>;
+  programme(after: string | null, count: number): Promise<ProgrammePage & { offline?: boolean }>;
   activity(assetId: string): Promise<PhotoActivity>;
   createActivity(req: CreateActivityRequest): Promise<FrameActivity>;
   hidePhoto(assetId: string): Promise<void>;

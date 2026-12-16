@@ -9,6 +9,7 @@ import { ControlState, haSchemeMessage, statusReport } from "./engine/control.js
 import { createEffectHost, type EffectHost } from "./engine/effects.js";
 import { createGLHost, type GLHost } from "./engine/gl.js";
 import { FocusHost } from "./engine/focus.js";
+import { forgetOfflinePhotos } from "./engine/offline.js";
 import { NavHost } from "./engine/nav.js";
 import { NotificationModel } from "./engine/notifications.js";
 import { OverviewHost } from "./engine/overview.js";
@@ -234,6 +235,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   const hiding = new Set<string>();
   const applyHidden = (ids: string[], advance = false) => {
     if (!ids.length) return;
+    if (!o.preview) forgetOfflinePhotos(ids);
     if (focus.photoId && ids.includes(focus.photoId)) void focus.close(true);
     for (const id of ids) summaries.delete(id);
     overview.assetsChanged(ids);

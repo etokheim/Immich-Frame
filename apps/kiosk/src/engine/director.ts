@@ -71,6 +71,7 @@ export class Director {
   /** next() was requested: advance one scene even if paused, and skip the coming dwell. */
   private advanceOnce = false;
   private replayIdx = 0;
+  private retryAt = 0;
   private everShown = false;
   /** Scenes shown before the current one, oldest first (bounded): what prev() walks back through. */
   private past: Step[] = [];
@@ -336,20 +337,31 @@ export class Director {
 
   private async fetchMore(): Promise<void> {
     if (this.fetching) return this.fetching;
+    if (!this.wantNew && this.now() < this.retryAt) return;
     this.fetching = (async () => {
       try {
         let page = await this.opts.api.programme(this.lastChapterId, this.opts.pageSize ?? 4);
-        if (!page.empty && page.chapters.length === 0 && this.lastChapterId) {
+        if (!page.offline && !page.empty && page.chapters.length === 0 && this.lastChapterId) {
           page = await this.opts.api.programme(null, this.opts.pageSize ?? 4);
         }
         // show_new raced an in-flight continuation fetch: that page cannot hold the new chapter (the
         // server paces `new` after a cursor), so ask again from the start, where it is featured first.
-        if (this.wantNew && !page.empty && !page.chapters.some((c) => c.info.kind === "new")) {
+        if (!page.offline && this.wantNew && !page.empty && !page.chapters.some((c) => c.info.kind === "new")) {
           this.chapters = [];
           this.steps = [];
           this.lastChapterId = null;
           page = await this.opts.api.programme(null, this.opts.pageSize ?? 4);
         }
+        if (page.offline) {
+          if (this.state !== "offline") this.replayIdx = 0;
+          this.history = page.chapters.filter(c => c.photos.length).slice(-(this.opts.historySize ?? 6));
+          this.chapters = [];
+          this.wantNew = false;
+          this.retryAt = this.now() + (this.opts.retryMs ?? 30_000);
+          this.setState("offline");
+          return;
+        }
+        this.retryAt = 0;
         if (page.empty) {
           this.setState("empty");
           return;
@@ -370,7 +382,7 @@ export class Director {
           this.setState("unknown_frame");
           this.stopped = true;
         } else {
-          this.setState(this.history.length ? "offline" : "offline");
+          this.setState("offline");
         }
       } finally {
         this.fetching = null;

@@ -336,7 +336,14 @@ export class FrameService {
       const x = JSON.parse(row.data) as S['AssetResponseDto'];
       const photo = toPhoto(f, row, now, x);
       const latitude = x.exifInfo?.latitude, longitude = x.exifInfo?.longitude;
-      return {photo, theme: row.theme, favorite: x.isFavorite, albums: memberships.get(x.id),
+      const exif = x.exifInfo, model = exif?.model?.trim().toLowerCase();
+      // Use real capture metadata, not an upload timestamp. Scope a camera model to its owner.
+      const original = exif?.dateTimeOriginal;
+      const time = original ? Date.parse(/(?:Z|[+-]\d\d:?\d\d)$/i.test(original) ? original : `${original}Z`)
+        : photo.takenAt ? Date.parse(`${photo.takenAt}Z`) : NaN;
+      const capture = {duplicateId:x.duplicateId, stackId:x.stack?.id, time,
+        device: model && x.ownerId ? JSON.stringify([x.ownerId, exif?.make?.trim().toLowerCase() ?? "", model]) : undefined};
+      return {photo, capture, theme: row.theme, favorite: x.isFavorite, albums: memberships.get(x.id),
         gps: typeof latitude === 'number' && typeof longitude === 'number' ? {latitude,longitude} : undefined};
     });
     const reported = this.store.all<{asset_id:string}>('SELECT asset_id FROM shown WHERE frame_id=? AND at BETWEEN ? AND ? GROUP BY asset_id ORDER BY max(at) DESC,max(id) DESC LIMIT ?',
