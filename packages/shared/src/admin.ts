@@ -5,12 +5,27 @@ import type { ChapterInfo } from './programme.js';
 export type UserRole = 'admin' | 'user';
 export type AuthMode = 'local' | 'oidc' | 'both';
 export interface HealthResponse { ok: true; buildId: string }
-export interface AdminUser { id: string; username: string; role: UserRole; email?: string; displayName?: string; authProvider: 'local' | 'oidc' }
+/**
+ * `authProvider` is `oidc` when the account has an SSO identity and no password (SSO only).
+ * `password` / `sso` list the sign-in methods; an account can have both (linked from «Konto»).
+ */
+export interface AdminUser { id: string; username: string; role: UserRole; email?: string; displayName?: string; authProvider: 'local' | 'oidc'; password: boolean; sso: boolean }
+/**
+ * Password sign-in policy when SSO is configured: everyone, administrators only (break-glass), or nobody.
+ * Set in «Instans» unless the AUTH_PASSWORD_LOGIN environment variable pins it (`source: 'env'`).
+ */
+export type PasswordLogin = 'all' | 'admins' | 'off';
+export interface PasswordLoginPolicy { value: PasswordLogin; source: 'env' | 'setting' | 'default'; locked: boolean }
+export interface UpdateAuthRequest { passwordLogin: PasswordLogin | null }
+/** Pending «take over» of an unused SSO-created account after linking from «Konto». */
+export interface LinkTakeover { username: string; displayName?: string }
 export interface Credentials { username: string; password: string }
 export interface OnboardingStatus {
   required: boolean;
   authMode: AuthMode;
   localLoginEnabled: boolean;
+  /** `admins`: the password form is for administrators only (shown folded on the login page). */
+  passwordLogin: PasswordLogin;
   localOnboardingEnabled: boolean;
   oidc: { buttonText: string; startUrl: string } | null;
 }
@@ -93,6 +108,9 @@ export interface AdminApiError { error: string; detail?: string; missingPermissi
 export interface InstanceInfo {
   appUrl: string; authMode: AuthMode; localLoginEnabled: boolean; breakGlass: boolean;
   oidc: { issuer: string; buttonText: string; adminGroups: boolean } | null;
+  passwordLogin: PasswordLoginPolicy;
+  /** Users who could not sign in under each stricter policy (no SSO identity linked). */
+  passwordOnly: { admins: number; users: number };
   frameAncestors: string; immichUrl: string | null; albumFilter: boolean; buildId: string;
 }
 

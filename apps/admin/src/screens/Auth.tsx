@@ -66,9 +66,9 @@ function AuthFrame({ kicker, title, lead, children, aside }: { kicker: string; t
   );
 }
 
-function OidcButton({ status }: { status: OnboardingStatus }) {
+function OidcButton({ status, primary = false }: { status: OnboardingStatus; primary?: boolean }) {
   if (!status.oidc) return null;
-  return <a className="btn btn-secondary btn-wide" href={status.oidc.startUrl}>{status.oidc.buttonText}</a>;
+  return <a className={`btn ${primary ? "btn-primary" : "btn-secondary"} btn-wide`} href={status.oidc.startUrl}>{status.oidc.buttonText}</a>;
 }
 
 export function Onboarding({ status, onDone, urlError }: { status: OnboardingStatus; onDone: () => Promise<void>; urlError: string | null }) {
@@ -143,19 +143,39 @@ export function Login({ status, onDone }: { status: OnboardingStatus; onDone: ()
   return (
     <AuthFrame kicker={t("login.kicker")} title={t("login.title")} lead={t("login.lead")}>
       {error && <Notice tone="error">{error}</Notice>}
-      {status.localLoginEnabled ? (
-        <form className="stack" onSubmit={submit} noValidate>
-          <TextInput label={t("field.username")} autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} autoFocus />
-          <TextInput label={t("field.password")} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
-          <Button type="submit" variant="primary" busy={busy} className="btn btn-primary btn-wide">{t("login.submit")}</Button>
-        </form>
-      ) : <p className="hint">{t("login.localDisabled")}</p>}
-      {status.oidc && (
-        <div className="stack">
-          {status.localLoginEnabled && <p className="or"><span>{t("login.or")}</span></p>}
-          <OidcButton status={status} />
-        </div>
-      )}
+      {(() => {
+        const form = (
+          <form className="stack" onSubmit={submit} noValidate>
+            <TextInput label={t("field.username")} autoComplete="username" value={username} onChange={e => setUsername(e.target.value)}
+              autoFocus={status.passwordLogin === "all"} />
+            <TextInput label={t("field.password")} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
+            <Button type="submit" variant={status.passwordLogin === "all" ? "primary" : "secondary"} busy={busy}
+              className={`btn ${status.passwordLogin === "all" ? "btn-primary" : "btn-secondary"} btn-wide`}>{t("login.submit")}</Button>
+          </form>
+        );
+        // SSO first; with password sign-in for administrators only, the form folds away as a recovery path
+        if (status.oidc && status.passwordLogin === "admins") return (
+          <div className="stack">
+            <OidcButton status={status} primary />
+            <details className="admin-login" open={urlError === "oidc_unavailable" || undefined}>
+              <summary>{t("login.adminPassword")}</summary>
+              <p className="hint">{t("login.adminPasswordHint")}</p>
+              {form}
+            </details>
+          </div>
+        );
+        return (
+          <>
+            {status.localLoginEnabled ? form : <p className="hint">{t("login.localDisabled")}</p>}
+            {status.oidc && (
+              <div className="stack">
+                {status.localLoginEnabled && <p className="or"><span>{t("login.or")}</span></p>}
+                <OidcButton status={status} primary={!status.localLoginEnabled} />
+              </div>
+            )}
+          </>
+        );
+      })()}
     </AuthFrame>
   );
 }

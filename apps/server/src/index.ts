@@ -13,9 +13,10 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { getMimeType } from 'hono/utils/mime';
 import { streamSSE } from 'hono/streaming';
 import { BUILT_IN_THEMES, DEFAULT_FRAME_SETTINGS } from '@frame/shared';
-import type { AdminAlbum, AdminFrame, AdminUser, Birthday, InstanceInfo, KioskConfig, LiveFrameStatus, OnboardingStatus, PhotoActivity, SetImmichResponse, SyncCounts } from '@frame/shared';
+import type { AdminAlbum, AdminFrame, AdminUser, Birthday, InstanceInfo, PasswordLogin, KioskConfig, LiveFrameStatus, OnboardingStatus, PhotoActivity, SetImmichResponse, SyncCounts } from '@frame/shared';
 import { body, clientIp, secureCookie, type AppEnv } from './http.js';
 import { mountOidc, OIDC_START } from './oidc.js';
+import { canSignIn, defaultPolicy, passwordAllowed, passwordPolicy, storePolicy } from './auth-policy.js';
 import { t } from '@frame/shared/i18n';
 import { readConfig } from './config.js';
 import type { Config } from './config.js';
@@ -32,7 +33,9 @@ import * as schema from './schema.js';
 import { ApiError, FrameService, toActivity } from './service.js';
 
 const SESSION = 'frame_session', SESSION_MS = 30 * 86_400_000;
-const publicUser = ({id, username, role, oidc_subject, email, display_name}: User): AdminUser => ({id,username,role,authProvider:oidc_subject === null ? 'local' : 'oidc', ...(email ? {email} : {}), ...(display_name ? {displayName:display_name} : {})});
+const publicUser = ({id, username, role, password, oidc_subject, email, display_name}: User): AdminUser => ({id,username,role,
+  authProvider:oidc_subject !== null && password === '' ? 'oidc' : 'local', password:password !== '', sso:oidc_subject !== null,
+  ...(email ? {email} : {}), ...(display_name ? {displayName:display_name} : {})});
 const frameUser = (f: Frame) => ({ id: f.immich_user_id ?? '', name: f.immich_user_name ?? '' });
 const notLastAdmin = (db: FrameService['store'], user: User) => {
   if (user.role === 'admin' && !db.get('SELECT 1 FROM users WHERE role=? AND id<>?', 'admin',user.id)) throw new ApiError(409,'last_admin');
@@ -106,8 +109,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
   const authenticate = async (c: Context<{Variables:{user:User; frame:Frame}}>, next: () => Promise<void>) => {
     const value = getCookie(c, SESSION);
     const user = value && db.get<User>('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?', digest(value), now());
-    if (!user || (user.oidc_subject !== null ? config.authMode === 'local' :
-      config.authMode === 'oidc' && (!config.breakGlass || user.role !== 'admin'))) throw new ApiError(401, 'login_required');
+    if (!user || !canSignIn(user, policy(), !!config.oidc)) throw new ApiError(401, 'login_required');
     c.set('user', user); await next();
   };
   const requireAdmin = async (c: Context<{Variables:{user:User; frame:Frame}}>, next: () => Promise<void>) => {
@@ -115,9 +117,14 @@ export function createServer(options: {config?: Config; now?: () => number; work
     await next();
   };
   app.get('/api/health', c => c.json({ok:true, buildId:service.buildId}));
-  const localEnabled = config.authMode !== 'oidc' || config.breakGlass;
+  const policy = () => passwordPolicy(config, db).value;
+  const sessionUser = (c: Context) => {
+    const value = getCookie(c, SESSION);
+    const user = value ? db.get<User>('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=? AND s.expires_at>?', digest(value), now()) : undefined;
+    return user && canSignIn(user, policy(), !!config.oidc) ? user : undefined;
+  };
   app.get('/api/auth/onboarding', c => c.json({required:!db.get('SELECT 1 FROM users LIMIT 1'), authMode:config.authMode,
-    localLoginEnabled:localEnabled, localOnboardingEnabled:config.authMode !== 'oidc',
+    localLoginEnabled:policy() !== 'off', passwordLogin:policy(), localOnboardingEnabled:config.authMode !== 'oidc',
     oidc:config.oidc ? {buttonText:config.oidc.buttonText,startUrl:OIDC_START} : null} satisfies OnboardingStatus));
   app.post('/api/auth/onboarding', async c => {
     if (config.authMode === 'oidc') throw new ApiError(403,'local_login_disabled');
@@ -131,12 +138,12 @@ export function createServer(options: {config?: Config; now?: () => number; work
     return c.json(publicUser(u), 201);
   });
   app.post('/api/auth/login', async c => {
-    if (!localEnabled) throw new ApiError(403,'local_login_disabled');
+    if (policy() === 'off') throw new ApiError(403,'local_login_disabled');
     const input = await body(c, schema.credentials), attempt = limit(c,input.username);
-    const u = db.get<User>('SELECT * FROM users WHERE username=? AND oidc_subject IS NULL', input.username);
+    const u = db.get<User>("SELECT * FROM users WHERE username=? AND password<>''", input.username);
     if (!await verifyPassword(input.password,u?.password) || !u) throw new ApiError(401, 'invalid_credentials');
-    const current = db.get<User>('SELECT * FROM users WHERE id=? AND password=? AND oidc_subject IS NULL',u.id,u.password);
-    if (!current || (config.authMode === 'oidc' && current.role !== 'admin')) throw new ApiError(401,'invalid_credentials');
+    const current = db.get<User>('SELECT * FROM users WHERE id=? AND password=?',u.id,u.password);
+    if (!current || !passwordAllowed(current, policy())) throw new ApiError(401,'invalid_credentials');
     attempts.delete(attempt); openSession(c,current); return c.json(publicUser(current));
   });
   app.post('/api/auth/logout', c => {
@@ -147,26 +154,38 @@ export function createServer(options: {config?: Config; now?: () => number; work
   app.get('/api/auth/me', authenticate, c => c.json(publicUser(c.get('user'))));
   app.put('/api/auth/password', authenticate, async c => {
     const u = c.get('user');
-    if (u.oidc_subject !== null) throw new ApiError(403,'oidc_account');
+    if (u.password === '') throw new ApiError(403,'oidc_account');
     const input = await body(c,schema.changePassword), attempt = limit(c,u.username);
     if (!await verifyPassword(input.currentPassword,u.password)) throw new ApiError(401,'invalid_credentials');
     const hash = await passwordHash(input.newPassword);
     db.transaction(() => {
-      if (!db.run('UPDATE users SET password=? WHERE id=? AND password=? AND oidc_subject IS NULL',hash,u.id,u.password).changes) throw new ApiError(409,'user_changed');
+      if (!db.run('UPDATE users SET password=? WHERE id=? AND password=?',hash,u.id,u.password).changes) throw new ApiError(409,'user_changed');
       db.run('DELETE FROM sessions WHERE user_id=?',u.id);
       openSession(c,u);
     });
     attempts.delete(attempt);
     return c.body(null,204);
   });
-  mountOidc(app,config,db,now,openSession,limit);
+  // Remove the password from an account that also signs in with SSO (current password required).
+  app.delete('/api/auth/password', authenticate, async c => {
+    const u = c.get('user');
+    if (u.password === '') throw new ApiError(409,'no_password');
+    if (u.oidc_subject === null || !config.oidc) throw new ApiError(409,'last_login_method');
+    const input = await body(c,schema.removePassword), attempt = limit(c,u.username);
+    if (!await verifyPassword(input.currentPassword,u.password)) throw new ApiError(401,'invalid_credentials');
+    db.transaction(() => {
+      if (!db.run("UPDATE users SET password='' WHERE id=? AND password=? AND oidc_subject IS NOT NULL",u.id,u.password).changes) throw new ApiError(409,'user_changed');
+    });
+    attempts.delete(attempt);
+    return c.body(null,204);
+  });
+  const oidcProbe = mountOidc(app,config,db,now,openSession,limit,sessionUser,policy);
   app.use('/api/users', authenticate, requireAdmin);
   app.use('/api/users/*', authenticate, requireAdmin);
   app.get('/api/users', c => c.json(db.all<User>('SELECT * FROM users ORDER BY username').map(publicUser)));
   app.post('/api/users', async c => {
-    if (!localEnabled) throw new ApiError(403,'local_login_disabled');
     const input = await body(c, schema.createUser);
-    if (config.authMode === 'oidc' && input.role !== 'admin') throw new ApiError(403,'local_login_disabled');
+    if (!passwordAllowed({password:'x', role:input.role}, policy())) throw new ApiError(403,'local_login_disabled');
     const u: User = {...input, id:randomUUID(), password:await passwordHash(input.password),oidc_issuer:null,oidc_subject:null,email:null,display_name:null};
     db.transaction(() => {
       if (!db.get('SELECT 1 FROM users WHERE id=? AND role=?',c.get('user').id,'admin')) throw new ApiError(403,'admin_required');
@@ -203,9 +222,37 @@ export function createServer(options: {config?: Config; now?: () => number; work
     });
     frames.forEach(f => service.forget(f.id)); return c.body(null, 204);
   });
-  app.get('/api/instance',authenticate,requireAdmin,c => c.json({appUrl:config.appUrl, authMode:config.authMode, localLoginEnabled:localEnabled,
-    breakGlass:config.breakGlass, oidc:config.oidc ? {issuer:config.oidc.issuer.href, buttonText:config.oidc.buttonText, adminGroups:config.oidc.adminGroups.length > 0} : null,
-    frameAncestors:config.ancestors, immichUrl:config.immichUrl ?? null, albumFilter:!!options.allowedAlbums?.length || !!config.allowedAlbums?.length, buildId:service.buildId} satisfies InstanceInfo));
+  const instanceInfo = (): InstanceInfo => {
+    const p = passwordPolicy(config, db);
+    const count = (role: string) => db.get<{n:number}>("SELECT count(*) AS n FROM users WHERE role=? AND oidc_subject IS NULL",role)!.n;
+    return {appUrl:config.appUrl, authMode:config.authMode, localLoginEnabled:p.value !== 'off',
+      breakGlass:p.value === 'admins', oidc:config.oidc ? {issuer:config.oidc.issuer.href, buttonText:config.oidc.buttonText, adminGroups:config.oidc.adminGroups.length > 0} : null,
+      passwordLogin:p, passwordOnly:{admins:count('admin'), users:count('user')},
+      frameAncestors:config.ancestors, immichUrl:config.immichUrl ?? null, albumFilter:!!options.allowedAlbums?.length || !!config.allowedAlbums?.length, buildId:service.buildId};
+  };
+  app.get('/api/instance',authenticate,requireAdmin,c => c.json(instanceInfo()));
+  /**
+   * Password sign-in policy. Restricting it needs a working SSO login for the acting admin, so the
+   * admin cannot lock themselves out; `null` returns to the AUTH_MODE default. Sessions of accounts
+   * that lose their last sign-in method end at once. Recovery: AUTH_PASSWORD_LOGIN=all, or
+   * `node apps/server/dist/server.mjs auth password-login all` in the container.
+   */
+  app.put('/api/instance/auth',authenticate,requireAdmin,async c => {
+    const {passwordLogin} = await body(c,schema.updateAuth), me = c.get('user');
+    if (!config.oidc || !oidcProbe) throw new ApiError(409,'sso_not_configured');
+    if (passwordPolicy(config,db).locked) throw new ApiError(409,'auth_locked');
+    const next: PasswordLogin = passwordLogin ?? defaultPolicy(config);
+    if (next !== 'all') {
+      if (me.oidc_subject === null) throw new ApiError(409,'link_sso_first');
+      if (!await oidcProbe()) throw new ApiError(503,'oidc_unavailable');
+    }
+    db.transaction(() => {
+      storePolicy(db,passwordLogin);
+      for (const u of db.all<User>('SELECT * FROM users')) if (!canSignIn(u,next,true)) db.run('DELETE FROM sessions WHERE user_id=?',u.id);
+    });
+    console.info('Frame server: password sign-in policy changed', {by:me.id, value:next});
+    return c.json(instanceInfo());
+  });
   app.get('/api/themes',authenticate,c => c.json(BUILT_IN_THEMES));
   app.use('/api/frames', authenticate);
   app.use('/api/frames/*', authenticate);

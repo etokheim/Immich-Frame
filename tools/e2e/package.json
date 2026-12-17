@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "e2e": "FRAME_E2E_LIVE=0 tsx --test --test-concurrency=1 src/e2e.test.ts src/admin.test.ts src/ops.test.ts",
+    "e2e": "FRAME_E2E_LIVE=0 tsx --test --test-concurrency=1 src/e2e.test.ts src/admin.test.ts src/sso.test.ts src/ops.test.ts",
+    "e2e:sso": "tsx --test src/sso.test.ts",
     "e2e:ops": "tsx --test src/ops.test.ts",
     "e2e:live": "FRAME_E2E_LIVE=1 tsx --test src/e2e.test.ts",
     "typecheck": "tsc --noEmit",

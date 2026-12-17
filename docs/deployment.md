@@ -51,7 +51,8 @@ onboarding or permissive SSO policies.
 | `BUILD_ID` | Optional immutable build identifier; generated per process when unset |
 | `NODE_ENV` | `production` in the image; production settings require an explicit `APP_SECRET` |
 | `AUTH_MODE` | `local`, `oidc` or `both`; defaults to `local` |
-| `AUTH_ALLOW_LOCAL_BREAK_GLASS` | `false`; in `oidc` mode allows login of local **admins** only, and lets an admin provision a local recovery admin. Does not enable local onboarding. |
+| `AUTH_ALLOW_LOCAL_BREAK_GLASS` | `false`; in `oidc` mode the default password policy becomes `admins` (password sign-in for administrators only) instead of `off`. Does not enable local onboarding. |
+| `AUTH_PASSWORD_LOGIN` | Unset (default). `all`, `admins` or `off` pins the password sign-in policy and locks it in the admin; set `all` to recover when locked out. Ignored with `AUTH_MODE=local` (always `all`). |
 | `OIDC_ISSUER` | Required for `oidc`/`both`; HTTPS issuer URL (not the discovery document URL) |
 | `OIDC_CLIENT_ID` | Required for `oidc`/`both` |
 | `OIDC_CLIENT_SECRET` | Required for a confidential client (`client_secret_basic`); omit for a public client with PKCE |
@@ -60,7 +61,7 @@ onboarding or permissive SSO policies.
 | `OIDC_ALLOWED_EMAILS` | Optional comma-separated verified email allowlist, case-insensitive |
 | `OIDC_ALLOWED_GROUPS` | Optional comma-separated allowlist matched against string values in the `groups` claim, case-sensitive |
 | `OIDC_ADMIN_GROUPS` | Optional comma-separated `groups` values that grant admin; when configured, every successful OIDC login reconciles the user's role, including demotion of the last SSO admin |
-| `OIDC_LINK_EXISTING` | `off` (default) or `email`; opt in to linking exactly one existing local account by an admin-assigned email and a matching verified OIDC email |
+| `OIDC_LINK_EXISTING` | Deprecated (use «Kopla til» in «Kontoen min»). `off` (default) or `email`; links exactly one existing local account by an admin-assigned email and a matching verified OIDC email |
 
 Boolean flags accept `true`/`false` or `1`/`0`. Set environment values on the service, not only in
 Compose's interpolation environment; uncomment the OIDC variables in the example as needed.
@@ -104,13 +105,36 @@ manage admins in the frame's **Users** screen: SSO logins then keep the role set
 start as users, and the very first account of an empty instance becomes admin. Set it only if Authentik
 should own admin rights; then every login reconciles the role from the groups.
 
-**Linking existing accounts:** Keep linking off by default. Authentik's default email mapping returns
+**Linking existing accounts:** each person signs in with their existing account and chooses
+**Kontoen min → Kopla til** (decision 0021). The SSO round trip attaches the identity to that account;
+username, password, role, frames and keys stay. If the person already signed in with SSO and got a
+separate account, and that account is unused (no frames, no saved Immich keys, not an admin), the app
+offers to delete it and take its identity over; otherwise it refuses and an admin must delete it first.
+Afterwards the person may keep the password as a second sign-in method or remove it.
+
+**Deprecated email linking:** Keep it off. Authentik's default email mapping returns
 `email_verified: false`. Enable linking only after deploying a provider mapping backed by an actual
 email-verification process (never return `true` for arbitrary profile addresses). Then, in app **Users**,
 enter the verified address on each intended local account and set `OIDC_LINK_EXISTING=email` for the
 migration. The first matching SSO login preserves the account ID, frames, and Immich keys, logs the
 link, revokes old sessions, and converts that account to SSO-only. Disabling linking afterwards does
 not undo links. Stage before first SSO login: already-provisioned SSO users aren't merged with locals.
+
+## Password sign-in and recovery
+
+With SSO configured, **Instansen → Innlogging** sets who may still sign in with a password: everyone,
+administrators only (recommended: a fallback when the IdP is down) or nobody. Restricting it requires
+the acting admin to have SSO linked and the provider to answer discovery at that moment, and it signs
+out accounts that lose their last sign-in method. The default follows `AUTH_MODE` (`both` → everyone;
+`oidc` → administrators with `AUTH_ALLOW_LOCAL_BREAK_GLASS=true`, else nobody). `AUTH_PASSWORD_LOGIN`
+pins the value and locks the admin control.
+
+Locked out (SSO down and password sign-in off)? Either set `AUTH_PASSWORD_LOGIN=all` and restart, or run
+inside the container, which takes effect at once:
+
+```sh
+node apps/server/dist/server.mjs auth password-login all   # or admins | off | default
+```
 
 ## Home Assistant
 
