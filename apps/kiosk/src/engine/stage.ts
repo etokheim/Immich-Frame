@@ -1,4 +1,5 @@
-import type { Chapter, FramePhoto, KioskConfig } from "@frame/shared";
+import type { Chapter, FramePhoto, KioskConfig, Scheme } from "@frame/shared";
+import { themeScheme } from "@frame/shared";
 import { formatTakenDate, t, yearsAgoLabel } from "@frame/shared/i18n";
 import type {
   ActivitySummary,
@@ -81,7 +82,7 @@ export interface ServicesDeps {
   now: () => Date;
   activity: (photo: FramePhoto) => Promise<ActivitySummary | null>;
   notifications?: () => NotificationState;
-  openOverview?: (section?: "varsel") => void;
+  openOverview?: (section?: "nytt" | "album" | "likt" | "varsel" | "skjulte") => void;
 }
 
 export function createServices(d: ServicesDeps): EngineServices {
@@ -120,12 +121,21 @@ export function createServices(d: ServicesDeps): EngineServices {
 }
 
 const injectedCss = new Set<string>();
-function injectCss(id: string, css: string | undefined) {
-  if (!css || injectedCss.has(id)) return;
+/**
+ * The theme's CSS plus the evening dim rule for its photos and light paper (decision 0019): only the
+ * manifest's `paper` elements get darker, never the wall.
+ */
+export function themeCss(id: string, css: string | undefined, paper: string | undefined): string {
+  const sel = (paper ?? "img").trim() || "img";
+  const dim = `.k-root[data-dimmed] [data-theme="${id}"] :is(${sel}) { filter: brightness(var(--k-photo-dim, 1)); }`;
+  return `${css ?? ""}\n${dim}\n`;
+}
+function injectCss(id: string, css: string | undefined, paper: string | undefined) {
+  if (injectedCss.has(id)) return;
   injectedCss.add(id);
   const style = document.createElement("style");
   style.dataset.theme = id;
-  style.textContent = css;
+  style.textContent = themeCss(id, css, paper);
   document.head.appendChild(style);
 }
 
@@ -139,6 +149,10 @@ export interface ThemeRuntimeOptions {
   /** Override from HA (`theme` command); null = settings. */
   forcedTheme: () => string | null;
   eveningTheme: () => string | null;
+  /** The appearance this device asks for (decision 0019); each theme shows it if it has it. */
+  scheme?: () => Scheme;
+  /** Called when the scheme shown changes (theme mount or appearance change). */
+  onScheme?: (s: Scheme) => void;
   /** GL backend (created lazily unless `create` is false; null without WebGL). */
   gl?: (create?: boolean) => GLHost | null;
   fallbackId?: string;
@@ -150,6 +164,8 @@ export interface ThemeRuntimeOptions {
 export class ThemeRuntime implements ThemeHost {
   currentId: string | null = null;
   instance: ThemeInstance | null = null;
+  /** Appearance the active theme shows (decision 0019). */
+  scheme: Scheme = "light";
   private root: HTMLElement | null = null;
   constructor(private o: ThemeRuntimeOptions) {}
 
@@ -168,9 +184,39 @@ export class ThemeRuntime implements ThemeHost {
 
   private matches = new MatchLimiter();
 
+  private wanted(): Scheme {
+    return this.o.scheme?.() ?? "light";
+  }
+
+  /** The scheme theme `id` shows for the device's wanted appearance. */
+  schemeFor(id: string | null): Scheme {
+    const m = this.manifest(id);
+    return m ? themeScheme(m.schemes, m.tone, this.wanted()) : this.wanted();
+  }
+
+  private setScheme(s: Scheme): boolean {
+    const changed = s !== this.scheme;
+    this.scheme = s;
+    this.o.settings.scheme = s;
+    this.o.stage.root.dataset.scheme = s;
+    // the stage background behind the theme follows the scheme shown (dark stage under a dark variant)
+    this.o.stage.root.dataset.tone = s;
+    return changed;
+  }
+
+  /** Re-resolve the active theme's scheme (appearance source changed). Returns true when it changed. */
+  applyScheme(): boolean {
+    const s = this.schemeFor(this.currentId);
+    if (s === this.scheme && this.o.stage.root.dataset.scheme === s) return false;
+    this.setScheme(s);
+    this.applyChromeVars();
+    return true;
+  }
+
   /**
    * Theme for a chapter: album override → HA theme command → content match → evening theme → main theme.
-   * In the evening only a dark matched theme takes over (decision 0005; see `affinity.ts`).
+   * While the device wants a dark appearance (or an evening theme plays) only a match that can be dark
+   * takes over (decisions 0005, 0019; see `affinity.ts`).
    */
   select(chapter: Chapter): string {
     const cfg = this.o.config();
@@ -180,7 +226,7 @@ export class ThemeRuntime implements ThemeHost {
     const base = [evening, cfg.settings.themeId, this.o.fallbackId ?? "galleriveggen"].find((c) => this.has(c)) ?? Object.keys(this.o.modules)[0]!;
     if (cfg.settings.matchContent) {
       const manifests = Object.values(this.o.modules).map((m) => m.manifest);
-      const match = bestMatch(manifests, chapter, base, { darkOnly: this.has(evening) });
+      const match = bestMatch(manifests, chapter, base, { darkOnly: this.has(evening) || this.wanted() === "dark" });
       if (match && this.has(match) && this.matches.allow(match, (this.o.now ?? Date.now)(), this.currentId)) return match;
     }
     this.matches.release();
@@ -207,7 +253,7 @@ export class ThemeRuntime implements ThemeHost {
       this.root?.remove();
     }
     const mod = this.o.modules[id]!;
-    injectCss(id, mod.css);
+    injectCss(id, mod.css, mod.manifest.paper);
     // GL backend: the shared canvas moves under the theme layer while a gl theme is active
     const gl = mod.manifest.backend === "gl" ? (this.o.gl?.() ?? null) : null;
     if (gl) gl.activate();
@@ -217,11 +263,13 @@ export class ThemeRuntime implements ThemeHost {
     root.className = "k-theme";
     root.dataset.theme = id;
     this.o.stage.themes.appendChild(root);
-    this.o.stage.root.dataset.tone = mod.manifest.tone;
+    const schemeChanged = this.setScheme(themeScheme(mod.manifest.schemes, mod.manifest.tone, this.wanted()));
     // lets a theme skin engine chrome beyond the --chrome-* vars: `.k-chrome[data-chrome-theme="<id>"] …`
     this.o.stage.chrome.dataset.chromeTheme = id;
     this.root = root;
     this.currentId = id;
+    // e.g. the evening dim split depends on the wall's scheme: a dark-only theme mounting under a light wish
+    if (schemeChanged) this.o.onScheme?.(this.scheme);
     this.instance = mod.create({
       root,
       viewport: this.o.stage.viewport(),

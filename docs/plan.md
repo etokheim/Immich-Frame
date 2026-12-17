@@ -80,28 +80,46 @@ Goal: a frame that shows real Immich photos from the test album in Galleriveggen
 
 ## Navigation and overview ☑
 Owner request: quick next/previous, a pause button, a home screen to browse and see likes/comments.
-- Decisions 0012 (swipe + control bar, shared pause, idle resume), 0013 (notifications), 0014 (overview).
+- Decisions 0012 (swipe + control bar, per-display pause, idle resume), 0013 (notifications), 0014 (overview).
 - [C] Server: `notifications` table fed by the activity poller, per-frame seen seq, `/overview/recent`,
-  `/timeline`, `/notifications`, `/notifications/seen`, display `/control` (pause/resume), thumbnail proxy
+  `/timeline`, `/notifications`, `/notifications/seen`, thumbnail proxy
   size, per-frame rate limit; integration tests.
 - [O] Kiosk: director `prev()` with history, NavHost (swipe/keys/control bar/status cluster),
   NotificationModel, OverviewHost; Theme API additions (additive in v1); admin `pauseMinutes` setting.
-- Verified: unit/integration tests, Playwright e2e against fake Immich (swipe, controls, shared pause in HA
-  state, badge, overview, seen), harness navigation step at the five viewports for Galleriveggen and Kino.
+- Verified: unit/integration tests, Playwright e2e against fake Immich (swipe, controls, per-display pause,
+  badge, overview, seen), harness navigation step at the five viewports for Galleriveggen and Kino.
 - Open: real-device check on the Surface Pro 2 (swipe feel inside the HA iframe, overview scroll
   smoothness, legibility at 2 m); live check against the test Immich user (notifications from a second
   test user); Kino's default badge corner slightly overlaps the top-right photo in some layouts (a theme
   could set `--chrome-badge-*` or render its own).
 
-## Phase 5: More themes ☐
-- [O] `kjokkenbordet` (sketch C, with review fixes: calmer wood, larger photos, chrome kept clear of prints),
-  `lysbilete` (slide projector, vintage affinity), `stille` (calm single photo), occasion themes (bursdag, jul).
+## Phase 5: More themes ☑
+- [O] Kjøkkenbordet (sketch C, with review fixes: calmer wood, larger photos, chrome kept clear of prints),
+  Lysbilete (slide projector, vintage affinity), Stille (calm single photo), and Bursdag and Jul (occasion
+  themes). Merged in round 3 (PR #5) and deployed in image `sha-b9eca8b`.
 
-## Phase 6: Operations ◐
+## Phase 6: Operations ☑
 - ☑ GitOps deployment to the homelab `workstation` cluster at [frame.tokhe.im](https://frame.tokhe.im).
 - ☑ Nightly encrypted SQLite backup.
-- ◐ Kiosk service worker (app shell and last six programme chapters) and accelerated browser soak in
-  CI: implemented on `feat/round3-ops`, not yet merged or deployed.
+- ☑ Kiosk service worker (app shell and last six programme chapters) and accelerated browser soak
+  against fake Immich: merged in PR #4 and deployed. The soak runs as part of local `npm run verify`
+  (decision 0011); GitHub CI is on demand only.
+
+## Round 4
+- Per-display pause only; remove frame-wide pause and its Home Assistant commands/state.
+- Focus sheet: separate close and Like/likers; hide behind the overflow menu with confirmation.
+- Overview v2: Nytt, Album, Likt, Varsel and Skjulte (decision 0020; likes mirror in migration 11).
+- Per-device settings from the overview gear and admin «Einingar»; split appearance and evening
+  settings (decision 0019; devices and appearance backfill in migration 10).
+- Admin UI polish: shared segmented controls and optically centred step badges.
+- Authentik SSO: verified-email linking of existing accounts, profile/role sync and 24-hour SSO sessions
+  (migration 12; linking stays off until the owner stages accounts).
+- Wall Surfaces run with a device override of motion «ingen» (fan noise): scenes only crossfade and nothing
+  animates while a scene holds; an e2e test asserts every theme is idle (no rAF, no running animation).
+
+## Privacy and testing
+The production frame holds the household’s private library. Agents test only against fake Immich or
+a local test server with Hermes test users, never against the production frame.
 
 ## Progress log
 - 2026-12-14: server + kiosk + Galleriveggen + harness merged into `redesign/v2` (tests: server 17, kiosk 29,
@@ -118,13 +136,17 @@ Owner request: quick next/previous, a pause button, a home screen to browse and 
   folded sections on configured frames, album mode «Alle album» with exclusions and new-album discovery
   rule, evening modes (system / Home Assistant scheme), hidden photos (admin + display endpoint), live
   preview with unsaved settings and viewport sizes; login gallery wall redrawn. Migrations 5–8.
-- Known open theme items: on-this-day edge cut at 600×800/560×560, small 560×560 focus photo, companion
-  prints in pairs sometimes undersized.
-- 2026-12-16: Phases 1–4 and Navigation/Overview are merged to `master` and running at
-  [frame.tokhe.im](https://frame.tokhe.im); nightly encrypted SQLite backups are in place. Round 3
-  ops adds offline kiosk playback, an accelerated Chromium soak against fake Immich, and scheduler
-  repeat avoidance for Immich duplicate groups, stacks and close captures from the same camera.
+- Known open theme items (closed 2026-12-17): the on-this-day edge and undersized pair companions were fixed
+  in a23cd10. The 560×560 focus photo stays as is: the bottom sheet needs header, newest comment, quick
+  replies and composer, and folding the quick replies would cost a tap on touch frames for a size no
+  deployed display uses; landscape frames use the side panel.
+- 2026-12-16 (round 3): PR #4 merged offline kiosk service-worker caching of the last six programme
+  chapters, an accelerated Chromium soak against fake Immich, and near-duplicate spacing for Immich
+  duplicate groups, stacks, and close captures from the same camera. PR #5 merged Kjøkkenbordet, Jul,
+  Bursdag, Stille, and Lysbilete. Deployed image `sha-b9eca8b` to `frame.tokhe.im` via homelab #214.
+  Verification now runs locally (`npm run verify`, decision 0011); GitHub CI runs on demand.
 
 ## Open questions / to verify
 - ~~`people` for non-owner frame user~~ — verified: owner-only (docs/immich-api.md).
-- Real Surface Pro 2 frame rates (needs the owner).
+- ~~Real Surface Pro 2 frame rates~~ — good enough (owner, 2026-12-17); the wall Surfaces use motion «ingen» to
+  keep the fan quiet.

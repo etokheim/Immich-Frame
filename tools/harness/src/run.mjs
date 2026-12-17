@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * Theme harness runner: `npm run harness [-- --theme galleriveggen] [--viewports 860x560,...] [--skip-fps]`
+ * (`--only-nav`: navigation only; `--only-ui`: focus mode, toasts and navigation; `--only-focus`: focus only)
  * Starts the harness page (Vite), drives the engine with the mocked API in headless Chromium
  * (SwiftShader GL) and writes screenshots + summary.json to tools/harness/out/<theme>/.
  */
@@ -19,6 +20,11 @@ const arg = (name, def) => {
 const flag = (name) => args.includes(`--${name}`);
 /** Iterate on navigation/overview only (skips scenes, transitions, focus, evening, GL). */
 const onlyNav = flag("only-nav");
+/** Engine UI only: focus mode, toasts and navigation (skips scene entry, transitions, fps, GL and evening). */
+const onlyFocus = flag("only-focus");
+const onlyUi = flag("only-ui") || onlyFocus;
+/** Iterate on appearance (light/dark), evening dim and the settings page only (decision 0019). */
+const onlyAppearance = flag("only-appearance");
 
 const theme = arg("theme", "galleriveggen");
 const VIEWPORTS = [
@@ -87,7 +93,8 @@ for (const vp of viewports) {
   };
 
   let info;
-  if (!onlyNav) {
+  if (!onlyNav && !onlyAppearance) {
+  if (!onlyUi) {
   // 1) every scene of every fixture chapter, entered with a cut (entry frames)
   info = await boot();
   await sleep(1500);
@@ -209,6 +216,8 @@ for (const vp of viewports) {
     }, fxDbg);
   }
 
+  } // !onlyUi
+
   // 4) focus mode e2e against the mocked API
   {
     await boot({ order: ["c-new", "c-mix"] });
@@ -222,12 +231,35 @@ for (const vp of viewports) {
     };
     const waitClosed = () => page.waitForFunction(() => !window.H.kiosk.focus.isOpen && !window.H.kiosk.director.pauseReasons.includes("focus"));
     const id = await openFocus();
+    await page.locator(".k-liketext:not(:empty)").waitFor({ state: "visible" });
     await shot("focus-open");
     const e2e = (rec.e2e = { photo: id, steps: [] });
     const step = (name, ok, detail) => {
       e2e.steps.push({ name, ok, detail });
       if (!ok) failures++;
     };
+    const checkActions = async (name, selectors) => {
+      const issues = await page.evaluate((selectors) => {
+        const panel = document.querySelector(".k-panel").getBoundingClientRect();
+        const photo = document.querySelector(".k-focus-print img").getBoundingClientRect();
+        return selectors.flatMap((selector) => {
+          const el = document.querySelector(selector);
+          const r = el.getBoundingClientRect();
+          const css = getComputedStyle(el);
+          const issues = [];
+          if (css.visibility !== "visible" || !r.width || !r.height) issues.push("hidden");
+          if (el.matches("button") && Math.min(r.width, r.height) < 44) issues.push("small target");
+          if (el.textContent.trim() && parseFloat(css.fontSize) < 15.5) issues.push("small type");
+          if (r.left < panel.left - 1 || r.right > panel.right + 1 ||
+              r.top < panel.top - 1 || r.bottom > panel.bottom + 1) issues.push("outside panel");
+          if (el.scrollWidth > el.clientWidth + 1) issues.push("horizontal clipping");
+          if (r.left < photo.right && r.right > photo.left && r.top < photo.bottom && r.bottom > photo.top) issues.push("overlaps photo");
+          return issues.map((issue) => `${selector}: ${issue}`);
+        });
+      }, selectors);
+      step(name, issues.length === 0, issues);
+    };
+    await checkActions("photo actions and liker summary fit", [".k-close", ".k-like", ".k-liketext", ".k-more-b"]);
     const paused = await page.evaluate(() => window.H.kiosk.director.pauseReasons);
     step("director paused while focus is open", paused.includes("focus"), paused);
     const like = page.locator(".k-like");
@@ -266,6 +298,27 @@ for (const vp of viewports) {
     await shot("focus-thread");
     const last = await page.locator(".k-comments li").last().textContent();
     step("live comment shows in the open thread", last.includes("Kjekt å sjå"), last);
+    // ⋯ menu -> «Skjul frå ramma» -> confirmation; Avbryt keeps the photo (the mock never hides here)
+    await page.click(".k-more-b");
+    await page.locator(".k-menu").waitFor({ state: "visible" });
+    await sleep(200);
+    await shot("focus-menu");
+    await checkActions("hide menu fits", [".k-menu", ".k-menu-i"]);
+    await page.keyboard.press("Escape");
+    step("Esc closes the menu and restores focus", await page.locator(".k-more-b:focus[aria-expanded=false]").count() === 1);
+    await page.click(".k-more-b");
+    await page.click('[data-k="hide"]');
+    await page.locator(".k-hide-confirm").waitFor({ state: "visible" });
+    await sleep(200);
+    await shot("focus-hide-confirm", false);
+    await checkActions("hide confirmation fits", [".k-hide-confirm p:first-child", '[data-k="hide-cancel"]', '[data-k="hide-accept"]']);
+    await page.click('[data-k="hide-cancel"]');
+    const menuState = await page.evaluate(() => ({
+      confirm: !document.querySelector(".k-hide-confirm").hidden,
+      menu: !document.querySelector(".k-menu").hidden,
+      open: window.H.kiosk.focus.isOpen,
+    }));
+    step("⋯ menu opens the hide confirmation; Avbryt returns to the photo", !menuState.confirm && !menuState.menu && menuState.open, menuState);
     await page.click(".k-close");
     await waitClosed();
     const closed = await page.evaluate(() => ({ open: window.H.kiosk.focus.isOpen, paused: window.H.kiosk.director.pauseReasons }));
@@ -281,6 +334,7 @@ for (const vp of viewports) {
     await waitClosed();
     step("tap outside closes", !(await page.evaluate(() => window.H.kiosk.focus.isOpen)));
 
+    if (!onlyFocus) {
     // 5) toast: live activity by someone else
     await page.evaluate(() => window.H.emitLike());
     await sleep(1400);
@@ -289,8 +343,10 @@ for (const vp of viewports) {
     await page.evaluate(() => window.H.emitComment(undefined, "For ein fin dag! Kvar var dette?"));
     await sleep(1400);
     await shot("toast-comment");
+    }
   }
 
+  if (!onlyUi) {
   // 6) motion "ingen" (crossfade) and captions off, one frame each
   await boot({ motion: "ingen", captions: false, order: ["c-size-1", "c-size-2", "c-size-5"] });
   await sleep(500);
@@ -400,10 +456,95 @@ for (const vp of viewports) {
     console.log(`  content match: ${seq.join(" → ")} → ${ok ? "ok" : "FAIL"}`);
   }
 
+  } // !onlyUi
   } // !onlyNav
 
+  // 11) appearance (light/dark variants), evening dim and the per-device settings page (decision 0019)
+  if (!onlyNav && !onlyUi && !flag("skip-appearance")) {
+    const ap = (rec.appearance = { steps: [] });
+    const step = (name, ok, detail) => {
+      ap.steps.push({ name, ok, detail });
+      if (!ok) failures++;
+      if (!ok) console.log(`  appearance FAIL: ${name} ${JSON.stringify(detail)}`);
+    };
+    const look = () => page.evaluate(() => window.H.look());
+    const near = (a, b) => Math.abs(a - b) < 0.01;
+    const sceneKey = (i) => (i ? `${i.chapterId}#${i.index}#${i.kind}` : "");
+    const order = ["c-size-5", "c-new", "c-mix"];
+    // a) always dark
+    await boot({ scheme: "dark", order });
+    await sleep(900);
+    const schemes = await page.evaluate((t) => { const m = window.H.kiosk.runtime.manifest(t); return m.schemes ?? [m.tone]; }, theme);
+    const shown = (wanted) => (schemes.includes(wanted) ? wanted : schemes[0]);
+    let lk = await look();
+    step(`dark appearance shows ${shown("dark")} (${schemes.join("/")})`, lk.theme === theme && lk.scheme === shown("dark") && lk.tone === shown("dark"), lk);
+    await shot("scheme-dark");
+    // b) evening (HA command) on top: photos and paper dim; a dark wall is not dimmed
+    await page.evaluate(() => window.H.kiosk.handleEvent({ type: "control", command: { cmd: "evening", value: true } }));
+    await sleep(2300); // the wall overlay fades in over 2 s
+    lk = await look();
+    const lvl = 0.8;
+    if (lk.scheme === "dark") step("evening on a dark wall dims photos and paper only", lk.evening && lk.dimmed && lk.overlay === 0 && near(lk.photoDim, lvl) && (theme === "kino" || /brightness/.test(lk.paperFilter ?? "")), lk);
+    else step("evening on a light wall: half on the wall, photos to the level", lk.evening && lk.dimmed && near(lk.overlay, (1 - lvl) / 2) && near(lk.photoDim * (1 - lk.overlay), lvl), lk);
+    await shot("scheme-dark-evening");
+    // c) light appearance with evening at 60 %
+    await boot({ scheme: "light", dim: 0.6, order });
+    await sleep(900);
+    lk = await look();
+    step(`light appearance shows ${shown("light")}`, lk.scheme === shown("light"), lk);
+    if (lk.scheme === "light") step("evening on a light wall: overlay 20 %, photos end at 60 %", lk.dimmed && near(lk.overlay, 0.2) && near(lk.photoDim * (1 - lk.overlay), 0.6), lk);
+    else step("evening on a dark-only theme leaves the wall alone", lk.dimmed && lk.overlay === 0 && near(lk.photoDim, 0.6), lk);
+    await shot("scheme-light-evening");
+    // d) a device override switches the appearance live, within the same scene
+    if (schemes.length > 1) {
+      await boot({ scheme: "light", order });
+      await sleep(700);
+      const before = await page.evaluate(() => window.H.info());
+      await page.evaluate(() => window.H.kiosk.setOverrides({ appearance: "dark" }));
+      await sleep(600);
+      lk = await look();
+      const after = await page.evaluate(() => window.H.info());
+      const saved = await page.evaluate(() => [...window.H.api.devices.values()].map((d) => d.overrides));
+      step("device override → dark at once, same scene, saved as this device's override", lk.scheme === "dark" && sceneKey(before) === sceneKey(after) && saved.some((o) => o.appearance === "dark"), { lk, before: sceneKey(before), after: sceneKey(after), saved });
+      await shot("scheme-live-dark");
+    }
+    // e) the settings page from the overview's gear, in each scheme the theme has
+    for (const sc of schemes.length > 1 ? ["light", "dark"] : [schemes[0]]) {
+      await boot({ scheme: sc, order: ["c-mix"], motion: "redusert" });
+      await sleep(500);
+      await page.evaluate(() => window.H.kiosk.overview.open());
+      await page.waitForFunction(() => window.H.kiosk.overview.isOpen);
+      await sleep(500);
+      if (sc === schemes[0]) await shot(`settings-overview-gear-${sc}`);
+      await page.click(".k-ov-gear");
+      await page.waitForFunction(() => window.H.kiosk.settingsPage.isOpen && !document.querySelector(".k-set").getAnimations().some((a) => a.playState === "running"));
+      await sleep(300);
+      await shot(`settings-${sc}`);
+      const paused = await page.evaluate(() => window.H.kiosk.director.pauseReasons);
+      step(`settings page (${sc}) pauses the slideshow`, paused.includes("settings") || paused.includes("overview"), paused);
+      await page.click('[data-row="tempo"] [data-v="roleg"]');
+      await page.click('[data-row="motion"] [data-v="ingen"]');
+      await sleep(400);
+      let eff = await page.evaluate(() => ({ e: window.H.kiosk.effective(), d: window.H.kiosk.device(), log: window.H.api.deviceLog.length, frame: window.H.kiosk.config.settings }));
+      step(`tap applies at once and saves as an override (${sc})`, eff.e.tempo === "roleg" && eff.e.motion === "ingen" && eff.d.overrides.tempo === "roleg" && eff.log > 0 && eff.frame.tempo === "normal", { tempo: eff.e.tempo, motion: eff.e.motion, overrides: eff.d.overrides, log: eff.log });
+      await sleep(200);
+      await shot(`settings-${sc}-changed`);
+      await page.click('[data-row="tempo"] [data-v=""]');
+      await sleep(400);
+      eff = await page.evaluate(() => ({ e: window.H.kiosk.effective(), d: window.H.kiosk.device() }));
+      step(`«Standard» clears the override and inherits again (${sc})`, eff.e.tempo === "normal" && !("tempo" in eff.d.overrides) && eff.d.overrides.motion === "ingen", eff.d.overrides);
+      await page.evaluate(() => { const s = document.querySelector(".k-set-scroll"); s.scrollTop = s.scrollHeight; });
+      await sleep(300);
+      await shot(`settings-${sc}-bottom`);
+      await page.click(".k-set .k-ov-back");
+      await page.waitForFunction(() => !window.H.kiosk.settingsPage.isOpen);
+      step(`back returns to the overview (${sc})`, await page.evaluate(() => window.H.kiosk.overview.isOpen), null);
+    }
+    console.log(`  appearance: ${ap.steps.filter((x) => x.ok).length}/${ap.steps.length}`);
+  }
+
   // 10) navigation (decision 0012), notifications (0013) and the overview (0014), on a touch screen
-  {
+  if (!onlyFocus && !onlyAppearance) {
     const nav = (rec.nav = { steps: [] });
     const step = (name, ok, detail) => {
       nav.steps.push({ name, ok, detail });
@@ -495,12 +636,12 @@ for (const vp of viewports) {
     await until((v) => !v.focus, 4000);
     await sleep(600);
 
-    // pause / play: the shared HA pause state (control request + SSE echo)
+    // pause / play: this display only (decision 0012), no request to the server
     if (empty) await tpage.touchscreen.tap(empty.x, empty.y);
     await until((v) => v.controls, 2000);
     await tpage.tap(".k-nav-pause");
-    s1 = await until((v) => v.paused.includes("control"), 3000);
-    step("pause button pauses via the shared control state", s1.paused.includes("control") && s1.control.join() === "pause", s1);
+    s1 = await until((v) => v.paused.includes("user"), 3000);
+    step("pause button pauses this display only", s1.paused.includes("user"), s1);
     await sleep(500);
     await shot("nav-controls-paused");
     s1 = await until((v) => !v.controls && v.pausedPill, 7000);
@@ -509,36 +650,67 @@ for (const vp of viewports) {
     await tpage.tap(".k-paused");
     await until((v) => v.controls, 2000);
     await tpage.tap(".k-nav-pause");
-    s1 = await until((v) => !v.paused.includes("control"), 3000);
-    step("play resumes", !s1.paused.includes("control") && s1.control.join() === "pause,resume", s1);
+    s1 = await until((v) => !v.paused.includes("user"), 3000);
+    step("play resumes", !s1.paused.includes("user"), s1);
 
-    // home -> overview; the list on screen is marked seen
+    // home -> overview (decision 0020: tabs Nytt · Album · Likt · Varsel · Skjulte)
     await sleep(300);
     await tpage.tap(".k-nav-home");
     s1 = await until((v) => v.overview && v.paused.includes("overview"), 3000);
     step("home opens the overview and pauses the slideshow", s1.overview && s1.paused.includes("overview") && !s1.controls, s1);
-    await tpage.waitForFunction(() => document.querySelectorAll(".k-ov-strip [data-id] img").length > 0 && document.querySelectorAll(".k-ov-cell").length > 0, null, { timeout: 8000 }).catch(() => {});
+    await tpage.waitForFunction(() => document.querySelectorAll(".k-ov-strip [data-id] img").length > 0 && document.querySelectorAll('[data-panel="nytt"] .k-ov-cell').length > 0, null, { timeout: 8000 }).catch(() => {});
     await sleep(1200);
-    s1 = await until((v) => v.unread === 0 && v.seen > 0, 4000);
+    // touch targets, label clipping and text size in the visible overview chrome
+    const ovAudit = () =>
+      tpage.evaluate(() => {
+        const root = document.querySelector(".k-ov");
+        const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !el.closest("[hidden]"); };
+        const small = [], clipped = [], tiny = [];
+        for (const b of root.querySelectorAll("button")) {
+          if (!vis(b)) continue;
+          const r = b.getBoundingClientRect();
+          if (r.height < 44 || r.width < 44) small.push(`${b.className}:${Math.round(r.width)}x${Math.round(r.height)}`);
+        }
+        for (const el of root.querySelectorAll(".k-ov-tab span, .k-ov-chip span, .k-ov-segb, .k-ov-back span, .k-ov-title, .k-ov-aname, .k-ov-acount, .k-ov-hdate, .k-ov-unhide")) {
+          if (!vis(el)) continue;
+          if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2) clipped.push(`${el.className || el.tagName}:${el.textContent.trim().slice(0, 24)}`);
+        }
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const el = n.parentElement;
+          if (!n.textContent.trim() || !el || !vis(el) || el.closest("[aria-hidden=true]")) continue;
+          const fs = parseFloat(getComputedStyle(el).fontSize);
+          if (fs < 15) tiny.push(`${el.className || el.tagName}:${fs}`);
+        }
+        const tabs = root.querySelector(".k-ov-tabs");
+        const sr = root.querySelector(".k-ov-scroll").getBoundingClientRect();
+        return { small: [...new Set(small)], clipped: [...new Set(clipped)], tiny: [...new Set(tiny)], tabsFit: tabs.scrollWidth <= tabs.clientWidth + 1, contentHeight: Math.round(sr.height) };
+      });
+    const audits = {};
+    const audit = async (name) => {
+      const a = await ovAudit();
+      audits[name] = a;
+      step(`overview ${name}: targets ≥44 px, no clipped labels, text ≥15 px, tabs fit`, !a.small.length && !a.clipped.length && !a.tiny.length && a.tabsFit, a);
+    };
+    const tab = async (id, wait) => {
+      await tpage.tap(`.k-ov-tab[data-tab="${id}"]`);
+      if (wait) await tpage.waitForFunction((sel) => [...document.querySelectorAll(sel)].some((e) => e.getBoundingClientRect().width > 0), wait, { timeout: 8000 }).catch(() => {});
+      await sleep(700);
+    };
     const ov = await tpage.evaluate(() => ({
+      tabs: [...document.querySelectorAll(".k-ov-tab")].map((b) => b.dataset.tab).join(","),
+      active: document.querySelector('.k-ov-tab[aria-selected="true"]')?.dataset.tab,
       recent: document.querySelectorAll(".k-ov-strip [data-id]").length,
-      notes: document.querySelectorAll(".k-ov-noteb").length,
-      unreadMarked: document.querySelectorAll(".k-ov-noteb.unread").length,
-      cells: document.querySelectorAll(".k-ov-cell").length,
+      cells: document.querySelectorAll('[data-panel="nytt"] .k-ov-cell').length,
       months: document.querySelectorAll(".k-ov-month").length,
       years: document.querySelectorAll(".k-ov-year").length,
       thumbsLazy: [...document.querySelectorAll(".k-ov-cell img")].every((i) => i.getAttribute("loading") === "lazy"),
     }));
-    step("overview lists recent shares, notifications and a month timeline", ov.recent > 0 && ov.notes > 0 && ov.cells > 0 && ov.months > 1 && ov.thumbsLazy, ov);
-    step("opening the list marks notifications seen (badge cleared, items still flagged)", s1.unread === 0 && s1.seen >= 17 && ov.unreadMarked === 3, { unread: s1.unread, seen: s1.seen, unreadMarked: ov.unreadMarked });
+    step("overview opens on «Nytt»: recent shares and a month timeline", ov.tabs === "nytt,album,likt,varsel,skjulte" && ov.active === "nytt" && ov.recent > 0 && ov.cells > 0 && ov.months > 1 && ov.thumbsLazy, ov);
+    s1 = await st();
+    step("«Nytt» does not mark notifications seen (only «Varsel» does)", s1.unread === 3, { unread: s1.unread });
+    await audit("nytt");
     await shot("overview-top");
-    await tpage.evaluate(() => {
-      const sc = document.querySelector(".k-ov-scroll");
-      const sec = document.querySelector('[data-sec="varsel"]');
-      sc.scrollTop = sec.offsetTop - 8;
-    });
-    await sleep(500);
-    await shot("overview-varsel");
     await tpage.evaluate(() => {
       const sc = document.querySelector(".k-ov-scroll");
       const sec = document.querySelector('[data-sec="timeline"]');
@@ -555,10 +727,84 @@ for (const vp of viewports) {
       step("year jump starts the timeline at that year", first.includes(yr) || Number(first.match(/\d{4}/)?.[0]) <= Number(yr), { yr, first });
       await shot("overview-year");
     }
-    // a photo opens focus mode on top; closing it returns to the overview
-    await tpage.evaluate(() => document.querySelector(".k-ov-cell")?.scrollIntoView({ block: "center" }));
+    // Album: cards, then one album's photos
+    await tab("album", ".k-ov-album img");
+    const albums = await tpage.evaluate(() => [...document.querySelectorAll(".k-ov-album")].map((a) => a.querySelector(".k-ov-aname").textContent));
+    step("«Album» lists the frame's albums with covers", albums.length >= 3, albums);
+    await audit("album");
+    await shot("overview-album");
+    await tpage.tap(".k-ov-album");
+    await tpage.waitForFunction(() => document.querySelectorAll('[data-k="album-grid"] .k-ov-cell img').length > 0, null, { timeout: 8000 }).catch(() => {});
+    await sleep(700);
+    const inAlbum = await tpage.evaluate(() => ({ title: document.querySelector('[data-k="album-title"]').textContent, cells: document.querySelectorAll('[data-k="album-grid"] .k-ov-cell').length }));
+    step("an album opens its photos", inAlbum.cells > 0 && inAlbum.title.length > 0, inAlbum);
+    await audit("album-open");
+    await shot("overview-album-open");
+    // Likt: everyone's likes, newest first; then most liked; then one person and the frame's own
+    await tab("likt", '[data-k="liked"] .k-ov-cell img');
+    const liked = async () => tpage.evaluate(() => ({
+      n: [...document.querySelectorAll('[data-k="liked"] .k-ov-likes span')].map((e) => Number(e.textContent)),
+      chips: [...document.querySelectorAll('[data-k="who"] [data-who]')].map((b) => b.dataset.who),
+    }));
+    let lk = await liked();
+    step("«Likt» shows liked photos with counts and a person filter", lk.n.length >= 6 && lk.chips.length >= 5, lk);
+    await audit("likt");
+    await shot("overview-likt");
+    await tpage.tap('.k-ov-segb[data-sort="most"]');
+    await sleep(900);
+    lk = await liked();
+    step("«Mest likt» sorts by like count", lk.n.length > 1 && lk.n.every((v, i) => i === 0 || lk.n[i - 1] >= v) && lk.n[0] >= 3, lk.n);
+    await shot("overview-likt-most");
+    await tpage.tap('[data-who="mine"]');
+    await sleep(900);
+    lk = await liked();
+    const mineCount = lk.n.length;
+    step("«Mine» shows the frame's own likes", mineCount === 3, lk.n);
+    await tpage.tap('[data-who="u-kari"]');
+    await sleep(900);
+    lk = await liked();
+    step("a person chip filters to that person's likes", lk.n.length >= 3 && lk.n.length !== mineCount, lk.n);
+    await shot("overview-likt-person");
+    await tpage.tap('[data-who="all"]');
+    await sleep(600);
+    // Varsel: likes, comments and new shares; showing it marks the frame's notifications seen
+    await tab("varsel", ".k-ov-noteb");
+    await sleep(800);
+    s1 = await until((v) => v.unread === 0 && v.seen > 0, 4000);
+    const notes = await tpage.evaluate(() => ({
+      items: document.querySelectorAll(".k-ov-noteb").length,
+      shares: document.querySelectorAll('.k-ov-noteb[data-kind="share"]').length,
+      unreadMarked: document.querySelectorAll(".k-ov-noteb.unread").length,
+    }));
+    step("«Varsel» lists likes, comments and new shares", notes.items >= 10 && notes.shares >= 1, notes);
+    step("opening «Varsel» marks notifications seen (badge cleared, items still flagged)", s1.unread === 0 && s1.seen >= 17 && notes.unreadMarked === 3, { unread: s1.unread, seen: s1.seen, unreadMarked: notes.unreadMarked });
+    await audit("varsel");
+    await shot("overview-varsel");
+    // Skjulte: veiled until asked; «Vis igjen» puts a photo back
+    await tab("skjulte", ".k-ov-hid");
+    const hid0 = await tpage.evaluate(() => ({ rows: document.querySelectorAll(".k-ov-hid").length, imgs: document.querySelectorAll(".k-ov-hid img").length }));
+    step("«Skjulte» lists hidden photos, veiled until asked", hid0.rows === 2 && hid0.imgs === 0, hid0);
+    await audit("skjulte");
+    await shot("overview-skjulte");
+    await tpage.tap('[data-a="reveal"]');
+    await sleep(700);
+    await shot("overview-skjulte-revealed");
+    await tpage.tap('[data-a="reveal"]');
     await sleep(300);
-    await tpage.tap(".k-ov-cell");
+    const veil = await tpage.evaluate(() => ({ imgs: document.querySelectorAll(".k-ov-hid img").length, toggle: !!document.querySelector('[data-a="reveal"]')?.offsetParent }));
+    step("«Skjulte» can veil the photos again", veil.imgs === 0 && veil.toggle, veil);
+    await tpage.tap('[data-a="reveal"]');
+    await sleep(300);
+    await tpage.tap(".k-ov-unhide");
+    await tpage.waitForFunction(() => document.querySelectorAll(".k-ov-hid").length === 1, null, { timeout: 4000 }).catch(() => {});
+    const hid1 = await tpage.evaluate(() => ({ rows: document.querySelectorAll(".k-ov-hid").length, calls: window.H.api.calls.filter((c) => c.startsWith("unhide:")).length }));
+    step("«Vis igjen» shows a photo on the frame again", hid1.rows === 1 && hid1.calls === 1, hid1);
+    rec.overviewAudit = audits;
+    await tab("nytt", '[data-panel="nytt"] .k-ov-cell');
+    // a photo opens focus mode on top; closing it returns to the overview
+    await tpage.evaluate(() => document.querySelector('[data-panel="nytt"] .k-ov-cell')?.scrollIntoView({ block: "center" }));
+    await sleep(300);
+    await tpage.tap('[data-panel="nytt"] .k-ov-cell');
     s1 = await until((v) => v.focus, 4000);
     await sleep(1300);
     step("timeline photo opens focus mode over the overview", s1.focus && s1.overview, s1);
@@ -581,6 +827,34 @@ for (const vp of viewports) {
     step("the badge opens the overview at Varsel and clears it", s1.overview && s1.unread === 0, s1);
     await sleep(700);
     await shot("overview-from-badge");
+    // offline: a refetch that fails shows the last first page of the same query with a note; another
+    // query (a person not loaded before) shows an error with «Prøv igjen», which recovers once online
+    await tpage.evaluate(() => (window.H.api.overviewOffline = true));
+    await tpage.tap('[data-tab="varsel"]');
+    await tpage.waitForFunction(() => !!document.querySelector('[data-panel="varsel"] .k-ov-offbar:not([hidden]) [data-a="retry"]'), null, { timeout: 4000 }).catch(() => {});
+    await sleep(300);
+    const offV = await tpage.evaluate(() => {
+      const bar = document.querySelector('[data-panel="varsel"] .k-ov-offbar:not([hidden])');
+      const first = document.querySelector(".k-ov-noteb");
+      return { items: document.querySelectorAll(".k-ov-noteb").length, note: bar?.querySelector(".k-ov-note")?.textContent ?? "", above: !!bar && !!first && bar.getBoundingClientRect().bottom <= first.getBoundingClientRect().top };
+    });
+    step("offline «Varsel» keeps the last list with a note and a retry above it", offV.items >= 10 && /samband/i.test(offV.note) && offV.above, offV);
+    await audit("offline-varsel");
+    await shot("overview-offline-varsel");
+    await tab("likt", '[data-k="liked"] .k-ov-cell img');
+    const other = await tpage.evaluate(() => [...document.querySelectorAll('[data-k="who"] [data-who]')].map((b) => b.dataset.who).find((w) => !["all", "mine", "u-kari"].includes(w)));
+    await tpage.tap(`[data-who="${other}"]`);
+    await tpage.waitForFunction(() => !!document.querySelector('[data-k="liked-sentinel"] [data-a="retry"]'), null, { timeout: 4000 }).catch(() => {});
+    await sleep(300);
+    const offL = await tpage.evaluate(() => ({ cells: document.querySelectorAll('[data-k="liked"] .k-ov-cell').length, retry: !!document.querySelector('[data-k="liked-sentinel"] [data-a="retry"]') }));
+    step("offline, a filter not loaded before shows an error (not another filter's photos)", offL.cells === 0 && offL.retry, { other, ...offL });
+    await audit("offline-likt");
+    await shot("overview-offline-likt");
+    await tpage.evaluate(() => (window.H.api.overviewOffline = false));
+    await tpage.tap('[data-k="liked-sentinel"] [data-a="retry"]');
+    await tpage.waitForFunction(() => document.querySelectorAll('[data-k="liked"] .k-ov-cell').length > 0, null, { timeout: 4000 }).catch(() => {});
+    const onL = await tpage.evaluate(() => document.querySelectorAll('[data-k="liked"] .k-ov-cell').length);
+    step("«Prøv igjen» loads the list once online", onL > 0, onL);
     await tpage.keyboard.press("Escape");
     await until((v) => !v.overview, 3000);
     // idle return: the overview goes back to the slideshow by itself (2 min in production; 2.5 s here)

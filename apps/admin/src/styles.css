@@ -198,10 +198,28 @@ input[type="time"], input[type="date"] { min-width: 0; }
 .switch[aria-checked="true"] .switch-state { left: 12px; right: auto; color: var(--paper); }
 .switch:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.segmented-field { display: grid; gap: 8px; align-content: start; }
-.segmented { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--paper-2); border: 1px solid var(--line-2); border-radius: 999px; padding: 3px; }
-.segmented button { border: 0; background: transparent; padding: 9px 14px; min-height: 40px; border-radius: 999px; font: 500 14.5px var(--sans); color: var(--ink-2); cursor: pointer; }
-.segmented button.on { background: var(--ink); color: var(--paper); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.segmented-field { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.segmented {
+  --segment-radius: 20px;
+  --segment-inset: 3px;
+  --segment-border: 1px;
+  display: flex; flex-wrap: wrap; gap: 2px; min-width: 0;
+  background: var(--paper-2); border: var(--segment-border) solid var(--line-2);
+  /* The outer border and the item corners share a centre, even on multiple rows. */
+  border-radius: calc(var(--segment-radius) + var(--segment-inset) + var(--segment-border));
+  padding: var(--segment-inset);
+}
+.segmented > button {
+  flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 8px 14px; border: 0;
+  border-radius: var(--segment-radius); background: transparent; color: var(--ink-2);
+  font: 500 14.5px var(--sans); overflow-wrap: anywhere; cursor: pointer;
+}
+.segmented > button:not([aria-checked="true"]):hover { color: var(--ink); background: var(--hover); }
+.segmented > button[aria-checked="true"] { background: var(--ink); color: var(--paper); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+.segmented > button:focus-visible { outline-offset: -3px; }
+.segmented-icons { --segment-inset: 2px; --segment-radius: 17px; background: var(--glass); }
+.segmented-icons > button { flex: none; display: grid; place-items: center; width: calc(2 * var(--segment-radius)); min-height: calc(2 * var(--segment-radius)); padding: 0; }
+.segmented-icons svg { width: 18px; height: 18px; }
 
 /* ---------- Notices ---------- */
 .notice { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radius); border: 1px solid; font-size: 14.5px; margin: 16px 0 0; }
@@ -299,8 +317,14 @@ input[type="time"], input[type="date"] { min-width: 0; }
 .step { background: var(--paper); border-radius: 4px; box-shadow: var(--shadow); padding: clamp(20px, 3vw, 36px); }
 .step-head { display: flex; gap: 18px; align-items: flex-start; margin-bottom: 22px; }
 .step-n {
-  flex-shrink: 0; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line-2); display: grid; place-items: center;
+  flex-shrink: 0; width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line-2);
+  display: flex; align-items: center; justify-content: center;
   font: italic 500 24px/1 var(--serif); color: var(--accent); background: var(--paper-2);
+}
+/* Use lining figures (no descending 7) and centre their ink rather than the italic line box. */
+.step-n > span { font-variant-numeric: lining-nums tabular-nums; transform: translate(-0.012em, 0.06em); }
+@supports (text-box: trim-both cap alphabetic) {
+  .step-n > span { text-box: trim-both cap alphabetic; transform: translateX(-0.012em); }
 }
 .step-n.done { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
 .step-head .lead { font-size: 15px; margin-top: 8px; }
@@ -391,6 +415,7 @@ input[type="time"], input[type="date"] { min-width: 0; }
 .evening input, .evening select { background-color: rgba(255, 255, 255, 0.08); color: #f6efe3; border-color: rgba(255, 255, 255, 0.18); color-scheme: dark; }
 .evening option { color: var(--ink); background: var(--paper); }
 .evening .dim output { float: right; font-weight: 500; color: #e7b48f; }
+.evening .hint { color: #d2c5b2; }
 .tz { max-width: 360px; }
 .advanced > summary { display: none; }
 .advanced-body > * + * { margin-top: 18px; }
@@ -502,12 +527,6 @@ input[type="time"], input[type="date"] { min-width: 0; }
 
 
 /* ---------- Round 2: appearance, collapsible steps, saved keys, album mode, hidden photos, preview ---------- */
-.appearance { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--glass); }
-.appearance button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer; padding: 0; }
-.appearance button:hover { color: var(--ink); background: var(--hover); }
-.appearance button.on { background: var(--ink); color: var(--paper); }
-.appearance svg { width: 18px; height: 18px; }
-
 .step-title { flex: 1; min-width: 0; }
 .step-toggle { flex-shrink: 0; gap: 6px; margin-top: 2px; }
 .step-chevron { width: 8px; height: 8px; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg) translate(-2px, -2px); transition: transform 0.15s; }
@@ -531,9 +550,25 @@ input[type="time"], input[type="date"] { min-width: 0; }
 
 .album-mode .segmented { min-width: min(100%, 360px); }
 .album-new { margin-left: 10px; vertical-align: 4px; font-family: var(--sans); }
-.segmented.is-wrap { display: flex; flex-wrap: wrap; border-radius: 18px; gap: 2px; }
-.segmented.is-wrap button { flex: 1 1 auto; }
 .evening-mode { display: grid; gap: 8px; }
+.appearance-mode { margin-bottom: 14px; }
+.devices-note { margin-top: 6px; }
+.evening-window-hint { grid-column: 1 / -1; margin: 0; }
+
+/* «Einingar» (decision 0019): plain list; the shared segmented control can replace the selects later */
+.devices { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.device { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 12px; }
+.device-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.device-id { display: grid; gap: 3px; min-width: 0; }
+.device-name { font-size: 1.05rem; overflow-wrap: anywhere; }
+.device-count { font-size: 0.9rem; color: var(--accent); }
+.device-body { display: grid; gap: 14px; }
+.device-rename { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; }
+.device-rename .select-field { flex: 1 1 220px; }
+.device-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px 16px; }
+.device-fields :is(.select-field.is-set > span, .device-segment.is-set .field-label) { color: var(--accent); font-weight: 600; }
+.segmented > button:disabled { cursor: wait; }
+.device .actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .evening.no-window { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.2fr); }
 
 .check-row, .radio-row { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; color: var(--ink-2); cursor: pointer; }
@@ -555,8 +590,6 @@ input[type="time"], input[type="date"] { min-width: 0; }
 
 .preview-tools { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-start; min-width: 0; }
 .preview-tools > * { min-width: 0; max-width: 100%; }
-.preview-tools .segmented { display: flex; flex-wrap: wrap; }
-.preview-tools .segmented button { padding: 7px 12px; min-height: 36px; font-size: 14px; }
 .preview-stage { position: relative; width: 100%; display: flex; justify-content: center; min-height: 120px; }
 .preview-stage .preview-frame { flex-shrink: 0; max-width: 100%; }
 .preview-draft { font-size: 13.5px; color: var(--accent); font-weight: 600; }
@@ -607,14 +640,12 @@ input[type="time"], input[type="date"] { min-width: 0; }
   .handoff-creds > div { grid-template-columns: 1fr; gap: 2px; }
   .user-danger { width: auto; margin: 0; padding: 8px 0 0; border-left: 0; border-top: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
   .user-danger-why { text-align: left; flex: 1 1 160px; }
-  .segmented { display: grid; }
-  .segmented.is-wrap { display: flex; }
   .step-toggle { padding: 6px 10px; }
   .saved-keys li { flex-wrap: wrap; }
   .key-actions { width: 100%; justify-content: flex-end; }
   .thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .evening.no-window { grid-template-columns: 1fr; }
-  .appearance button { width: 30px; height: 30px; }
+  .segmented-icons { --segment-radius: 15px; }
   .evening { grid-template-columns: 1fr 1fr; padding: 14px; }
   .evening .dim, .evening .select-field:nth-child(3) { grid-column: 1 / -1; }
   .savebar { border-radius: 14px; flex-direction: column; align-items: stretch; padding: 10px; }

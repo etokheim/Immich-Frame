@@ -430,6 +430,7 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-fg": "#f1e7d4",
         "--chrome-muted": "#c2b296",
         "--chrome-accent": "#e2ab62",
+        "--chrome-on-accent": "#1a1511",
         "--chrome-like": "#f0715f",
         "--chrome-radius": "6px",
         "--chrome-control-radius": "8px",
@@ -469,6 +470,9 @@ export default defineTheme({
     backend: "dom",
     role: "chapter",
     tone: "dark",
+    schemes: ["dark"],
+    // evening dims photos and light paper only (decision 0019)
+    paper: ".lb-proj, .lb-mount",
     verified: true,
     affinities: [
       { collection: "vintage", score: 0.95 },

@@ -7,16 +7,17 @@ import { albumSummary, apiKeysUrl, hostOf, initiallyCollapsed, keyLabel, namePro
 import { Link } from "../router";
 import { Button, Confirm, Loading, Notice, Segmented, Switch, TextInput, useFlash } from "../ui";
 import { StatusLine, themeName, useNow } from "./Frames";
+import { DevicesSection } from "./FrameDevices";
 import { ThemeSection } from "./FrameSettings";
 import { BirthdaysSection, DisplaySection, HaSection, HiddenSection, SyncSection } from "./FrameExtras";
 
 export const STEPS = [
   { id: "immich", label: "frame.step.immich" },
   { id: "album", label: "frame.step.albums" },
-  { id: "skjulte", label: "frame.step.hidden" },
   { id: "tema", label: "frame.step.theme" },
   { id: "bursdagar", label: "frame.step.birthdays" },
   { id: "skjerm", label: "frame.step.display" },
+  { id: "einingar", label: "frame.step.devices" },
   { id: "home-assistant", label: "frame.step.ha" },
   { id: "synk", label: "frame.step.sync" },
 ] as const;
@@ -30,7 +31,7 @@ export function Step({ id, title, lead, children, done, collapse }: { id: string
   return (
     <section className={`step${collapse ? " is-collapsible" : ""}${closed ? " is-collapsed" : ""}`} id={id} aria-labelledby={`${id}-title`}>
       <header className="step-head">
-        <span className={`step-n${done ? " done" : ""}`} aria-hidden="true">{done ? "✓" : n}</span>
+        <span className={`step-n${done ? " done" : ""}`} aria-hidden="true">{done ? "✓" : <span>{n}</span>}</span>
         <div className="step-title">
           <h2 id={`${id}-title`}>{title}</h2>
           {closed ? <p className="step-summary">{collapse.summary}</p> : lead && <p className="lead">{lead}</p>}
@@ -149,12 +150,13 @@ export function FrameDetail({ id }: { id: string }) {
             ? t("summary.immich", { name: frame.frameUser.name, host: hostOf(frame.immichUrl) }) : "")} />
           <AlbumsSection frame={frame} themes={themes} onFrame={setFrame} reload={reload} onProblem={openAlbums}
             collapse={collapse("album", albumSummary(frame))} />
-          <HiddenSection frame={frame} onChanged={reload} />
           <ThemeSection frame={frame} themes={themes} onFrame={setFrame} onDraft={setDraft} />
           <BirthdaysSection frame={frame} />
           <DisplaySection frame={frame} onFrame={setFrame} draft={draft} />
+          <DevicesSection frame={frame} themes={themes} now={now} onFrame={setFrame} />
           <HaSection frame={frame} onFrame={setFrame} collapse={collapse("home-assistant", t("summary.ha"))} />
           <SyncSection frame={frame} onFrame={setFrame} />
+          <HiddenSection frame={frame} onChanged={reload} />
         </div>
       </div>
       <Rename frame={frame} open={renaming} onClose={() => setRenaming(false)} onFrame={setFrame} />

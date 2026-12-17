@@ -702,17 +702,6 @@
   margin: 0;
   gap: 10px;
 }
-/* «Skjul frå ramma» is a secondary action: quiet text, not a third pill next to Lukk and Lik */
-.k-chrome[data-chrome-theme="kjokkenbordet"] .k-hide-row button {
-  background: none !important;
-  border: 0 !important;
-  color: #7a6450 !important;
-  font: 600 15.5px/1 var(--chrome-font) !important;
-  text-decoration: underline;
-  text-decoration-color: rgba(122, 100, 80, 0.45);
-  text-underline-offset: 3px;
-  padding: 0 6px !important;
-}
 .k-chrome[data-chrome-theme="kjokkenbordet"] .k-comments li {
   align-items: flex-start;
   gap: 10px;
@@ -849,4 +838,47 @@
   font-family: var(--chrome-font-display);
   font-weight: 700;
   color: #26365a;
+}
+
+
+/* ---------- dark appearance (decision 0019): the same table late in the evening ----------
+   The oak goes to a dark, lamp-lit walnut (a static shade over the texture); prints and paper keep their
+   colours, evening mode dims those separately. */
+[data-theme="kjokkenbordet"] .kb-table::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(85% 70% at 22% 10%, rgba(24, 12, 4, 0.18), rgba(14, 7, 2, 0.52) 70%),
+    rgba(18, 9, 3, 0.4);
+}
+.k-root[data-scheme="dark"] [data-theme="kjokkenbordet"] {
+  background: #2a1d13;
+}
+.k-root[data-scheme="dark"] [data-theme="kjokkenbordet"] .kb-table::after {
+  opacity: 1;
+}
+.k-root[data-scheme="dark"] [data-theme="kjokkenbordet"] .kb-light {
+  background:
+    radial-gradient(70% 58% at 18% 6%, rgba(255, 196, 120, 0.2), rgba(255, 196, 120, 0) 60%),
+    radial-gradient(140% 120% at 50% 45%, rgba(0, 0, 0, 0) 45%, rgba(8, 3, 0, 0.6) 100%);
+}
+/* navy ink on the walnut is unreadable: the overview and settings headings turn to paper cream */
+.k-root[data-scheme="dark"] .k-chrome[data-chrome-theme="kjokkenbordet"] :is(.k-ov-title, .k-ov-h) {
+  color: #f3dfbf;
+}
+/* the focus card stays a paper note card on the dark table: re-scope the light paper vars to it */
+.k-root[data-scheme="dark"] .k-chrome[data-chrome-theme="kjokkenbordet"] .k-panel {
+  --chrome-bg: #fbf6ec;
+  --chrome-panel-bg: linear-gradient(180deg, #fffaf0, #f8f0e0);
+  --chrome-fg: #2b2118;
+  --chrome-muted: #76614b;
+  --chrome-accent: #c4573c;
+  --chrome-like: #d4533a;
+  --chrome-line: rgba(92, 64, 38, 0.18);
+  --chrome-field: #fff;
+  --chrome-chip: #f3e6d1;
+  color: var(--chrome-fg);
 }

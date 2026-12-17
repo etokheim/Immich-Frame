@@ -572,6 +572,7 @@ function create(ctx: ThemeContext): ThemeInstance {
         "--chrome-fg": "#f2ece4",
         "--chrome-muted": "#b9afa5",
         "--chrome-accent": "#e3a86b",
+        "--chrome-on-accent": "#151316",
         "--chrome-like": "#ff6f61",
         "--chrome-radius": "12px",
         "--chrome-control-radius": "999px",
@@ -615,6 +616,9 @@ export default defineTheme({
       { collection: "trip", score: 0.6 },
     ],
     tone: "dark",
+    schemes: ["dark"],
+    // evening dims photos and light paper only (decision 0019)
+    paper: ".kn-tile",
     verified: true,
     scenes: [...SCENE_KINDS],
     transitions: [...TRANSITIONS],

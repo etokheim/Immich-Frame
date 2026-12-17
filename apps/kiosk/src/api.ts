@@ -1,10 +1,17 @@
 import type {
+  AlbumList,
+  AlbumPage,
   CreateActivityRequest,
+  DisplayHiddenPhoto,
+  HistoryPage,
+  LikedPage,
+  LikedSort,
   FrameActivity,
   FrameEvent,
   FrameStatusReport,
   KioskConfig,
-  KioskControlRequest,
+  KioskDevice,
+  UpdateDeviceRequest,
   NotificationList,
   PhotoActivity,
   RecentPage,
@@ -36,7 +43,10 @@ export interface EventStreamHandle {
 
 /** The kiosk's view of the server (docs/architecture.md, "Kiosk HTTP API"). Mocked by the harness. */
 export interface KioskApi {
-  config(): Promise<KioskConfig>;
+  /** `deviceId` registers this browser as one of the frame's devices and returns its record (decision 0019). */
+  config(deviceId?: string | null): Promise<KioskConfig>;
+  /** Save this device's name/overrides (rejects in the admin preview). */
+  updateDevice(deviceId: string, req: UpdateDeviceRequest): Promise<KioskDevice>;
   programme(after: string | null, count: number): Promise<ProgrammePage & { offline?: boolean }>;
   activity(assetId: string): Promise<PhotoActivity>;
   createActivity(req: CreateActivityRequest): Promise<FrameActivity>;
@@ -49,15 +59,25 @@ export interface KioskApi {
   /** Overview timeline page (newest taken date first); `year` starts at that year. */
   timeline(cursor: string | null, limit: number, year?: number | null): Promise<TimelinePage>;
   notifications(limit: number): Promise<NotificationList>;
+  /** Overview «Album»: the frame's included albums with covers. */
+  albums(): Promise<AlbumList>;
+  /** Photos of one album, newest taken first. */
+  album(id: string, cursor: string | null, limit: number): Promise<AlbumPage>;
+  /** Overview «Likt»: liked photos; `who` = "all", "mine" or an Immich user id. */
+  liked(who: string, sort: LikedSort, cursor: string | null, limit: number): Promise<LikedPage>;
+  /** Overview «Varsel»: likes, comments and new shares, newest first. */
+  history(cursor: string | null, limit: number): Promise<HistoryPage>;
+  /** Overview «Skjulte»: photos hidden from this frame. */
+  hidden(): Promise<DisplayHiddenPhoto[]>;
+  /** Show a hidden photo on the frame again (no-op in the admin preview). */
+  unhide(assetId: string): Promise<void>;
   /** Mark notifications up to `upTo` seen for the whole frame (no-op in the admin preview). */
   markSeen(upTo: number): Promise<void>;
-  /** The frame's own pause button: same persisted state as HA (no-op in the admin preview). */
-  control(req: KioskControlRequest): Promise<void>;
   /** Subscribe to the SSE stream. `onOpen(false)` signals a broken connection (it reconnects itself). */
   events(onEvent: (e: FrameEvent) => void, onOpen?: (open: boolean) => void): EventStreamHandle;
 }
 
-const EVENT_TYPES: FrameEvent["type"][] = ["activity", "control", "settings", "new_photos", "build", "notifications", "photos_hidden"];
+const EVENT_TYPES: FrameEvent["type"][] = ["activity", "control", "settings", "new_photos", "build", "notifications", "photos_hidden", "device"];
 
 /** Reads the display token from `/f/{token}` (any prefix before /f/ is tolerated). */
 export function tokenFromPath(pathname: string): string | null {
@@ -104,7 +124,11 @@ export function httpApi(token: string, base = "/api", fetchImpl: typeof fetch = 
   }
 
   return {
-    config: () => call<KioskConfig>("GET", "/config"),
+    config: (deviceId) => call<KioskConfig>("GET", deviceId && !preview ? `/config?device=${encodeURIComponent(deviceId)}` : "/config"),
+    updateDevice: async (id, req) => {
+      if (preview) throw new ApiError(403, "preview");
+      return call<KioskDevice>("PUT", `/devices/${encodeURIComponent(id)}`, req);
+    },
     programme: (after, count) => {
       const q = new URLSearchParams({ count: String(Math.min(10, Math.max(1, count))) });
       if (after) q.set("after", after);
@@ -124,8 +148,25 @@ export function httpApi(token: string, base = "/api", fetchImpl: typeof fetch = 
       return call<TimelinePage>("GET", `/timeline?${q}`);
     },
     notifications: (limit) => call<NotificationList>("GET", `/notifications?limit=${Math.min(50, Math.max(0, limit))}`),
+    albums: () => call<AlbumList>("GET", "/overview/albums"),
+    album: (id, cursor, limit) => {
+      const q = new URLSearchParams({ limit: String(Math.min(120, Math.max(1, limit))) });
+      if (cursor) q.set("cursor", cursor);
+      return call<AlbumPage>("GET", `/overview/albums/${encodeURIComponent(id)}?${q}`);
+    },
+    liked: (who, sort, cursor, limit) => {
+      const q = new URLSearchParams({ who, sort, limit: String(Math.min(60, Math.max(1, limit))) });
+      if (cursor) q.set("cursor", cursor);
+      return call<LikedPage>("GET", `/overview/liked?${q}`);
+    },
+    history: (cursor, limit) => {
+      const q = new URLSearchParams({ limit: String(Math.min(50, Math.max(1, limit))) });
+      if (cursor) q.set("cursor", cursor);
+      return call<HistoryPage>("GET", `/overview/history?${q}`);
+    },
+    hidden: () => call<DisplayHiddenPhoto[]>("GET", "/hidden"),
+    unhide: async (id) => { if (!preview) await call<void>("DELETE", `/hidden/${encodeURIComponent(id)}`); },
     markSeen: async (upTo) => { if (!preview) await call<void>("POST", "/notifications/seen", { upTo }); },
-    control: async (req) => { if (!preview) await call<void>("POST", "/control", req); },
     events(onEvent, onOpen) {
       if (typeof EventSource === "undefined") return { close() {} };
       const es = new EventSource(`${root}/events`);

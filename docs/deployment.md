@@ -59,27 +59,55 @@ onboarding or permissive SSO policies.
 | `OIDC_BUTTON_TEXT` | `Logg inn med SSO` |
 | `OIDC_ALLOWED_EMAILS` | Optional comma-separated verified email allowlist, case-insensitive |
 | `OIDC_ALLOWED_GROUPS` | Optional comma-separated allowlist matched against string values in the `groups` claim, case-sensitive |
-| `OIDC_ADMIN_GROUPS` | Optional comma-separated `groups` values that grant admin; if set, roles are reconciled on each successful OIDC login except that the last admin is not demoted |
+| `OIDC_ADMIN_GROUPS` | Optional comma-separated `groups` values that grant admin; when configured, every successful OIDC login reconciles the user's role, including demotion of the last SSO admin |
+| `OIDC_LINK_EXISTING` | `off` (default) or `email`; opt in to linking exactly one existing local account by an admin-assigned email and a matching verified OIDC email |
 
 Boolean flags accept `true`/`false` or `1`/`0`. Set environment values on the service, not only in
 Compose's interpolation environment; uncomment the OIDC variables in the example as needed.
 
-## OIDC / Authentik
+## OIDC
 
-1. Register the **exact** callback `https://frame.example.org/api/auth/oidc/callback`. Enable the
-   authorization-code flow with S256 PKCE and use the provider's discovery issuer (including its path).
-2. Configure claims for verified `email` and/or `groups`. The app consults UserInfo when needed and
-   verifies it belongs to the same subject. With both allowlists configured, the account must satisfy
-   **both**; a group list matches if at least one value is present. Empty lists impose no restriction.
-3. Start sign-in from the app, not from a bookmarked provider callback. The first successful account on
-   an empty database becomes admin. Accounts are keyed by `(issuer, subject)` and never linked to local
-   users by email or name. With no admin group mapping, later OIDC accounts start as ordinary users
-   and can be promoted in the app.
-4. For emergency access in `oidc` mode, enable break-glass and provision and test a separate local admin
-   while you can still sign in. For immediate revocation of a departed SSO user, also remove their
-   provider access or app allowlist membership: deleting the user removes app sessions and owned frames,
-   but an identity that retains login permission can provision a new account. Provider-side changes are
-   checked on sign-in, not on every request. App logout does not sign out of the IdP.
+- Register the exact callback `/api/auth/oidc/callback` under `APP_URL`. Use authorization code with
+  S256 PKCE and the provider's discovery issuer, including its path. Start sign-in from the app.
+- Accounts are keyed by `(issuer, subject)`. The app creates and updates users **just in time** at
+  sign-in: display name and email are copied from claims, and `preferred_username` is used when it
+  doesn't conflict. Profile email is informational unless the provider verifies it. Pre-provisioning
+  users without sign-in would require SCIM, which is not implemented.
+- If both allowlists are configured the identity must satisfy both. Each group list matches any one
+  name, case-sensitively. If `OIDC_ADMIN_GROUPS` is set, only those groups grant OIDC admin, even on
+  an empty database. Otherwise the first user on an empty database becomes admin and later roles
+  can be managed in the app. Keep a separate, tested local admin in `both` mode or explicitly enable
+  `AUTH_ALLOW_LOCAL_BREAK_GLASS=true` in `oidc` mode; never link the recovery account.
+- Group and allowlist changes are checked at sign-in. A callback with a verified identity that fails
+  the allowlist revokes that user's sessions, as does a role change during login. Where the IdP
+  blocks login before the callback or a user doesn't sign in again, existing OIDC sessions expire
+  within 24 hours (no sliding renewal). Upgrading to this schema signs out pre-existing SSO sessions
+  once. App logout does not log out of the IdP; frame display/control tokens are separate.
+
+### Authentik
+
+Create an application named **Immich Family Frame**, slug `immich-frame`, with an OAuth2/OpenID
+provider. Use **Confidential**, token endpoint authentication `client_secret_basic`, the
+**Authorization Code** grant with S256 PKCE, and a **strict** redirect URI:
+`https://frame.tokhe.im/api/auth/oidc/callback`. Select an **RSA signing key** (e.g. Authentik's
+self-signed certificate/key pair for RS256, not the client secret), include claims in the ID token,
+and use **per-provider issuer mode** with `OIDC_ISSUER=https://authentik.tokhe.im/application/o/immich-frame/`.
+Choose **Based on user UUID** for the subject (hashed user ID is also stable); don't use email or
+username and don't change the issuer or subject mode after users have signed in.
+
+Select the default `openid`, `profile`, and `email` mappings and set `OIDC_SCOPES=openid profile email`:
+Authentik's default `profile` mapping emits group names in `groups`. If using customized mappings,
+ensure `groups` is a list of group names and request a separate `groups` scope only if you defined it.
+Set `OIDC_ALLOWED_GROUPS=immich-frame-users,immich-frame-admins` and
+`OIDC_ADMIN_GROUPS=immich-frame-admins` if using those two groups, then assign members in Authentik.
+
+**Linking existing accounts:** Keep linking off by default. Authentik's default email mapping returns
+`email_verified: false`. Enable linking only after deploying a provider mapping backed by an actual
+email-verification process (never return `true` for arbitrary profile addresses). Then, in app **Users**,
+enter the verified address on each intended local account and set `OIDC_LINK_EXISTING=email` for the
+migration. The first matching SSO login preserves the account ID, frames, and Immich keys, logs the
+link, revokes old sessions, and converts that account to SSO-only. Disabling linking afterwards does
+not undo links. Stage before first SSO login: already-provisioned SSO users aren't merged with locals.
 
 ## Home Assistant
 

@@ -300,7 +300,7 @@ describe('evening modes', () => {
     expect((await call<AdminFrame>(f.admin,200,'PATCH',{settings:legacy})).settings.evening.mode).toBe('never');
     const always = {...DEFAULT_FRAME_SETTINGS, evening:{...DEFAULT_FRAME_SETTINGS.evening, mode:'always'}};
     await call(f.admin,200,'PATCH',{settings:always});
-    expect(await state()).toMatchObject({evening:true,dim:0.85});
+    expect(await state()).toMatchObject({evening:true,dim:DEFAULT_FRAME_SETTINGS.evening.dim});
     // The HA override still wins.
     await call(`/api/control/${f.id}`,204,'POST',{cmd:'evening',value:false},auth);
     expect((await state()).evening).toBe(false);
@@ -316,7 +316,7 @@ describe('evening modes', () => {
     store.run("INSERT INTO users(id,username,password,role) VALUES('u','kari','x','admin')");
     const legacy = (enabled: boolean) => JSON.stringify({...DEFAULT_FRAME_SETTINGS, evening:{enabled, start:'21:00', end:'06:00', themeId:'kino', dim:0.7}});
     store.run("INSERT INTO frames(id,owner_id,name,display_token,control_token,settings) VALUES('on','u','on','d1','c1',?),('off','u','off','d2','c2',?)", legacy(true), legacy(false));
-    store.run('PRAGMA user_version=8');
+    store.db.exec('ALTER TABLE users DROP COLUMN email; ALTER TABLE users DROP COLUMN display_name; PRAGMA user_version=8;');
     store.db.close();
     const again = new Store(dir);
     const settings = Object.fromEntries(again.all<{id:string; settings:string}>('SELECT id,settings FROM frames').map(r => [r.id,JSON.parse(r.settings).evening]));

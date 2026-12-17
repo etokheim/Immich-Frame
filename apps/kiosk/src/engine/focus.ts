@@ -72,7 +72,7 @@ export class FocusHost {
             <button class="k-like" type="button" aria-pressed="false" data-k="like"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HEART}"/></svg><span></span></button>
             <span class="k-liketext" data-k="liketext"></span>
           </div>
-          <div class="k-hide-row" data-k="hide-row"><button class="k-chip" type="button" data-k="hide" ${d.onHide ? "" : "disabled"}>${escapeHtml(t("focus.hide"))}</button></div>
+          <div class="k-more" data-k="more"><button class="k-more-b" type="button" data-k="more-b" aria-haspopup="menu" aria-expanded="false" aria-label="${escapeHtml(t("focus.more"))}" title="${escapeHtml(t("focus.more"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
         </div>
         <div class="k-thread" data-k="thread"><div class="k-thread-h">${escapeHtml(t("comments.title"))}</div><ul class="k-comments" data-k="comments"></ul></div>
         <div class="k-chips" data-k="chips">${QUICK.map((k) => `<button class="k-chip" type="button">${escapeHtml(t(k))}</button>`).join("")}</div>
@@ -83,10 +83,13 @@ export class FocusHost {
           </form>
           <p class="k-off" data-k="off" hidden>${escapeHtml(t("activity.off"))}</p>
         </div>
+        <div class="k-menu" data-k="menu" role="menu" aria-label="${escapeHtml(t("focus.more"))}" hidden>
+          <button class="k-menu-i k-hide" type="button" role="menuitem" data-k="hide" ${d.onHide ? "" : "disabled"}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c5.5 0 9 5.5 9.6 7-.3.7-1.2 2.3-2.7 3.8M6.4 6.4C4.3 7.8 2.9 10.1 2.4 12c.6 1.5 4.1 7 9.6 7 1.9 0 3.6-.6 5-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg><span>${escapeHtml(t("focus.hide"))}</span></button>
+        </div>
         <div class="k-hide-confirm" data-k="hide-confirm" hidden>
           <p>${escapeHtml(t("focus.hideConfirm"))}</p>
           <p role="alert" data-k="hide-error" hidden>${escapeHtml(t("focus.hideError"))}</p>
-          <div class="k-hide-actions"><button class="k-chip" type="button" data-k="hide-cancel">${escapeHtml(t("focus.hideCancel"))}</button><button class="k-chip" type="button" data-k="hide-accept">${escapeHtml(t("focus.hideAccept"))}</button></div>
+          <div class="k-hide-actions"><button class="k-chip" type="button" data-k="hide-cancel">${escapeHtml(t("focus.hideCancel"))}</button><button class="k-chip k-danger" type="button" data-k="hide-accept">${escapeHtml(t("focus.hideAccept"))}</button></div>
         </div>
       </aside>`;
     d.chrome.appendChild(el);
@@ -95,8 +98,15 @@ export class FocusHost {
 
     this.q("close").addEventListener("click", () => void this.close());
     el.querySelector(".k-focus-scrim")!.addEventListener("click", () => void this.close());
+    // «Skjul frå ramma» lives in the ⋯ menu: a secondary, destructive action kept away from Lik and Lukk
+    this.q("more-b").addEventListener("click", () => this.showMenu(this.q("menu").hidden));
+    el.addEventListener("pointerdown", (e) => {
+      const t = e.target as Node;
+      if (!this.q("menu").hidden && !this.q("menu").contains(t) && !this.q("more-b").contains(t)) this.showMenu(false);
+    });
     this.q("hide").addEventListener("click", () => {
       if (!this.s || this.s.closing || !d.onHide) return;
+      this.showMenu(false, false);
       this.showHideConfirm(true);
       this.q("hide-error").hidden = true;
       this.q("hide-cancel").focus();
@@ -136,6 +146,7 @@ export class FocusHost {
     window.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || !this.s) return;
       if (!this.q("hide-confirm").hidden) this.cancelHide();
+      else if (!this.q("menu").hidden) this.showMenu(false);
       else void this.close();
     });
   }
@@ -150,15 +161,37 @@ export class FocusHost {
   private showHideConfirm(show: boolean) {
     const confirm = this.q("hide-confirm");
     confirm.hidden = !show;
+    confirm.parentElement!.classList.toggle("confirming", show);
     for (const child of confirm.parentElement!.children) {
       if (child !== confirm) (child as HTMLElement).inert = show;
     }
   }
 
+  /** The ⋯ menu: opens under its button (above it when the panel has no room below), inside the panel. */
+  private showMenu(show: boolean, refocus = true) {
+    const menu = this.q("menu"), btn = this.q("more-b");
+    if (menu.hidden === !show) return;
+    const restoreFocus = !show && refocus && this.s && !this.s.closing && menu.contains(document.activeElement);
+    menu.hidden = !show;
+    btn.setAttribute("aria-expanded", String(show));
+    if (!show) {
+      if (restoreFocus) btn.focus({ preventScroll: true });
+      return;
+    }
+    const panel = menu.parentElement!, pr = panel.getBoundingClientRect(), br = btn.getBoundingClientRect();
+    const gap = 6, h = menu.offsetHeight;
+    const below = br.bottom + gap + h <= pr.bottom - 8;
+    Object.assign(menu.style, {
+      right: `${Math.max(8, Math.round(pr.right - br.right))}px`,
+      top: below ? `${Math.round(br.bottom - pr.top + gap)}px` : `${Math.max(8, Math.round(br.top - pr.top - gap - h))}px`,
+    });
+    this.q<HTMLButtonElement>("hide").focus({ preventScroll: true });
+  }
+
   private cancelHide() {
     if (this.q<HTMLButtonElement>("hide-accept").disabled) return;
     this.showHideConfirm(false);
-    this.q("hide").focus();
+    this.q("more-b").focus();
   }
 
   private async confirmHide() {
@@ -193,6 +226,7 @@ export class FocusHost {
     this.sheetGrow = 0;
     await this.d.onOpen();
     if (this.s !== s || s.closing) return;
+    this.showMenu(false, false);
     this.showHideConfirm(false);
     this.renderHeader(photo);
     this.renderActivity();
@@ -252,6 +286,7 @@ export class FocusHost {
     if (!s || s.closing) return;
     s.closing = true;
     if (s.idle) clearTimeout(s.idle);
+    this.showMenu(false, false);
     (document.activeElement as HTMLElement | null)?.blur?.();
     const print = this.el.querySelector<HTMLElement>(".k-focus-print")!;
     const panel = this.el.querySelector<HTMLElement>(".k-panel")!;
@@ -373,9 +408,7 @@ export class FocusHost {
     panel.classList.toggle("compact", pn.h < 550);
     const tight = pn.h < 400;
     panel.classList.toggle("tight", tight);
-    // Use the existing photo actions row; on tight sheets the like sits in the title row instead.
-    const hideRow = this.q("hide-row"), target = this.q(tight ? "footer" : "actions");
-    if (hideRow.parentElement !== target) target.append(hideRow);
+    this.showMenu(false);
     panel.classList.toggle("narrow", pn.w < 420);
     // slim: the small-square side panel (≈ 320 px), where label pills size to their text
     panel.classList.toggle("slim", side && pn.w < 340);
@@ -443,7 +476,7 @@ export class FocusHost {
     const last = lis[lis.length - 1];
     const panel = this.el.querySelector<HTMLElement>(".k-panel")!;
     if (last && panel.dataset.side === "bottom" && th.clientHeight > 0) {
-      const lack = Math.ceil(last.offsetHeight - th.clientHeight);
+      const lack = Math.ceil(Math.max(50, last.offsetHeight) - th.clientHeight);
       if (lack > 1 && this.sheetRoom > 1) {
         this.sheetGrow += Math.min(lack, this.sheetRoom);
         this.sheetRoom = 0;

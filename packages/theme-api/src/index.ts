@@ -3,7 +3,7 @@
  * Changing this file is an API change: bump THEME_API_VERSION when you break compatibility and update
  * docs/themes.md and every built-in theme in the same PR.
  */
-import type { Chapter, CollectionKind, FramePhoto, FrameActivity, FrameNotification, MotionLevel, Occasion, Tempo } from "@frame/shared";
+import type { Chapter, CollectionKind, FramePhoto, FrameActivity, FrameNotification, MotionLevel, Occasion, Scheme, Tempo } from "@frame/shared";
 
 export const THEME_API_VERSION = 1 as const;
 
@@ -27,8 +27,22 @@ export interface ThemeManifest {
   /** Main themes appear in the theme picker; "chapter" themes are only used via content matching / overrides. */
   role: "main" | "chapter";
   affinities: Affinity[];
-  /** Background luminance; the engine uses it for toasts/fallbacks and HA day/evening pairing. */
+  /** Default background luminance (the first scheme); the stage background behind the theme follows the shown scheme. */
   tone: "light" | "dark";
+  /**
+   * Appearances (decision 0019) the theme can show, e.g. `["light", "dark"]`. Default: `[tone]`. The engine
+   * sets `settings.scheme` and `data-scheme` on the stage root to the one in use; a theme with one keeps it.
+   * Style the dark variant with `.k-root[data-scheme="dark"] [data-theme="<id>"] …` and return matching
+   * chrome vars from `chromeVars()` (re-read when the scheme changes).
+   */
+  schemes?: Array<"light" | "dark">;
+  /**
+   * CSS selector (inside the theme root) for the elements evening mode dims: photos and light «paper»
+   * (white mats, polaroid borders, light cards), never the wall. Default `img`. The engine applies
+   * `filter: brightness(var(--k-photo-dim))` to them; do not match an element and its own descendant.
+   * GL tiles are dimmed by the engine.
+   */
+  paper?: string;
   verified: boolean;
   /** Scene kinds planScenes can produce (harness enumerates them). */
   scenes?: string[];
@@ -46,6 +60,8 @@ export interface ThemeSettings {
   tempo: Tempo;
   motion: MotionLevel;
   captions: boolean;
+  /** Appearance in use (one of the manifest's `schemes`). Live: changes at any time, not only between scenes. */
+  scheme: Scheme;
 }
 
 /** A scene = one composition on screen. The theme decides how a chapter is split into scenes. */

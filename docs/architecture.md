@@ -15,7 +15,7 @@
   `FRAME_ANCESTORS`, `IMAGE_CACHE_MB`, `ACTIVITY_POLL_MS`). `IMMICH_ALBUM_IDS` optionally limits the
   server to a comma-separated list of album UUIDs, used to isolate the live test fixture. See
   [deployment](deployment.md) for the complete env reference.
-- **DB** (`node:sqlite`, WAL, migrations in code, `PRAGMA user_version` = migration count; 9 so far):
+- **DB** (`node:sqlite`, WAL, migrations in code, `PRAGMA user_version` = migration count; 12 so far):
   `users`, `sessions`, `oidc_pending`, `frames`, `frame_albums`, `assets`, `album_assets`, `people`,
   `birthdays`, `shown`, `frame_status`, `activity_seen`, `notifications` (5), `immich_credentials` (6), `hidden_assets` (8).
   - `notifications` holds likes/comments by *other* users on the frame's photos (monotonic `seq`;
@@ -71,26 +71,36 @@ All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame
 
 | Method & path | Body / query | Returns |
 |---|---|---|
-| `GET /config` | – | `KioskConfig` |
+| `GET /config` | optional `?device=<id>` (registers this browser, decision 0019) | `KioskConfig` (with `device` when `?device=` was given, not in preview) |
+| `PUT /devices/{deviceId}` | `UpdateDeviceRequest` (`name?`, `overrides?`) | `KioskDevice`; SSE `device` event to the frame's displays; 403 in preview |
 | `GET /programme` | `?after={chapterId}&count={n≤10}` | `ProgrammePage` |
 | `GET /photo/{assetId}` | – | JPEG/WebP preview (asset must be in the frame's set) |
 | `GET /activity` | `?assetId=` | `PhotoActivity` |
 | `POST /activity` | `CreateActivityRequest` | `FrameActivity` |
 | `DELETE /activity/{id}` | – | 204 (only `isMine`) |
 | `POST /shown` | `ShownReport` | 204 |
-| `POST /status` | `FrameStatusReport` | 204 |
+| `POST /status` | `FrameStatusReport` (optional `deviceId`, `scheme`) | 204; also stored on the device's record |
 | `POST /photo/{assetId}/hide` | – | 204; hides the photo from this frame ([decision 0017](decisions/0017-hidden-photos.md)); 404 for photos outside the frame's set; 429 after 20/min per frame or 120/min per IP |
 | `GET /events` | SSE | `FrameEvent` stream (event name = `type`); 25 s heartbeat comment |
 | `GET /overview/recent` | `?limit=1..60` (24) | `RecentPage` (`OverviewPhoto[]`, newest shares first) |
 | `GET /timeline` | `?cursor=&year=YYYY&limit=1..120` (60) | `TimelinePage` (newest taken first, undated last; `years` on the first page) |
 | `GET /notifications` | `?limit=0..50` (20) | `NotificationList` (`items`, `unread`, `latestSeq`) |
 | `POST /notifications/seen` | `MarkSeenRequest` `{upTo}` | 204; clamps to the newest seq; SSE `notifications` to every display |
-| `POST /control` | `KioskControlRequest` `{cmd:"pause"\|"resume"}` | 204; same persisted override and SSE fan-out as the HA command |
+| `GET /overview/albums` | – | `AlbumList` (included albums with eligible photos, cover thumbnail, count) |
+| `GET /overview/albums/{albumId}` | `?cursor=&limit=1..120` (60) | `AlbumPage` (newest taken first; `album` on the first page); 404 for albums not shown |
+| `GET /overview/liked` | `?who=all\|mine\|{userId}&sort=newest\|most&cursor=&limit=1..60` (36) | `LikedPage` (`LikedPhoto[]` with `likes`, `likedBy`; `people` on the first page) |
+| `GET /overview/history` | `?cursor=&limit=1..50` (20) | `HistoryPage` (likes/comments by others and batches of new shares, newest first) |
+| `GET /hidden` | – | `DisplayHiddenPhoto[]` (≤ 200; [decision 0020](decisions/0020-overview-v2.md)) |
+| `GET /hidden/{assetId}/photo` | – | thumbnail of a photo hidden from this frame (404 otherwise) |
+| `DELETE /hidden/{assetId}` | – | 204; shows the photo again; 404 if not hidden; 429 after 20/min per frame or 120/min per IP |
 
-The overview, notification and control routes share a per-frame rate limit (240 requests/min, 429 with
+The overview and notification routes share a per-frame rate limit (240 requests/min, 429 with
 `Retry-After`). `OverviewPhoto` extends `FramePhoto` with `thumb` (the `?size=thumb` proxy URL) and
 `sharedAt` (first seen; `null` for the initial import). The admin preview's `X-Frame-Preview: 1` turns
-`/notifications/seen` and `/control` into no-ops.
+`/notifications/seen` and `DELETE /hidden/{assetId}` into no-ops. The overview v2 routes are computed
+from the local library cache and the `likes` mirror (migration 11); they never call Immich. There is no
+display `/control` route (pause is per display, [decision 0012](decisions/0012-slideshow-navigation.md));
+an old kiosk posting to it gets 404 and keeps its local pause.
 
 The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/index.html` for any token
 and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
@@ -98,11 +108,11 @@ The admin iframe uses `?preview=1`: it skips wake lock and telemetry and marks A
 `X-Frame-Preview: 1`. The server accepts marked `/shown` and `/status` requests for a valid token
 but does not record them. `KioskConfig.overrides` is independent of the owner's settings: `evening`
 (`null` follows the schedule), `theme` (`null` follows automatic selection), `dim` (`null` uses the
-applicable day/evening default), and `paused` (initially `false`). A kiosk that understands this field
+applicable day/evening default). A `paused` flag stored by an older server is dropped. A kiosk that understands this field
 should apply it at boot; its absence on an older server means defaults. `KioskConfig.haOrigins` lists
 the origins whose `{type:"immich-family-frame:scheme", scheme}` messages set Home Assistant's dark mode;
 `?scheme=dark|light` on the display URL gives the initial value ([decision 0010](decisions/0010-evening-mode-and-home-assistant.md)).
-In preview mode the kiosk also accepts `{type:"immich-family-frame:preview", settings?, evening?}` from its
+In preview mode the kiosk also accepts `{type:"immich-family-frame:preview", settings?, evening?, scheme?}` from its
 same-origin parent and posts `{type:"immich-family-frame:preview-ready"}` once booted. A
 `{type:"photos_hidden", assetIds}` event drops photos from queued chapters and skips the current scene. Live commands arrive as
 `{type:"control", command: ControlCommand}`. `FrameStatusReport` can include `chapter: {kind, title}`;
@@ -158,7 +168,10 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
 | `GET /frames/{frameId}/programme-preview` | Frame access; optional `at` (ISO timestamp with zone, defaults to now) and `count` (1–100, default 10) | `ProgrammePreview`: array of `{kind, title, photoCount}` |
 | `POST /frames/{frameId}/rotate-display-token` | Frame access | `AdminFrame` with new `displayUrl` and `displayToken`; closes existing kiosk SSE |
 | `POST /frames/{frameId}/rotate-control-token` | Frame access | `AdminFrame` with new `controlToken` and `controlYaml` |
-| `GET /frames/{frameId}/status` | Frame access | `LiveFrameStatus` (`receivedAt`, viewport, theme, chapter, visible asset IDs, fps, user agent, evening) or `null` |
+| `GET /frames/{frameId}/status` | Frame access | `LiveFrameStatus` (`receivedAt`, viewport, theme, chapter, visible asset IDs, fps, user agent, evening, device id, scheme) or `null` |
+| `GET /frames/{frameId}/devices` | Frame access | `AdminDevice[]` (also in `AdminFrame.devices`): id, name, overrides, created/updated/last seen, last status (decision 0019) |
+| `PATCH /frames/{frameId}/devices/{deviceId}` | `UpdateDeviceRequest` (`name?`, `overrides?`; a `null` override clears it) | Updated `AdminDevice`; the device follows over SSE (`device` event) |
+| `DELETE /frames/{frameId}/devices/{deviceId}` | Frame access | 204; the device falls back to the frame's defaults and re-registers on its next config fetch |
 | `GET /frames/{frameId}/sync` | Frame access | `SyncResult` (`at` and either `result` or `error`) or `null` before a recorded attempt |
 | `POST /frames/{frameId}/sync` | Frame access | `SyncCounts` (`assets`, `added`) once complete; concurrent requests join the same sync |
 | `POST /control/{frameId}` | `ControlCommand`, `Authorization: Bearer <controlToken>` | 204; no session cookie needed |
@@ -196,9 +209,9 @@ admin access. Frame routes return `404 unknown_frame` for both inaccessible and 
     theme boundaries), hidden pages, and SSE commands.
 - **Navigation (`engine/nav.ts`, decision 0012):** horizontal swipe (touch and pointer drag) and arrow keys
   move one scene; a tap on bare wall or the bottom edge band, or a moving mouse, reveals the control bar
-  (‹ · pause/play · Oversikt · ›), which hides after 4 s. The kiosk's pause posts the shared HA pause
-  (`POST /control`) and resumes by itself after `settings.pauseMinutes` without interaction; an HA pause
-  is never auto-resumed. A status cluster (paused pill, unread badge) sits beside the theme's clock.
+  (‹ · pause/play · Oversikt · ›), which hides after 4 s. The kiosk's pause holds this display only (director
+  reason `user`, in memory, never sent to the server) and resumes by itself after `settings.pauseMinutes`
+  without interaction. The HA screen pause (reason `screen`) is separate. A status cluster (paused pill, unread badge) sits beside the theme's clock.
 - **Notifications (`engine/notifications.ts`, decision 0013):** mirrors the server's unread count (boot
   fetch + SSE), exposed to themes as `engine.notifications` / `ThemeInstance.notifications?()`.
 - **Overview (`engine/overview.ts`, decision 0014):** full-screen «Oversikt» with Nyleg delt, Varsel and
@@ -246,8 +259,8 @@ On a fully set-up frame the Immich, Album and Home Assistant sections start fold
 - Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
 - Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
 - E2E (Playwright): `npm run e2e` runs the kiosk suite (boot at 1480×1040 and 560×560, like/comment
-  round-trips, an SSE activity toast, a newly synced chapter, swipe next/prev, the control bar, the shared
-  pause reaching HA state, the notification badge, the overview and marking notifications seen,
+  round-trips, an SSE activity toast, a newly synced chapter, swipe next/prev, the control bar, pause staying
+  on its own display (two pages, reloads), the notification badge, the overview and marking notifications seen,
   birthday/holiday previews) and the admin suite
   (`tools/e2e/src/admin.test.ts`: onboarding, login, frame creation, a limited key's missing permissions,
   the valid key, albums, theme settings reaching the kiosk config, the copied display URL playing photos,

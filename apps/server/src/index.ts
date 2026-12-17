@@ -22,15 +22,17 @@ import type { Config } from './config.js';
 import { digest, equal, passwordHash, token, verifyPassword } from './crypto.js';
 import { canUseCredential, deleteCredential, mountCredentialRoutes, saveCredential } from './credentials.js';
 import { mountHiddenAdmin, mountHiddenDisplay } from './hidden.js';
+import { adminDevice, kioskDevice, listDevices, mountDeviceAdmin, mountDeviceDisplay, recordDeviceStatus, touchDevice } from './devices.js';
 import { controlRateLimit, controlYaml, scheduledEvening } from './home-assistant.js';
 import { albumIncluded, settingsOf, overridesOf } from './db.js';
 import type { Album, Frame, User } from './db.js';
 import { ImmichClient, ImmichError } from './immich.js';
+import * as overview from './overview.js';
 import * as schema from './schema.js';
 import { ApiError, FrameService, toActivity } from './service.js';
 
 const SESSION = 'frame_session', SESSION_MS = 30 * 86_400_000;
-const publicUser = ({id, username, role, oidc_subject}: User): AdminUser => ({id,username,role,authProvider:oidc_subject === null ? 'local' : 'oidc'});
+const publicUser = ({id, username, role, oidc_subject, email, display_name}: User): AdminUser => ({id,username,role,authProvider:oidc_subject === null ? 'local' : 'oidc', ...(email ? {email} : {}), ...(display_name ? {displayName:display_name} : {})});
 const frameUser = (f: Frame) => ({ id: f.immich_user_id ?? '', name: f.immich_user_name ?? '' });
 const notLastAdmin = (db: FrameService['store'], user: User) => {
   if (user.role === 'admin' && !db.get('SELECT 1 FROM users WHERE role=? AND id<>?', 'admin',user.id)) throw new ApiError(409,'last_admin');
@@ -77,7 +79,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     syncedAt:f.synced_at === null ? null : new Date(f.synced_at).toISOString(), syncError:f.sync_error,
     lastSync:f.sync_finished_at === null ? null : {at:new Date(f.sync_finished_at).toISOString(),
       ...(f.sync_error !== null ? {error:f.sync_error,result:null} : {error:null,result:JSON.parse(f.sync_result!) as SyncCounts})},
-    status:frameStatus(f.id) });
+    status:frameStatus(f.id), devices:listDevices(db,f.id).map(adminDevice) });
   const sessionCookie = (c: Context) => ({path:'/', httpOnly:true, sameSite:'Lax' as const, secure:secureCookie(c,config)});
   const dropSession = (c: Context) => {
     const value = getCookie(c, SESSION);
@@ -87,8 +89,9 @@ export function createServer(options: {config?: Config; now?: () => number; work
     dropSession(c);
     const value = token();
     db.run('DELETE FROM sessions WHERE expires_at <= ?', now());
-    db.run('INSERT INTO sessions VALUES(?,?,?)', digest(value), u.id, now() + SESSION_MS);
-    setCookie(c, SESSION, value, {...sessionCookie(c),maxAge:SESSION_MS/1000});
+    const ttl = u.oidc_subject === null ? SESSION_MS : 86_400_000;
+    db.run('INSERT INTO sessions VALUES(?,?,?)', digest(value), u.id, now() + ttl);
+    setCookie(c, SESSION, value, {...sessionCookie(c),maxAge:ttl/1000});
   };
   const attempts = new Map<string, {until:number; count:number}>();
   const limit = (c: Context, username: string) => {
@@ -120,7 +123,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (config.authMode === 'oidc') throw new ApiError(403,'local_login_disabled');
     if (db.get('SELECT 1 FROM users LIMIT 1')) throw new ApiError(409, 'onboarding_complete');
     const input = await body(c, schema.credentials); limit(c,input.username);
-    const u: User = {id:randomUUID(), username:input.username, password:await passwordHash(input.password), role:'admin',oidc_issuer:null,oidc_subject:null};
+    const u: User = {id:randomUUID(), username:input.username, password:await passwordHash(input.password), role:'admin',oidc_issuer:null,oidc_subject:null,email:null,display_name:null};
     db.transaction(() => {
       if (db.get('SELECT 1 FROM users LIMIT 1')) throw new ApiError(409, 'onboarding_complete');
       db.run('INSERT INTO users(id,username,password,role) VALUES(?,?,?,?)', u.id, u.username, u.password, u.role); openSession(c, u);
@@ -132,7 +135,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const input = await body(c, schema.credentials), attempt = limit(c,input.username);
     const u = db.get<User>('SELECT * FROM users WHERE username=? AND oidc_subject IS NULL', input.username);
     if (!await verifyPassword(input.password,u?.password) || !u) throw new ApiError(401, 'invalid_credentials');
-    const current = db.get<User>('SELECT * FROM users WHERE id=? AND password=?',u.id,u.password);
+    const current = db.get<User>('SELECT * FROM users WHERE id=? AND password=? AND oidc_subject IS NULL',u.id,u.password);
     if (!current || (config.authMode === 'oidc' && current.role !== 'admin')) throw new ApiError(401,'invalid_credentials');
     attempts.delete(attempt); openSession(c,current); return c.json(publicUser(current));
   });
@@ -149,7 +152,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (!await verifyPassword(input.currentPassword,u.password)) throw new ApiError(401,'invalid_credentials');
     const hash = await passwordHash(input.newPassword);
     db.transaction(() => {
-      if (!db.run('UPDATE users SET password=? WHERE id=? AND password=?',hash,u.id,u.password).changes) throw new ApiError(409,'user_changed');
+      if (!db.run('UPDATE users SET password=? WHERE id=? AND password=? AND oidc_subject IS NULL',hash,u.id,u.password).changes) throw new ApiError(409,'user_changed');
       db.run('DELETE FROM sessions WHERE user_id=?',u.id);
       openSession(c,u);
     });
@@ -164,7 +167,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (!localEnabled) throw new ApiError(403,'local_login_disabled');
     const input = await body(c, schema.createUser);
     if (config.authMode === 'oidc' && input.role !== 'admin') throw new ApiError(403,'local_login_disabled');
-    const u: User = {...input, id:randomUUID(), password:await passwordHash(input.password),oidc_issuer:null,oidc_subject:null};
+    const u: User = {...input, id:randomUUID(), password:await passwordHash(input.password),oidc_issuer:null,oidc_subject:null,email:null,display_name:null};
     db.transaction(() => {
       if (!db.get('SELECT 1 FROM users WHERE id=? AND role=?',c.get('user').id,'admin')) throw new ApiError(403,'admin_required');
       if (!db.run('INSERT OR IGNORE INTO users(id,username,password,role) VALUES(?,?,?,?)', u.id, u.username, u.password, u.role).changes) throw new ApiError(409, 'username_exists');
@@ -172,14 +175,18 @@ export function createServer(options: {config?: Config; now?: () => number; work
     return c.json(publicUser(u), 201);
   });
   app.patch('/api/users/:id', async c => {
-    const {role} = await body(c,schema.updateUser), id = c.req.param('id');
+    const {role, email} = await body(c,schema.updateUser), id = c.req.param('id');
     const updated = db.transaction(() => {
       if (!db.get('SELECT 1 FROM users WHERE id=? AND role=?',c.get('user').id,'admin')) throw new ApiError(403,'admin_required');
       const user = db.get<User>('SELECT * FROM users WHERE id=?',id);
       if (!user) throw new ApiError(404,'unknown_user');
       if (role === 'user') notLastAdmin(db,user);
-      db.run('UPDATE users SET role=? WHERE id=?',role,id);
-      return {...user,role};
+      if (email !== undefined && user.oidc_subject !== null) throw new ApiError(403,'oidc_account');
+      if (email && db.get('SELECT 1 FROM users WHERE email=? AND id<>? AND oidc_subject IS NULL',email,id))
+        throw new ApiError(409,'email_exists');
+      const updated = {...user, role:role ?? user.role, email:email === undefined ? user.email : email};
+      db.run('UPDATE users SET role=?,email=? WHERE id=?',updated.role,updated.email,id);
+      return updated;
     });
     return c.json(publicUser(updated));
   });
@@ -342,6 +349,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
   });
 
   mountHiddenAdmin(app,service);
+  mountDeviceAdmin(app,service,now);
   app.get('/api/frames/:frameId/birthdays', c => c.json(db.all<Birthday>(
     'SELECT id,name,date FROM birthdays WHERE frame_id=? ORDER BY substr(date,6),name,id',c.get('frame').id)));
   app.post('/api/frames/:frameId/birthdays', async c => {
@@ -387,17 +395,15 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const {id} = c.get('frame'); db.run('UPDATE frames SET control_token=? WHERE id=?',token(),id);
     return c.json(appFrame(db.frame(id)!));
   });
-  /** Persist a command's sticky part (same state for HA and the kiosk's own pause button) and fan it out. */
+  /** Persist a command's sticky part and fan it out. Pause is per display and never reaches the server (decision 0012). */
   function applyCommand(f: Frame, command: ControlCommand) {
     const overrides = overridesOf(f);
     switch (command.cmd) {
-      case 'pause': overrides.paused = true; break;
-      case 'resume': overrides.paused = false; break;
       case 'evening': overrides.evening = command.value; break;
       case 'theme': overrides.theme = command.value; break;
       case 'dim': overrides.dim = command.value; break;
     }
-    if (['pause','resume','evening','theme','dim'].includes(command.cmd)) {
+    if (['evening','theme','dim'].includes(command.cmd)) {
       db.run('UPDATE frames SET control_overrides=? WHERE id=?',JSON.stringify(overrides),f.id);
     }
     service.publish(f.id,{type:'control',command});
@@ -434,7 +440,6 @@ export function createServer(options: {config?: Config; now?: () => number; work
       last_seen: status?.receivedAt ?? null,
       theme: status?.themeId ?? null,
       evening,
-      paused: overrides.paused,
       dim: overrides.dim ?? (evening ? settings.evening.dim : 1),
       chapter_kind: status?.chapter?.kind ?? null,
       chapter_title: status?.chapter?.title ?? null,
@@ -459,10 +464,14 @@ export function createServer(options: {config?: Config; now?: () => number; work
   });
   mountHiddenDisplay(app,service,config);
   app.get('/api/f/:token/config', c => {
-    const f = c.get('frame');
+    const f = c.get('frame'), deviceId = c.req.query('device');
+    // `?device=` registers this browser as one of the frame's devices (decision 0019); the admin preview never does
+    if (deviceId !== undefined && !schema.deviceId.safeParse(deviceId).success) throw new ApiError(400,'invalid_device');
+    const device = deviceId && c.req.header('X-Frame-Preview') !== '1' ? kioskDevice(touchDevice(db,f.id,deviceId,now())) : undefined;
     const result: KioskConfig = {frameId:f.id,name:f.name,locale:'nn',settings:settingsOf(f),overrides:overridesOf(f),frameUser:frameUser(f),buildId:service.buildId,
       albumThemes:Object.fromEntries(db.includedAlbums(f.id).filter(a => a.theme !== null).map(a => [a.id,a.theme!])),
-      haOrigins:config.ancestors.split(' ').filter(a => /^https?:\/\//.test(a)),now:new Date(now()).toISOString()};
+      haOrigins:config.ancestors.split(' ').filter(a => /^https?:\/\//.test(a)),now:new Date(now()).toISOString(),
+      ...(device ? {device} : {})};
     return c.json(result);
   });
   app.get('/api/f/:token/programme', c => {
@@ -502,6 +511,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (db.frame(f.id)?.display_token !== f.display_token || !x) throw new ApiError(404,'unknown_asset');
     if (!x.activity_enabled) throw new ApiError(403,'activity_disabled');
     const activity = await service.client(f).createActivity({type:input.type,assetId:input.assetId,albumId:x.album_id,...(input.type === 'comment' ? {comment:input.comment} : {})});
+    if (db.frame(f.id)?.generation === f.generation) service.recordLike(f.id,x.album_id,activity);
     return c.json(toActivity(f,x.album_id,activity),201);
   });
   app.delete('/api/f/:token/activity/:activityId', async c => {
@@ -514,7 +524,9 @@ export function createServer(options: {config?: Config; now?: () => number; work
       if (current?.display_token !== f.display_token || current.generation !== f.generation) throw new ApiError(404,'unknown_activity');
       if (!target.assetId || !db.photo(f.id,target.assetId)) throw new ApiError(404,'unknown_activity');
       if (target.user.id !== f.immich_user_id) throw new ApiError(403,'activity_not_owned');
-      await client.deleteActivity(id); return c.body(null,204);
+      await client.deleteActivity(id);
+      db.run('DELETE FROM likes WHERE frame_id=? AND id=?',f.id,id);
+      return c.body(null,204);
     }
     throw new ApiError(404,'unknown_activity');
   });
@@ -534,20 +546,29 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (year !== undefined && !/^\d{4}$/.test(year)) throw new ApiError(400,'invalid_year');
     return c.json(service.timeline(c.get('frame'),intQuery(c,'limit',60,1,120),cursor,year === undefined ? undefined : Number(year)));
   });
+  const cursorQuery = (c: Context) => {
+    const cursor = c.req.query('cursor');
+    if (cursor !== undefined && (cursor.length > 400 || !/^[A-Za-z0-9_-]+$/.test(cursor))) throw new ApiError(400,'invalid_cursor');
+    return cursor;
+  };
+  // Overview v2 (decision 0020): albums, likes and history, all from the local library cache.
+  app.get('/api/f/:token/overview/albums', limited, c => c.json(overview.albums(service,c.get('frame'))));
+  app.get('/api/f/:token/overview/albums/:albumId', limited, c =>
+    c.json(overview.albumPage(service,c.get('frame'),c.req.param('albumId') ?? '',intQuery(c,'limit',60,1,120),cursorQuery(c))));
+  app.get('/api/f/:token/overview/liked', limited, c => {
+    const who = c.req.query('who') ?? 'all', sort = c.req.query('sort') ?? 'newest';
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(who)) throw new ApiError(400,'invalid_who');
+    if (sort !== 'newest' && sort !== 'most') throw new ApiError(400,'invalid_sort');
+    return c.json(overview.liked(service,c.get('frame'),who,sort,intQuery(c,'limit',36,1,60),cursorQuery(c)));
+  });
+  app.get('/api/f/:token/overview/history', limited, c => c.json(overview.history(service,c.get('frame'),intQuery(c,'limit',20,1,50),cursorQuery(c))));
+  mountDeviceDisplay(app,service,now,limited as never);
   app.get('/api/f/:token/notifications', limited, c => c.json(service.notifications(c.get('frame'),intQuery(c,'limit',20,0,50))));
   app.post('/api/f/:token/notifications/seen', limited, async c => {
     const f = c.get('frame'), input = await body(c,schema.markSeen);
     // the admin preview must not clear the household's notifications
     if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
     service.markSeen(f,input.upTo);
-    return c.body(null,204);
-  });
-  app.post('/api/f/:token/control', limited, async c => {
-    const f = c.get('frame'), input = await body(c,schema.kioskControl);
-    if (c.req.header('X-Frame-Preview') === '1') return c.body(null,204);
-    const current = db.frame(f.id);
-    if (current?.display_token !== f.display_token) throw new ApiError(404,'unknown_frame');
-    applyCommand(current,{cmd:input.cmd});
     return c.body(null,204);
   });
   app.post('/api/f/:token/shown', async c => {
@@ -565,7 +586,14 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const f = c.get('frame'), report = await body(c,schema.statusReport);
     if (db.frame(f.id)?.display_token !== f.display_token) throw new ApiError(404,'unknown_frame');
     const chapter = report.chapterId ? report.chapter ?? service.programmeChapter(f.id,report.chapterId) : undefined;
-    db.run('INSERT INTO frame_status VALUES(?,?,?) ON CONFLICT(frame_id) DO UPDATE SET report=excluded.report,received_at=excluded.received_at',f.id,JSON.stringify({...report,chapter}),now());
+    // An in-flight report (or a display that missed SSE) can still name a newly hidden photo.
+    // Never let that stale report reintroduce it as the admin frame card's thumbnail.
+    const hiddenIds = new Set(report.visibleAssetIds.length ? db.all<{asset_id:string}>(
+      'SELECT asset_id FROM hidden_assets WHERE frame_id=? AND asset_id IN (SELECT value FROM json_each(?))',
+      f.id, JSON.stringify(report.visibleAssetIds)).map(row => row.asset_id) : []);
+    const saved = {...report,chapter,visibleAssetIds:report.visibleAssetIds.filter(id => !hiddenIds.has(id))};
+    db.run('INSERT INTO frame_status VALUES(?,?,?) ON CONFLICT(frame_id) DO UPDATE SET report=excluded.report,received_at=excluded.received_at',f.id,JSON.stringify(saved),now());
+    if (report.deviceId) recordDeviceStatus(db,f.id,report.deviceId,saved,now());
     return c.body(null,204);
   });
   app.get('/api/f/:token/events', c => {

@@ -2,11 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { SQLInputValue } from 'node:sqlite';
-import { DEFAULT_FRAME_OVERRIDES, upgradeEvening, type AlbumMode, type FrameOverrides, type FrameSettings } from '@frame/shared';
+import { DEFAULT_FRAME_OVERRIDES, upgradeSettings, type AlbumMode, type FrameOverrides, type FrameSettings } from '@frame/shared';
 import type { components } from '@frame/immich-types';
 
 type S = components['schemas'];
-export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null }
+export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null; email: string | null; display_name: string | null }
 export interface Frame { id: string; owner_id: string; name: string; display_token: string; control_token: string; immich_url: string | null; api_key_enc: string | null;
   immich_user_id: string | null; immich_user_name: string | null; settings: string; control_overrides: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number; notifications_seen: number;
   /** Saved key in immich_credentials (migration 6). `api_key_enc` is legacy and moved there at startup. */
@@ -21,10 +21,10 @@ export interface Album { frame_id: string; id: string; name: string; description
 export interface Credential { id: string; owner_id: string | null; immich_url: string; fingerprint: string; key_enc: string; immich_user_id: string; immich_user_name: string; created_at: number }
 export interface Asset { id: string; frame_id: string; first_seen_at: number; initial_import: number; gone_at: number | null; data: string; uploader_name: string | null }
 export type SyncAsset = {asset: S['AssetResponseDto']; uploaderName: string | null};
-export const settingsOf = (f: Frame): FrameSettings => {
-  const settings = JSON.parse(f.settings) as FrameSettings;
-  return {...settings, evening: upgradeEvening(settings.evening)};
-};
+export const settingsOf = (f: Frame): FrameSettings => upgradeSettings(JSON.parse(f.settings) as FrameSettings);
+/** A display device of a frame (migration 10, decision 0019). */
+export interface Device { frame_id: string; id: string; name: string; overrides: string; created_at: number; updated_at: number;
+  last_seen: number | null; report: string | null; report_at: number | null }
 /** Is an album shown on the frame under its album mode? (SQL twin: `included()`.) */
 export const albumIncluded = (mode: AlbumMode, a: Pick<Album, 'visible' | 'excluded' | 'selected'>) =>
   !!a.visible && (mode === 'selected' ? !!a.selected : !a.excluded);
@@ -32,7 +32,11 @@ export const albumIncluded = (mode: AlbumMode, a: Pick<Album, 'visible' | 'exclu
 export const included = (fa: string) =>
   `(${fa}.visible=1 AND CASE (SELECT album_mode FROM frames WHERE id=${fa}.frame_id) WHEN 'selected' THEN ${fa}.selected=1 ELSE ${fa}.excluded=0 END)`;
 const notHidden = (a: string) => `NOT EXISTS (SELECT 1 FROM hidden_assets h WHERE h.frame_id=${a}.frame_id AND h.asset_id=${a}.id)`;
-export const overridesOf = (f: Frame): FrameOverrides => ({...DEFAULT_FRAME_OVERRIDES,...JSON.parse(f.control_overrides)});
+/** Stored overrides; a `paused` flag written before pause became per display (decision 0012) is dropped. */
+export const overridesOf = (f: Frame): FrameOverrides => {
+  const {evening,theme,dim} = {...DEFAULT_FRAME_OVERRIDES,...JSON.parse(f.control_overrides) as Partial<FrameOverrides>};
+  return {evening,theme,dim};
+};
 
 const migrations = [
   `CREATE TABLE users(id TEXT PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, password TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('admin','user')));
@@ -95,6 +99,27 @@ const migrations = [
   `UPDATE frames SET settings=json_set(json_remove(settings,'$.evening.enabled'),'$.evening.mode',
        CASE json_extract(settings,'$.evening.enabled') WHEN 0 THEN 'never' ELSE 'schedule' END)
      WHERE json_type(settings,'$.evening.enabled') IS NOT NULL;`,
+  // 10: appearance (light/dark) split from evening mode, and per-device records with overrides (decision 0019).
+  // The appearance follows the old evening mode; the stored evening theme (Kino) is kept, so a deployed frame
+  // looks the same until its owner changes it.
+  `UPDATE frames SET settings=json_set(settings,'$.appearance',json_object('mode',
+       CASE json_extract(settings,'$.evening.mode') WHEN 'always' THEN 'dark' WHEN 'never' THEN 'light'
+         WHEN 'system' THEN 'system' WHEN 'home_assistant' THEN 'home_assistant' ELSE 'schedule' END))
+     WHERE json_type(settings,'$.appearance') IS NULL;
+   CREATE TABLE IF NOT EXISTS devices(frame_id TEXT NOT NULL REFERENCES frames ON DELETE CASCADE, id TEXT NOT NULL, name TEXT NOT NULL,
+       overrides TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+       last_seen INTEGER, report TEXT, report_at INTEGER, PRIMARY KEY(frame_id,id));`,
+  // 11: mirror of asset likes on the frame's albums (everyone's, the frame user's too) for the overview's
+  // «Likt» tab. Rebuilt per album by every activity poll; existing frames fill it on their next poll.
+  // Idempotent (IF NOT EXISTS), so re-running it on a rewound user_version is harmless.
+  `CREATE TABLE IF NOT EXISTS likes(frame_id TEXT NOT NULL, album_id TEXT NOT NULL, id TEXT NOT NULL, asset_id TEXT NOT NULL, user_id TEXT NOT NULL,
+       user_name TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(frame_id,id),
+       FOREIGN KEY(frame_id,album_id) REFERENCES frame_albums ON DELETE CASCADE);
+   CREATE INDEX IF NOT EXISTS likes_by_asset ON likes(frame_id,asset_id);`,
+  // 12: profile + admin-assigned migration email; expire old, longer-lived OIDC sessions.
+  `ALTER TABLE users ADD COLUMN email TEXT COLLATE NOCASE;
+   ALTER TABLE users ADD COLUMN display_name TEXT;
+   DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE oidc_subject IS NOT NULL);`,
 ];
 export class Store {
   readonly db: DatabaseSync;

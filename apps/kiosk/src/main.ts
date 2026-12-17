@@ -3,6 +3,7 @@ import { createKiosk } from "./kiosk.js";
 import { httpApi, tokenFromPath } from "./api.js";
 import { enableOffline } from "./engine/offline.js";
 import { schemeParam } from "./engine/control.js";
+import { deviceId } from "./engine/device.js";
 import { builtinThemes } from "./themes.js";
 import { t } from "@frame/shared/i18n";
 
@@ -21,7 +22,9 @@ async function boot() {
   const api = httpApi(token, undefined, undefined, preview);
   try {
     await createKiosk({ root, api, themes: builtinThemes, statusIntervalMs: preview ? 0 : undefined,
-      dev: params.has("dev") && params.get("dev") !== "0", scheme: schemeParam(location.search), preview });
+      dev: params.has("dev") && params.get("dev") !== "0", scheme: schemeParam(location.search), preview,
+      // each browser is its own device with its own overrides (decision 0019); the admin preview is none
+      deviceId: preview ? null : deviceId() });
   } catch (err) {
     console.error(err);
     // config failed: retry in a minute unless the frame is unknown (state already shown)

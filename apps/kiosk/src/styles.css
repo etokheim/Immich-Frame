@@ -77,6 +77,8 @@ body {
   --chrome-fg: #29241e;
   --chrome-muted: #73685b;
   --chrome-accent: #a4502b;
+  /* text/icons on an accent fill (overview tabs, chips, primary buttons); light accents set a dark ink */
+  --chrome-on-accent: #fff;
   --chrome-like: #c23f38;
   --chrome-radius: 6px;
   --chrome-font: "Segoe UI", system-ui, sans-serif;
@@ -133,7 +135,7 @@ body {
   font-size: clamp(19px, 2vw, 28px);
   background: var(--chrome-toast-bg, var(--chrome-bg));
   border-left: 3px solid var(--chrome-accent);
-  color: var(--chrome-fg);
+  color: var(--chrome-toast-fg, var(--chrome-fg));
   border-radius: var(--chrome-radius);
   box-shadow: var(--chrome-shadow);
   pointer-events: none;
@@ -305,13 +307,76 @@ body {
 }
 .k-panel.narrow:not(.tight) .k-likes:not([hidden]) { display: contents; }
 .k-panel.narrow:not(.tight) .k-like { justify-self: start; grid-area: 1 / 1; }
-.k-panel.narrow:not(.tight) .k-hide-row { grid-area: 1 / 2; }
+.k-panel.narrow:not(.tight) .k-more { grid-area: 1 / 2; }
 .k-panel.narrow:not(.tight) .k-liketext:not(:empty) { grid-area: 2 / 1 / auto / -1; }
-.k-hide-row { flex: none; }
-.k-hide-row button:disabled,
+/* ⋯ stays with the photo actions, never with the comment composer. */
+.k-more { flex: none; margin-left: auto; }
+.k-more-b {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0 !important;
+  border-radius: var(--chrome-control-radius, 999px);
+  border: 1px solid var(--chrome-line) !important;
+  color: var(--chrome-muted) !important;
+}
+.k-more-b svg { width: 22px; height: 22px; fill: currentColor; }
+.k-more-b[aria-expanded="true"] {
+  background: var(--chrome-chip) !important;
+  color: var(--chrome-fg) !important;
+}
+.k-menu:not([hidden]) {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  max-width: calc(100% - 16px);
+  padding: 6px;
+  border-radius: calc(var(--chrome-radius) + 4px);
+  /* a solid surface (panel backgrounds may be translucent gradients) with an edge that reads on dark panels */
+  border: 1px solid color-mix(in srgb, var(--chrome-fg) 20%, transparent);
+  background: var(--chrome-bg);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.k-menu-i {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 18px 0 14px !important;
+  border-radius: var(--chrome-radius);
+  font: 500 17px/1.2 var(--chrome-font) !important;
+  color: var(--chrome-danger, var(--chrome-like)) !important;
+  text-align: left;
+  white-space: nowrap;
+}
+.k-menu-i svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.k-menu-i:not(:disabled):hover,
+.k-menu-i:focus-visible { background: color-mix(in srgb, var(--chrome-danger, var(--chrome-like)) 10%, transparent) !important; }
+.k-more-b:disabled,
+.k-menu-i:disabled,
 .k-hide-actions button:disabled {
   opacity: .5;
   cursor: default;
+}
+/* the confirmation replaces the panel's content: nothing may show through a translucent panel background */
+.k-panel.confirming > :not(.k-hide-confirm) { visibility: hidden; }
+/* «Skjul» reads as the destructive choice in every theme (themes skin .k-chip with their own colours) */
+.k-chrome .k-hide-confirm .k-hide-actions .k-chip.k-danger {
+  color: var(--chrome-danger, var(--chrome-like)) !important;
+  border-color: color-mix(in srgb, var(--chrome-danger, var(--chrome-like)) 45%, transparent) !important;
+  font-weight: 600 !important;
 }
 .k-hide-confirm:not([hidden]) {
   position: absolute;
@@ -328,8 +393,9 @@ body {
 }
 .k-hide-confirm p { margin: 0; }
 .k-hide-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.k-panel-footer,
-.k-panel.tight .k-photo-actions { display: contents; }
+/* Keep both confirmation labels legible even when a theme compacts quick-reply chips. */
+.k-chrome .k-panel .k-hide-confirm .k-hide-actions .k-chip { font-size: 16px !important; }
+.k-panel-footer { display: contents; }
 .k-panel.tight .k-panel-footer {
   grid-area: form;
   display: flex;
@@ -555,6 +621,7 @@ body {
   white-space: nowrap;
 }
 .k-chip:active,
+.k-more-b:active,
 .k-close:active,
 .k-like:active {
   transform: scale(0.97);
@@ -629,6 +696,11 @@ body {
 .k-panel.compact .k-send {
   height: 52px;
 }
+.k-panel.narrow .k-compose input {
+  padding-inline: 12px;
+  font-size: 16px;
+}
+.k-panel.narrow .k-send { padding-inline: 18px !important; }
 .k-panel.compact .k-thread {
   min-height: 60px;
 }
@@ -656,41 +728,39 @@ body {
   padding: 0 11px !important;
   font-size: 15.5px !important;
 }
-.k-panel.tight .k-liketext {
-  font-size: 17px;
-}
-
-/* tight (small frames): one header row — title · like · close — then the thread, quick replies and composer */
+/* Tight sheets put the photo actions in the header; the liker summary stays with Like. */
 .k-panel.tight {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
   grid-template-areas:
-    "head like close"
-    "thread thread thread"
-    "chips chips chips"
-    "form form form";
+    "head like more close"
+    "summary summary summary summary"
+    "thread thread thread thread"
+    "chips chips chips chips"
+    "form form form form";
   column-gap: 10px;
-  row-gap: 9px;
+  row-gap: 6px;
   align-items: center;
 }
-.k-panel.tight .k-panel-top {
+.k-panel.tight .k-panel-top,
+.k-panel.tight .k-photo-actions,
+.k-panel.tight .k-likes:not([hidden]) {
   display: contents;
 }
-.k-panel.tight .k-head {
-  grid-area: head;
-}
+.k-panel.tight .k-head { grid-area: head; }
 .k-panel.tight .k-close {
   grid-area: close;
   padding: 0 12px !important;
 }
-.k-panel.tight .k-likes {
-  grid-area: like;
-  padding: 0;
-}
+.k-panel.tight .k-like { grid-area: like; }
+.k-panel.tight .k-more { grid-area: more; }
 .k-panel.tight .k-liketext {
-  display: none;
+  grid-area: summary;
+  font-size: 16px;
+  line-height: 1.25;
 }
+.k-panel.tight .k-liketext:empty { display: none; }
 .k-panel.tight .k-thread {
   grid-area: thread;
   align-self: stretch;
@@ -913,17 +983,110 @@ body {
 }
 .k-ov-head {
   flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title tools" "tabs tabs";
+  align-items: center;
+  gap: clamp(8px, 1.4vh, 14px) 16px;
+  padding: clamp(10px, 2vh, 24px) var(--ov-pad) clamp(10px, 1.4vh, 16px);
+  border-bottom: 1px solid var(--chrome-line);
+}
+.k-ov-title {
+  grid-area: title;
+}
+.k-ov-tools {
+  grid-area: tools;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: clamp(12px, 2.4vh, 28px) var(--ov-pad) clamp(10px, 1.6vh, 18px);
-  border-bottom: 1px solid var(--chrome-line);
+  gap: 10px;
+}
+/* tabs: one row; on wide screens they sit between the title and the tools */
+.k-ov-tabs {
+  grid-area: tabs;
+  justify-self: start;
+  display: flex;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--chrome-control-radius, 999px);
+  background: var(--chrome-chip);
+}
+@media (min-width: 1180px) {
+  .k-ov-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "title tabs tools";
+  }
+  .k-ov-tabs {
+    justify-self: center;
+  }
+}
+.k-ov-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 clamp(14px, 1.6vw, 24px);
+  border: 0;
+  border-radius: var(--chrome-control-radius, 999px);
+  background: none;
+  font: 600 clamp(17px, 1.9vmin, 20px) / 1 var(--chrome-font) !important;
+  white-space: nowrap;
+}
+.k-ov-tab[aria-selected="true"] {
+  background: var(--chrome-accent);
+  color: var(--chrome-on-accent) !important;
+}
+.k-ov-tabn {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--chrome-like);
+  color: #fff;
+  font: 700 16px/1 var(--chrome-font);
+  font-variant-numeric: tabular-nums;
+}
+.k-ov-tab[aria-selected="true"] .k-ov-tabn {
+  background: var(--chrome-on-accent);
+  color: var(--chrome-accent);
+}
+.k-ov-tabn[hidden] {
+  display: none;
+}
+.k-ov-gear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 1px solid var(--chrome-line);
+  border-radius: 999px;
+  background: var(--chrome-field);
+}
+.k-ov-gear[hidden] {
+  display: none;
+}
+.k-ov-gear svg {
+  width: 26px;
+  height: 26px;
+}
+@media (max-width: 620px) {
+  /* narrow walls: the back button keeps its icon and a short label */
+  .k-ov-back {
+    padding: 0 18px 0 16px;
+  }
 }
 .k-ov-title {
   margin: 0;
   min-width: 0;
-  font: 500 clamp(32px, 4.4vmin, 54px) / 1 var(--chrome-font-display);
+  font: 500 clamp(32px, 4.4vmin, 54px) / 1.15 var(--chrome-font-display);
   white-space: nowrap;
 }
 .k-ov-back {
@@ -936,7 +1099,7 @@ body {
   border: 0;
   border-radius: var(--chrome-control-radius, 999px);
   background: var(--chrome-accent);
-  color: #fff !important;
+  color: var(--chrome-on-accent) !important;
   font: 600 clamp(17px, 1.9vmin, 20px) / 1 var(--chrome-font) !important;
   white-space: nowrap;
 }
@@ -1001,6 +1164,9 @@ body {
   scroll-snap-type: x proximity;
   scroll-padding-inline: var(--ov-pad);
   scrollbar-width: none;
+  /* the next print peeks in at the bezel: fade it over the side padding so it reads as "more", not a crop */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--ov-pad), #000 calc(100% - var(--ov-pad) * 1.5), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--ov-pad), #000 calc(100% - var(--ov-pad) * 1.5), transparent);
 }
 .k-ov-print {
   flex: none;
@@ -1088,8 +1254,8 @@ body {
 }
 .k-ov-notes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
-  gap: 10px 22px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  gap: 12px 22px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1177,7 +1343,7 @@ body {
 .k-ov-year[aria-pressed="true"] {
   background: var(--chrome-accent);
   border-color: var(--chrome-accent);
-  color: #fff !important;
+  color: var(--chrome-on-accent) !important;
 }
 .k-ov-month {
   content-visibility: auto;
@@ -1224,4 +1390,526 @@ body {
 .k-ov-back:active,
 .k-ov-year:active {
   transform: scale(0.97);
+}
+
+/* ---------- overview v2: panels, albums, likes, history, hidden (decision 0020) ---------- */
+.k-ov-panel[hidden] {
+  display: none;
+}
+.k-ov-panel > .k-ov-sec:first-child {
+  padding-top: clamp(14px, 2.4vh, 28px);
+}
+.k-ov-lead {
+  max-width: 62ch;
+  margin: 0 0 16px;
+  font: 400 clamp(17px, 1.9vmin, 20px) / 1.45 var(--chrome-font);
+  color: var(--chrome-muted);
+}
+.k-ov-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--chrome-control-radius, 999px);
+  background: var(--chrome-field);
+  font: 500 18px/1 var(--chrome-font) !important;
+  white-space: nowrap;
+}
+.k-ov-chip[aria-pressed="true"] {
+  background: var(--chrome-accent);
+  border-color: var(--chrome-accent);
+  color: var(--chrome-on-accent) !important;
+}
+.k-ov-chip .k-av {
+  width: 32px;
+  height: 32px;
+  margin-left: -10px;
+  font-size: 15.5px;
+}
+/* a person's colour can match the accent: keep the avatar a distinct disc on a pressed chip */
+.k-ov-chip[aria-pressed="true"] .k-av {
+  box-shadow: 0 0 0 2px var(--chrome-on-accent);
+}
+.k-ov-chip svg {
+  width: 22px;
+  height: 22px;
+}
+.k-ov-backchip {
+  padding-left: 12px;
+}
+.k-ov-hcount {
+  font: 500 17px/1 var(--chrome-font);
+  color: var(--chrome-muted);
+}
+.k-ov-primary {
+  background: var(--chrome-accent) !important;
+  border-color: var(--chrome-accent) !important;
+  color: var(--chrome-on-accent) !important;
+  font-weight: 600 !important;
+}
+
+/* Album: cover cards, then one album's photos */
+.k-ov-albums {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(150px, 22vmin, 250px)), 1fr));
+  gap: clamp(14px, 2vw, 28px) clamp(12px, 1.6vw, 22px);
+}
+.k-ov-wide {
+  grid-column: 1 / -1;
+}
+.k-ov-album {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.k-ov-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  padding: 7px;
+  background: var(--chrome-mat, var(--chrome-field)) center / cover no-repeat;
+  background-origin: content-box;
+  background-clip: content-box;
+  box-shadow: 0 0 0 7px var(--chrome-mat, var(--chrome-field)) inset, 0 1px 2px rgba(40, 28, 16, 0.16), 0 10px 22px -16px rgba(40, 28, 16, 0.5);
+}
+.k-ov-cover img {
+  position: absolute;
+  inset: 7px;
+  width: calc(100% - 14px);
+  height: calc(100% - 14px);
+}
+.k-ov-aname {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+  font: 600 clamp(19px, 2.2vmin, 24px) / 1.2 var(--chrome-font-display);
+}
+.k-ov-acount {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font: 500 17px/1.2 var(--chrome-font);
+  color: var(--chrome-muted);
+}
+.k-ov-albumhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-bottom: clamp(12px, 2vh, 20px);
+}
+.k-ov-albumhead .k-ov-h {
+  flex-wrap: wrap;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Likt: who + sort, then a grid with like counts */
+.k-ov-filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-bottom: clamp(12px, 2vh, 20px);
+}
+.k-ov-filters {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin: -4px 0;
+  padding: 4px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.k-ov-seg {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--chrome-control-radius, 999px);
+  background: var(--chrome-chip);
+}
+.k-ov-segb {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--chrome-control-radius, 999px);
+  background: none;
+  font: 600 17px/1 var(--chrome-font) !important;
+  white-space: nowrap;
+}
+.k-ov-segb[aria-pressed="true"] {
+  background: var(--chrome-accent);
+  color: var(--chrome-on-accent) !important;
+}
+/* «Likt» and an opened album: larger cells than the timeline (these are the photos you came for) */
+.k-ov-biggrid {
+  --ov-cell: clamp(140px, 20vmin, 230px);
+  gap: 10px;
+}
+.k-ov-cell {
+  position: relative;
+}
+.k-ov-likes {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 13px 0 10px;
+  border-radius: 999px;
+  background: rgba(20, 16, 12, 0.86);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.5);
+  color: #fff;
+  font: 700 20px/1 var(--chrome-font);
+  font-variant-numeric: tabular-nums;
+}
+.k-ov-likes svg {
+  width: 20px;
+  height: 20px;
+  color: #ff6b6b;
+}
+
+/* Varsel: share batches carry a small stack of thumbnails */
+.k-ov-nths {
+  flex: none;
+  display: flex;
+}
+.k-ov-nths .k-ov-nth + .k-ov-nth {
+  margin-left: -34px;
+}
+.k-ov-nths .k-ov-nth:nth-child(2) {
+  transform: rotate(4deg);
+}
+.k-ov-nths .k-ov-nth:nth-child(3) {
+  transform: rotate(-3deg);
+}
+/* a share by an unknown person: an accent disc with «+» (known sharers keep their own colour) */
+.k-ov-share .k-av-anon {
+  background: var(--chrome-accent);
+  color: var(--chrome-on-accent);
+}
+
+/* Skjulte: veiled until asked, one row per photo with «Vis igjen» */
+.k-ov-reveal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  font: 500 17px/1.3 var(--chrome-font);
+  color: var(--chrome-muted);
+}
+.k-ov-reveal[hidden] {
+  display: none;
+}
+/* offline with the last good page shown: a note + retry above the list */
+.k-ov-offbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--chrome-line);
+  border-left: 4px solid var(--chrome-accent);
+  border-radius: var(--chrome-radius);
+  background: var(--chrome-panel-bg, var(--chrome-bg));
+}
+.k-ov-offbar[hidden] {
+  display: none;
+}
+.k-ov-offbar .k-ov-note {
+  flex: 1 1 16em;
+}
+/* status lines (offline, load errors): plain UI text, not the display-italic note used for empty states */
+.k-ov-offbar .k-ov-note,
+.k-ov-err {
+  font: 500 clamp(17px, 1.9vmin, 20px) / 1.35 var(--chrome-font);
+  color: var(--chrome-fg);
+}
+.k-ov-offbar .k-ov-more {
+  margin: 0;
+}
+.k-ov-reveal .k-ov-more {
+  margin: 0;
+}
+.k-ov-hidden {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+  gap: 12px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.k-ov-hid {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 92px;
+  padding: 10px 12px;
+  border: 1px solid var(--chrome-line);
+  border-radius: var(--chrome-radius);
+  background: var(--chrome-panel-bg, var(--chrome-bg));
+}
+.k-ov-hthumb {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 92px;
+  padding: 3px;
+  background: var(--chrome-chip) center / cover no-repeat;
+  background-origin: content-box;
+  background-clip: content-box;
+  box-shadow: 0 0 0 3px var(--chrome-mat, var(--chrome-field)) inset;
+}
+.k-ov-hthumb {
+  overflow: hidden;
+}
+.k-ov-hthumb img {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+}
+.k-ov-hthumb.veiled svg {
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--chrome-field) 82%, transparent);
+  color: var(--chrome-muted);
+}
+.k-ov-hmeta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.k-ov-hdate {
+  font: 600 19px/1.25 var(--chrome-font);
+}
+.k-ov-hsub {
+  font: 500 16px/1.3 var(--chrome-font);
+  color: var(--chrome-muted);
+  overflow-wrap: anywhere;
+}
+.k-ov-unhide {
+  flex: none;
+  margin: 0;
+}
+.k-ov-unhide:disabled {
+  opacity: 0.5;
+}
+.k-ov-tab:active,
+.k-ov-chip:active,
+.k-ov-segb:active,
+.k-ov-album:active .k-ov-cover,
+.k-ov-unhide:active,
+.k-ov-gear:active {
+  transform: scale(0.97);
+}
+@media (max-height: 600px) {
+  .k-ov-title {
+    font-size: 30px;
+  }
+  .k-ov-back,
+  .k-ov-gear {
+    min-height: 50px;
+  }
+  .k-ov-gear {
+    width: 50px;
+    height: 50px;
+  }
+  .k-ov-tab {
+    min-height: 46px;
+  }
+}
+
+/* ---------- settings page («Innstillingar», decision 0019): engine-owned, above the overview ---------- */
+.k-set {
+  --ov-pad: clamp(16px, 3.4vw, 48px);
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--chrome-bg);
+  color: var(--chrome-fg);
+}
+.k-set-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title tools";
+}
+.k-set-head .k-ov-back {
+  grid-area: tools;
+}
+.k-set::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--chrome-ov-bg, var(--chrome-scrim));
+}
+.k-set button,
+.k-set input,
+.k-set select {
+  font: inherit;
+  color: inherit;
+}
+.k-set button {
+  cursor: pointer;
+}
+.k-set-body {
+  max-width: 920px;
+  margin: 0 auto;
+  padding-top: clamp(12px, 2.4vh, 28px);
+}
+.k-set-lead {
+  margin: 0 0 14px;
+  font: 500 clamp(17px, 1.9vmin, 20px) / 1.4 var(--chrome-font);
+  color: var(--chrome-muted);
+}
+.k-set-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin: 0 0 6px;
+}
+/* a read-only status line, not pill-shaped so it does not look tappable */
+.k-set-status span {
+  font: 600 17px/1.35 var(--chrome-font);
+}
+.k-set-status span + span::before {
+  content: "·";
+  margin-right: 10px;
+  color: var(--chrome-muted);
+}
+.k-set-row {
+  display: block;
+  padding: clamp(14px, 2.2vh, 22px) 0;
+  border-bottom: 1px solid var(--chrome-line);
+}
+.k-set-hrow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.k-set-h {
+  display: block;
+  margin: 0;
+  font: 600 clamp(22px, 2.6vmin, 28px) / 1.2 var(--chrome-font-display);
+}
+.k-set-mark {
+  padding: 6px 10px;
+  border-radius: var(--chrome-control-radius, 999px);
+  border: 1.5px solid var(--chrome-accent);
+  font: 700 15px/1 var(--chrome-font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--chrome-fg);
+}
+.k-set-hint,
+.k-set-note {
+  margin: 6px 0 0;
+  font: 500 17px/1.4 var(--chrome-font);
+  color: var(--chrome-muted);
+}
+.k-set-note {
+  color: var(--chrome-fg);
+  font-style: italic;
+}
+.k-set-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.k-set-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 8px 18px;
+  border: 1.5px solid var(--chrome-line);
+  border-radius: var(--chrome-control-radius, 999px);
+  background: var(--chrome-field);
+  font: 600 17px/1.2 var(--chrome-font) !important;
+  text-align: left;
+}
+.k-set-opt[aria-pressed="true"] {
+  border-color: var(--chrome-accent);
+  background: var(--chrome-accent);
+  color: var(--chrome-on-accent) !important;
+}
+/* a check as well as the fill: the choice reads without colour */
+.k-set-opt[aria-pressed="true"]::before {
+  content: "✓";
+  font-weight: 700;
+}
+.k-set-inherit {
+  border-style: dashed;
+}
+.k-set-inherit span {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.k-set-inherit span::before {
+  content: "· ";
+}
+.k-set-name input,
+.k-set-zone {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  min-height: 52px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border: 1.5px solid var(--chrome-line);
+  border-radius: calc(var(--chrome-radius) + 4px);
+  background: var(--chrome-field);
+  font: 500 18px/1.2 var(--chrome-font) !important;
+}
+.k-set-reset {
+  min-height: 52px;
+  margin: 20px 0 8px;
+  padding: 0 22px;
+  border: 1.5px solid var(--chrome-line);
+  border-radius: var(--chrome-control-radius, 999px);
+  background: transparent;
+  font: 600 17px/1 var(--chrome-font) !important;
+}
+/* a clearly visible outline on every scheme (the theme's hairline is too faint for a button at 2 m) */
+.k-set-opt:not([aria-pressed="true"]),
+.k-set-reset,
+.k-set-name input,
+.k-set-zone {
+  border-color: color-mix(in srgb, var(--chrome-fg) 38%, transparent);
+}
+.k-set[data-readonly] .k-set-opt,
+.k-set[data-readonly] .k-set-reset {
+  opacity: 0.6;
 }

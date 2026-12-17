@@ -1,11 +1,11 @@
-import type { FrameSettings } from './frame.js';
+import type { DeviceOverrides, FrameSettings, Scheme } from './frame.js';
 import type { FrameStatusReport } from './events.js';
 import type { ChapterInfo } from './programme.js';
 
 export type UserRole = 'admin' | 'user';
 export type AuthMode = 'local' | 'oidc' | 'both';
 export interface HealthResponse { ok: true; buildId: string }
-export interface AdminUser { id: string; username: string; role: UserRole; authProvider: 'local' | 'oidc' }
+export interface AdminUser { id: string; username: string; role: UserRole; email?: string; displayName?: string; authProvider: 'local' | 'oidc' }
 export interface Credentials { username: string; password: string }
 export interface OnboardingStatus {
   required: boolean;
@@ -78,6 +78,8 @@ export interface AdminFrame {
   displayToken: string; displayUrl: string; controlToken: string; controlYaml: string;
   syncedAt: string | null; syncError: string | null; lastSync: SyncResult | null;
   status: LiveFrameStatus | null;
+  /** Display devices of this frame, most recently seen first (decision 0019). */
+  devices: AdminDevice[];
 }
 export const REQUIRED_IMMICH_PERMISSIONS = [
   'user.read', 'album.read', 'asset.read', 'asset.view', 'activity.read', 'activity.create', 'activity.delete', 'person.read',
@@ -95,14 +97,29 @@ export interface InstanceInfo {
 }
 
 export interface AdminTheme {
-  id: string; name: string; role: 'main' | 'chapter'; tone: 'light' | 'dark';
+  id: string; name: string; role: 'main' | 'chapter';
+  /** Default scheme (the first of `schemes`). */
+  tone: Scheme;
+  /** Appearances the theme has (decision 0019); a theme with one keeps it whatever the device asks for. */
+  schemes: readonly Scheme[];
 }
+/** Mirrors the kiosk theme manifests (apps/kiosk test checks they agree). */
 export const BUILT_IN_THEMES: readonly AdminTheme[] = [
-  { id: 'galleriveggen', name: 'Galleriveggen', role: 'main', tone: 'light' },
-  { id: 'kino', name: 'Kino', role: 'main', tone: 'dark' },
-  { id: 'jul', name: 'Jul', role: 'main', tone: 'dark' },
-  { id: 'bursdag', name: 'Bursdag', role: 'main', tone: 'light' },
-  { id: 'kjokkenbordet', name: 'Kjøkkenbordet', role: 'main', tone: 'light' },
-  { id: 'stille', name: 'Stille', role: 'main', tone: 'light' },
-  { id: 'lysbilete', name: 'Lysbilete', role: 'chapter', tone: 'dark' },
+  { id: 'galleriveggen', name: 'Galleriveggen', role: 'main', tone: 'light', schemes: ['light', 'dark'] },
+  { id: 'kino', name: 'Kino', role: 'main', tone: 'dark', schemes: ['dark'] },
+  { id: 'jul', name: 'Jul', role: 'main', tone: 'dark', schemes: ['dark'] },
+  { id: 'bursdag', name: 'Bursdag', role: 'main', tone: 'light', schemes: ['light'] },
+  { id: 'kjokkenbordet', name: 'Kjøkkenbordet', role: 'main', tone: 'light', schemes: ['light', 'dark'] },
+  { id: 'stille', name: 'Stille', role: 'main', tone: 'light', schemes: ['light', 'dark'] },
+  { id: 'lysbilete', name: 'Lysbilete', role: 'chapter', tone: 'dark', schemes: ['dark'] },
 ];
+
+/** A display device of a frame as the admin sees it (decision 0019). */
+export interface AdminDevice {
+  id: string; name: string; overrides: DeviceOverrides;
+  createdAt: string; updatedAt: string;
+  /** Last config fetch or status report; null if never. */
+  lastSeen: string | null;
+  /** The device's last status report (viewport, theme, evening, scheme), or null. */
+  status: LiveFrameStatus | null;
+}

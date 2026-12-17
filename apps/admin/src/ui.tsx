@@ -49,18 +49,44 @@ export function Switch({ checked, onChange, label, hint, disabled }: { checked: 
   );
 }
 
-export function Segmented<T extends string>({ value, options, onChange, label, hint, wrap }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; hint?: string; wrap?: boolean }) {
+export function Segmented<T extends string>({ value, options, onChange, label, hint, icons = false, disabled = false }: {
+  value: T;
+  options: readonly { value: T; label: string; icon?: ReactNode }[];
+  onChange: (value: T) => void;
+  label: string;
+  hint?: string;
+  icons?: boolean;
+  disabled?: boolean;
+}) {
   const id = useId();
+  const selected = options.findIndex(o => o.value === value);
+  const group = (
+    <div className={`segmented${icons ? " segmented-icons" : ""}`} role="radiogroup"
+      aria-label={icons ? label : undefined} aria-labelledby={icons ? undefined : id} aria-describedby={hint ? `${id}-h` : undefined}>
+      {options.map((o, index) => (
+        <button key={o.value} type="button" role="radio" aria-checked={index === selected} disabled={disabled}
+          aria-label={o.icon ? o.label : undefined} title={o.icon ? o.label : undefined}
+          tabIndex={index === Math.max(selected, 0) ? 0 : -1} onClick={() => onChange(o.value)}
+          onKeyDown={e => {
+            const direction = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1
+              : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+            if (!direction) return;
+            e.preventDefault();
+            const next = (index + direction + options.length) % options.length;
+            const sibling = e.currentTarget.parentElement?.children[next] as HTMLButtonElement | undefined;
+            sibling?.focus();
+            onChange(options[next]!.value);
+          }}>
+          {o.icon ?? o.label}
+        </button>
+      ))}
+    </div>
+  );
+  if (icons && !hint) return group;
   return (
     <div className="segmented-field">
-      <span className="field-label" id={id}>{label}</span>
-      <div className={`segmented${wrap ? " is-wrap" : ""}`} role="radiogroup" aria-labelledby={id} aria-describedby={hint ? `${id}-h` : undefined}>
-        {options.map(o => (
-          <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className={value === o.value ? "on" : ""} onClick={() => onChange(o.value)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
+      {!icons && <span className="field-label" id={id}>{label}</span>}
+      {group}
       {hint && <p className="hint" id={`${id}-h`}>{hint}</p>}
     </div>
   );
@@ -202,13 +228,6 @@ const ICONS: Record<Appearance, ReactNode> = {
 /** System / Lyst / Mørkt for the admin itself (not the frame), stored per browser. */
 export function AppearanceSwitch() {
   const [pref, setPref] = useAppearance();
-  const options: Appearance[] = ["system", "light", "dark"];
-  return (
-    <div className="appearance" role="radiogroup" aria-label={t("appearance.label")}>
-      {options.map(o => (
-        <button key={o} type="button" role="radio" aria-checked={pref === o} title={t(`appearance.${o}`)} aria-label={t(`appearance.${o}`)}
-          className={pref === o ? "on" : ""} onClick={() => setPref(o)}>{ICONS[o]}</button>
-      ))}
-    </div>
-  );
+  return <Segmented<Appearance> icons label={t("appearance.label")} value={pref} onChange={setPref}
+    options={(["system", "light", "dark"] as const).map(value => ({ value, label: t(`appearance.${value}`), icon: ICONS[value] }))} />;
 }

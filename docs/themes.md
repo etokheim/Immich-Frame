@@ -74,6 +74,18 @@ themes/<id>/
     plain DOM rendering of every scene (`img` in its tiles) for those cases. Captions, titles and hit boxes
     are always DOM above the canvas.
   - `tone: "dark"` in the manifest gives the stage a dark background behind the theme.
+- **Appearance (decision 0019):** declare `schemes` in the manifest (`["light", "dark"]`, or one; default
+  `[tone]`, and `tone` is the first). The engine puts the scheme in use on `settings.scheme` and on the stage
+  root as `data-scheme` (and `data-tone`), and may change it at any time, mid-scene. Style the dark variant
+  with `.k-root[data-scheme="dark"] [data-theme="<id>"] …` (CSS custom properties make this cheap) and
+  return matching values from `chromeVars()`, which the engine re-reads on a change. Never change layout
+  per scheme. Mats and prints keep their own colours in both.
+- **Evening dim (decision 0019):** declare `paper`, a selector for the elements evening mode dims: photos
+  and light «paper» (white mats, polaroid borders, light cards), never the wall. The engine applies
+  `filter: brightness(var(--k-photo-dim))` to them while dimmed (`data-dimmed` on the stage root, plus
+  `data-evening` in evening mode); default `img`. Do not match an element and its own descendant, and do not
+  set `filter` on those elements yourself. GL tiles are dimmed in the shader. Evening also holds scenes 25 %
+  longer; nothing else is needed from a theme.
 - **Motion levels:** animate through `engine.animate` and `engine.flip` so that `redusert` and `ingen`
   are honoured automatically. With `motion: "ingen"` a theme should use plain crossfades.
 - **Text:** use `engine.t()` and the formatting helpers. Nynorsk only. Respect `settings.captions`
@@ -90,14 +102,17 @@ themes/<id>/
   - Style the focus panel and toasts through `chromeVars()`:
     `--chrome-bg`, `--chrome-fg`, `--chrome-muted`, `--chrome-accent`, `--chrome-radius`,
     `--chrome-font`, `--chrome-font-display`, `--chrome-shadow`, and optionally `--chrome-like` (heart
-    colour), `--chrome-scrim` (focus backdrop, any CSS background), `--chrome-line`, `--chrome-field`
+    colour), `--chrome-danger` (the destructive «Skjul frå ramma» item and its confirm button; defaults to
+    `--chrome-like`), `--chrome-scrim` (focus backdrop, any CSS background), `--chrome-line`, `--chrome-field`
     (inputs/buttons), `--chrome-chip`, `--chrome-toast-top` / `--chrome-toast-left` (toast position).
     The engine re-reads `chromeVars()` after every resize and after every scene enters, so a var may
     follow the current scene (Kino places its badge per scene). `--chrome-panel-max` (px, default 560) caps the
     landscape side panel's width; `--chrome-sheet-inset` (px, default 0) floats the portrait/small-frame
     bottom sheet as an inset card. On frames under 640 px tall the sheet is sized for one comment and grows
     only when the newest comment would not fit whole; near-square small frames put a tall photo beside a
-    slim side panel (`.k-panel.slim`) when that makes it clearly larger.
+    slim side panel (`.k-panel.slim`) when that makes it clearly larger. Lukk sits at the top right and
+    the liker summary sits beside or just below Lik. The ⋯ button (`.k-more-b`) stays with the photo actions,
+    including in tight sheets, and opens «Skjul frå ramma» (`.k-menu`) before confirmation.
   - Beyond the vars, the chrome root carries `data-chrome-theme="<id>"` of the active theme, so a theme
     can skin engine chrome in its own CSS (`.k-chrome[data-chrome-theme="<id>"] .k-chip { … }`), e.g. the
     «Kommentarar» heading `.k-thread-h` (hidden by default). Keep such rules visual; the markup and
@@ -126,7 +141,10 @@ themes/<id>/
     `--chrome-badge-right`; `--chrome-ov-bg` (overview background over an opaque `--chrome-bg`,
     default `--chrome-scrim`) and `--chrome-mat` (mats around overview prints, default `--chrome-field`).
     The overview's controls also follow `--chrome-control-radius`, `--chrome-accent`, `--chrome-chip`,
-    `--chrome-line` and the two fonts.
+    `--chrome-line` and the two fonts. Its tab bar, filter chips and sort toggle (decision 0020) use the
+    accent fill when selected, with `--chrome-on-accent` (default `#fff`) for text and icons on it; a
+    theme with a light accent (Kino, Jul, Lysbilete) sets a dark `--chrome-on-accent`. The
+    overview root carries `data-ov-tab="nytt|album|likt|varsel|skjulte"` for tab-specific skinning.
   - Reaction counts for a caption: `engine.activity(photo)` (cached; `null` when activity is off).
     Photo colour for ambient light: `engine.colorOf(photo)` (average sRGB, cached). Visual interest for
     choosing which photo gets the biggest slot: `engine.interestOf(photo)` (0..1, contrast + colourfulness +
@@ -160,14 +178,21 @@ captures, for each decision 0006 viewport:
 - mid-transition frames for each named transition (the WebGL wash is sampled on its own progress);
 - focus mode, the like animation, a live reply in the thread, and toasts;
 - motion `ingen` + captions off, and a runtime resize;
-- on the first viewport: the evening switch Galleriveggen → Kino at a chapter boundary, once from the
-  schedule (clock started at 19:59:45, evening from 20:00) and once from an HA `evening` command at noon;
+- on the first viewport: the evening switch Galleriveggen → Kino (Kveldstema) at a chapter boundary, once
+  from the schedule (clock started at 19:59:45, evening from 20:00) and once from an HA `evening` command
+  at noon;
+- appearance and evening dim (decision 0019): always-dark, dark + evening (no overlay on a dark wall),
+  light + evening at 60 % (half on the wall), a live device override switching the scheme within the scene,
+  and the per-device settings page from the overview's gear in each scheme the theme has (tap applies and
+  saves an override; «Følg standard» inherits again). `--only-appearance` runs just this step,
+  `--skip-appearance` skips it;
 - GL themes only: WebGL context loss (DOM takes over, playback continues), restore (GL again), and a
   browser without WebGL (DOM fallback);
 - a focus-mode e2e against the mock (like/unlike only our own like, typed comment, quick reply, live
-  comment, Lukk/Esc/tap-outside, pause/resume);
+  comment, ⋯ menu and hide confirmation, Lukk/Esc/tap-outside, pause/resume); `--only-focus` runs just
+  this step and captures the open sheet, menu and confirmation with action fit checks;
 - a navigation step on a touch screen: badge beside the clock, tap-to-reveal and auto-hide, swipe
-  next/previous, a mouse drag, arrow keys, tap-to-focus, the shared pause and «Pausa» pill, the overview
+  next/previous, a mouse drag, arrow keys, tap-to-focus, the per-display pause and «Pausa» pill, the overview
   (sections, seen marking, year jump, focus on top, the badge opening «Varsel», idle return), with chrome
   checks (targets ≥ 44 px, text ≥ 15.5 px, no sideways overflow, badge clear of the clock). `--only-nav`
   runs just this step;
@@ -179,23 +204,23 @@ tools/harness/src/sheets.py <id> <viewport>` builds contact sheets for review; k
 before calling a theme done. A real-device check on the Surface Pro 2 is required for verification.
 
 ## Built-in themes
-| id | Role | Backend | Status |
-|---|---|---|---|
-| `galleriveggen` | main (default, light) | dom | Phase 1–2 |
-| `kino` | main / evening (dark) | gl | Phase 4 |
-| `kjokkenbordet` | main (light) | dom | Phase 5 |
-| `lysbilete` | chapter (vintage affinity, dark) | dom | Phase 5 (implemented) |
-| `stille` | main (calm, one photo, minimal motion) | dom | Phase 5 (implemented) |
-| `kjokkenbordet` | main (light) | dom | Phase 5 (implemented) |
-| `jul` | main (dark) + content match `occasion: christmas` | dom | Phase 5 |
-| `bursdag` | main (light) + content match `birthday` | dom | Phase 5 |
+| id | Role | Schemes | Backend | Status |
+|---|---|---|---|---|
+| `galleriveggen` | main (default) | light, dark | dom | Phase 1–2 |
+| `kino` | main / evening theme | dark | gl | Phase 4 |
+| `kjokkenbordet` | main | light, dark | dom | Phase 5 (implemented) |
+| `lysbilete` | chapter (vintage affinity) | dark | dom | Phase 5 (implemented) |
+| `stille` | main (calm, one photo, minimal motion) | light, dark | dom | Phase 5 (implemented) |
+| `jul` | main + content match `occasion: christmas` | dark | dom | Phase 5 |
+| `bursdag` | main + content match `birthday` | light | dom | Phase 5 |
 
 ## Content matching
 With «Tilpass tema til bileta» (`settings.matchContent`) on, `ThemeRuntime.select` hands a chapter to the
 theme made for it (`apps/kiosk/src/engine/affinity.ts`). Precedence: album override → HA `theme` command →
 content match → evening theme → main theme. Only a theme whose affinity scores ≥ 0.95 for the chapter (and
 higher than the main theme's own) takes over, so generic affinities never steal chapters from the owner's
-choice; in the evening only a `tone: "dark"` match takes over. Hand-offs happen at chapter boundaries and at
+choice; while the device wants a dark appearance (or an evening theme plays) only a match that has a dark
+scheme takes over. Hand-offs happen at chapter boundaries and at
 most once per 4 minutes; a run of matching chapters stays in the matched theme, and the next chapter goes
 back to the main theme. Declare an affinity with every condition it needs (`collection`, `occasion`,
 `takenBefore`); all named conditions must hold.

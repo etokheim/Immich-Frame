@@ -1,5 +1,5 @@
-import type { ChapterInfo, ControlCommand, FrameOverrides, FrameSettings, FrameStatusReport } from "@frame/shared";
-import { DEFAULT_FRAME_OVERRIDES, resolveEvening } from "@frame/shared";
+import type { ChapterInfo, ControlCommand, FrameOverrides, FrameSettings, FrameStatusReport, Scheme } from "@frame/shared";
+import { DEFAULT_FRAME_OVERRIDES, resolveAppearance, resolveEvening } from "@frame/shared";
 
 export { localHM, inWindow } from "@frame/shared";
 
@@ -35,13 +35,14 @@ export class ControlState {
   forcedTheme: string | null;
   /** null = day/evening brightness. */
   dim: number | null;
-  paused: boolean;
   /** Display device prefers a dark colour scheme (null = unknown). */
   systemDark: boolean | null = null;
   /** Dark mode passed in by Home Assistant (null = not told). */
   haScheme: "dark" | "light" | null = null;
   /** Admin preview only: forced day/evening (null = resolve normally). */
   previewEvening: boolean | null = null;
+  /** Admin preview only: forced light/dark appearance (null = resolve normally). */
+  previewScheme: Scheme | null = null;
 
   constructor(
     overrides: Partial<FrameOverrides> | undefined,
@@ -52,10 +53,9 @@ export class ControlState {
     this.eveningOverride = typeof o.evening === "boolean" ? o.evening : null;
     this.forcedTheme = typeof o.theme === "string" && o.theme ? o.theme : null;
     this.dim = typeof o.dim === "number" && Number.isFinite(o.dim) ? clamp01(o.dim) : null;
-    this.paused = o.paused === true;
   }
 
-  /** Evening right now: preview/HA override, else the frame's evening mode (decision 0010). */
+  /** Evening right now: preview/HA override, else the device's evening mode (decisions 0010, 0019). */
   isEvening(): boolean {
     return resolveEvening(this.settings(), this.now(), {
       override: this.previewEvening ?? this.eveningOverride,
@@ -64,23 +64,23 @@ export class ControlState {
     });
   }
 
-  /** Brightness 0..1 to apply (1 = no dimming). */
+  /** The appearance this device asks for (decision 0019); HA's `evening` command does not change it. */
+  wantedScheme(): Scheme {
+    return resolveAppearance(this.settings(), this.now(), {
+      systemDark: this.systemDark,
+      haScheme: this.haScheme,
+      preview: this.previewScheme,
+    });
+  }
+
+  /** Brightness 0..1 of photos and paper (1 = no dimming): HA's `dim`, else the evening level. */
   brightness(evening: boolean): number {
     return this.dim ?? (evening ? this.settings().evening.dim : 1);
   }
 
-  /**
-   * Apply a command. Returns what changed so the kiosk can act on it; `pause`/`resume` keep `paused` in
-   * step with the server's persisted override.
-   */
-  apply(c: ControlCommand): { evening?: true; theme?: true; dim?: true; paused?: true } {
+  /** Apply a command. Returns what changed so the kiosk can act on it. Pause is per display, not a command. */
+  apply(c: ControlCommand): { evening?: true; theme?: true; dim?: true } {
     switch (c.cmd) {
-      case "pause":
-        this.paused = true;
-        return { paused: true };
-      case "resume":
-        this.paused = false;
-        return { paused: true };
       case "evening":
         this.eveningOverride = c.value;
         return { evening: true, dim: true };
@@ -104,6 +104,8 @@ export interface StatusInput {
   fps: number | null;
   userAgent: string;
   evening: boolean;
+  deviceId?: string | null;
+  scheme?: Scheme;
 }
 
 export function statusReport(s: StatusInput): FrameStatusReport {
@@ -116,8 +118,25 @@ export function statusReport(s: StatusInput): FrameStatusReport {
     fps: s.fps,
     userAgent: s.userAgent,
     evening: s.evening,
+    ...(s.deviceId ? { deviceId: s.deviceId } : {}),
+    ...(s.scheme ? { scheme: s.scheme } : {}),
   };
 }
+
+/**
+ * How evening dimming is split (decision 0019). Photos and light paper end at `level`. On a dark wall that
+ * is all: the wall stays as it is. On a light wall half of the dimming also darkens the whole stage (the
+ * engine's overlay), so a bright wall does not glare beside dimmed photos; the photo filter supplies the rest.
+ */
+export function dimLayers(level: number, scheme: Scheme): { overlay: number; photo: number } {
+  const l = clamp01(level);
+  if (l >= 0.999) return { overlay: 0, photo: 1 };
+  const overlay = scheme === "light" ? (1 - l) * 0.5 : 0;
+  return { overlay, photo: l / (1 - overlay) };
+}
+
+/** Holds are this much longer in evening mode (a calmer wall). */
+export const EVENING_DWELL = 1.25;
 
 function clamp01(n: number) {
   return Math.max(0, Math.min(1, n));

@@ -52,7 +52,11 @@ async function open(viewport: {width:number; height:number}): Promise<{context:B
   page.setDefaultTimeout(20_000);
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error' && !expectedResource.test(m.text())) errors.push(m.text()); });
+  page.on('console', m => {
+    if (m.type() !== 'error' || expectedResource.test(m.text())) return;
+    const url = m.location().url;
+    errors.push(url ? `${m.text()} (${new URL(url).pathname.replace(/\/api\/f\/[^/]+/, '/api/f/[redacted]')})` : m.text());
+  });
   return {context, page, errors};
 }
 /**
@@ -84,7 +88,7 @@ async function elShot(page: Page, selector: string, name: string, timeout?: numb
 }
 /** Jumping to each setup step via its anchor leaves the step heading below the sticky top bar. */
 async function anchorsClearTopbar(page: Page) {
-  for (const id of ['immich','album','skjulte','tema','skjerm','home-assistant','synk']) {
+  for (const id of ['immich','album','tema','skjerm','home-assistant','synk','skjulte']) {
     await page.evaluate(x => { location.hash = ''; document.getElementById(x)!.scrollIntoView({block:'start',behavior:'instant'}); }, id);
     const gap = await page.evaluate(x => {
       const bar = document.querySelector('.topbar')!.getBoundingClientRect().bottom;
@@ -108,6 +112,29 @@ async function noOverflow(page: Page) {
   });
   assert.deepEqual(wide,[],`Horizontal overflow on ${page.url()}`);
 }
+async function segmentedGeometry(page: Page) {
+  const groups = await page.locator('.segmented:visible').evaluateAll(elements => elements.map(group => {
+    const style = getComputedStyle(group);
+    const buttons = Array.from(group.querySelectorAll('button'));
+    const inset = parseFloat(style.paddingTop) + parseFloat(style.borderTopWidth);
+    const outer = parseFloat(style.borderTopLeftRadius);
+    return {
+      name: group.getAttribute('aria-label') ?? document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent,
+      rows: new Set(buttons.map(b => b.getBoundingClientRect().top)).size,
+      matched: buttons.every(b => parseFloat(getComputedStyle(b).borderTopLeftRadius) + inset === outer),
+      overflow: group.scrollWidth > group.clientWidth || buttons.some(b => b.scrollWidth > b.clientWidth),
+      oneTabStop: buttons.filter(b => b.tabIndex === 0).length === 1 &&
+        buttons.find(b => b.tabIndex === 0)?.getAttribute('aria-checked') === 'true',
+    };
+  }));
+  const evening = groups.find(g => g.name === 'Kveldsmodus');
+  assert.equal(evening?.rows, page.viewportSize()?.width === phone.width ? 2 : 1);
+  for (const group of groups) {
+    assert.ok(group.matched, `${group.name}: radii must match across the inset`);
+    assert.ok(!group.overflow, `${group.name}: content must fit the strip`);
+    assert.ok(group.oneTabStop, `${group.name}: only the checked option should be tabbable`);
+  }
+}
 async function signIn(page: Page) {
   await page.goto(`${origin}/login`);
   await page.getByLabel('Brukarnamn').fill('ola');
@@ -117,11 +144,13 @@ async function signIn(page: Page) {
 }
 async function loadedPhotos(target: Page | import('playwright').Frame, min: number) {
   await target.waitForFunction(n => {
-    // Galleriveggen prints, or [data-print] prints of a content-matched theme (a birthday or Christmas
-    // chapter on today's real clock goes to Bursdag/Jul)
-    const ids = new Set(Array.from(document.querySelectorAll<HTMLImageElement>('.gv-print[data-id] img, [data-print][data-id] img'))
+    // A holiday or birthday can content-match on the live clock; use the theme API's print markers.
+    const ids = new Set(Array.from(document.querySelectorAll<HTMLImageElement>('[data-id] img, [data-print] img'))
       .filter(img => img.naturalWidth > 0 && img.getBoundingClientRect().width > 0)
-      .map(img => img.closest<HTMLElement>('.gv-print, [data-print]')?.dataset.id));
+      .flatMap(img => {
+        const id = img.closest<HTMLElement>('[data-id]')?.dataset.id;
+        return id ? [id] : [];
+      }));
     return ids.size >= n && !document.querySelector('.k-state:not([hidden])');
   },min,{timeout:30_000});
 }
@@ -275,8 +304,6 @@ test('admin: onboarding, login, frame setup, settings reach the kiosk, display U
     const configRequest = await previewConfig;
     assert.equal(new URL(configRequest.frame().url()).searchParams.get('preview'),'1');
     assert.equal(configRequest.headers()['x-frame-preview'],'1');
-    const preview = page.frameLocator('#skjerm iframe');
-    await preview.locator('.gv-print img').first().waitFor({timeout:30_000});
     await loadedPhotos(configRequest.frame(),1);
     // Wait past the kiosk's initial status report (5 s after boot) before checking the stored status.
     await new Promise(resolve => setTimeout(resolve,5500));
@@ -502,22 +529,28 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     await album.getByText('7 av 8 album blir viste').waitFor();
     await elShot(page,'#album','16b-albums-all-except');
 
-    // Hide from the display endpoint (the future kiosk button) and from "on screen now" in the admin.
+    // Hide from the display endpoint (the kiosk focus button) and through the admin API. The admin page keeps
+    // only a folded list at the very end (decision 0020): no «on screen now» block, nothing in the step nav.
     const frame = await (await page.request.get(`${origin}/api/frames/${hytta}`)).json() as {displayToken:string};
     const kiosk = `${origin}/api/f/${frame.displayToken}`;
     const programme = await (await page.request.get(`${kiosk}/programme?count=3`)).json() as {chapters:{photos:{id:string}[]}[]};
-    const [first, second, third] = programme.chapters.flatMap(c => c.photos.map(p => p.id));
+    const [first, second, third] = [...new Set(programme.chapters.flatMap(c => c.photos.map(p => p.id)))];
+    assert.ok(first && second && third, 'the fixture must supply three distinct photos');
     assert.equal((await page.request.post(`${kiosk}/photo/${first}/hide`)).status(),204);
     // A real screen reports two photos, which also completes setup for the collapse check below.
     assert.equal((await page.request.post(`${kiosk}/status`,{data:{viewport:{width:1480,height:1040,dpr:1},themeId:'galleriveggen',chapterId:null,
       visibleAssetIds:[second,third],fps:58,userAgent:'e2e',evening:false}})).status(),204);
+    assert.equal((await page.request.post(`${origin}/api/frames/${hytta}/hidden`,{data:{assetId:second}})).status(),204);
     await page.reload();
     const hidden = page.locator('#skjulte');
-    await hidden.locator('.hidden-list .thumb').first().waitFor();
-    assert.equal(await hidden.locator('.hidden-list .thumb').count(),1);
-    await hidden.getByText('Skjult frå skjermen').waitFor();
-    await hidden.locator('.on-screen').getByRole('button',{name:'Skjul biletet 1 frå ramma'}).click();
+    assert.equal(await page.locator('.steps > section').last().getAttribute('id'),'skjulte','hidden photos come last');
+    assert.equal(await page.locator('.steps-nav a[href="#skjulte"]').count(),0);
+    assert.equal(await hidden.locator('.step-summary').textContent(),'2 skjulte bilete');
+    assert.equal(await hidden.locator('.on-screen').count(),0);
+    assert.ok(!(await hidden.locator('.hidden-list').isVisible()));
+    await hidden.getByRole('button',{name:'Endre Skjulte bilete'}).click();
     await hidden.locator('.hidden-list .thumb').nth(1).waitFor();
+    await hidden.getByText('Skjult frå skjermen').waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('#skjulte img')].every(i => i.complete && i.naturalWidth > 0));
     await elShot(page,'#skjulte','17-hidden');
     const ids = (await (await page.request.get(`${kiosk}/programme?count=10`)).json() as {chapters:{photos:{id:string}[]}[]}).chapters.flatMap(c => c.photos.map(p => p.id));
@@ -525,6 +558,48 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     await hidden.locator(`[data-asset="${first}"]`).getByRole('button',{name:/^Vis biletet frå .* igjen$/}).click();
     await hidden.locator(`[data-asset="${first}"]`).waitFor({state:'detached'});
     assert.equal(await hidden.locator('.hidden-list .thumb').count(),1);
+
+    // «Einingar» (decision 0019): a browser registers via GET /config?device=, the preview never does;
+    // the admin edits its overrides and name without touching the shared settings.
+    const deviceId = 'e2e-device-0001';
+    assert.equal((await page.request.get(`${kiosk}/config?device=${deviceId}`,{headers:{'X-Frame-Preview':'1'}})).status(),200);
+    assert.equal((await (await page.request.get(`${origin}/api/frames/${hytta}/devices`)).json() as unknown[]).length,0,'the preview is not a device');
+    const registered = await (await page.request.get(`${kiosk}/config?device=${deviceId}`)).json() as {device?:{id:string; name:string; overrides:object}};
+    assert.deepEqual([registered.device?.id, registered.device?.name, registered.device?.overrides],[deviceId,'Eining 1',{}]);
+    assert.equal((await page.request.get(`${kiosk}/config?device=bad id`)).status(),400);
+    assert.equal((await page.request.post(`${kiosk}/status`,{data:{viewport:{width:1280,height:800,dpr:1.5},themeId:'stille',chapterId:null,
+      visibleAssetIds:[],fps:60,userAgent:'e2e',evening:true,deviceId,scheme:'dark'}})).status(),204);
+    await page.reload();
+    const einingar = page.locator('#einingar');
+    const card = einingar.locator(`[data-device="${deviceId}"]`);
+    await card.getByText('Eining 1',{exact:true}).waitFor();
+    await card.getByText('No: Stille · mørk · kveldsmodus').waitFor();
+    await card.getByText('Følgjer standarden').waitFor();
+    await card.getByRole('button',{name:'Endre val'}).click();
+    const tempo = card.locator('[data-field="tempo"]');
+    const inheritTempo = tempo.getByRole('radio',{name:/^Standard \(/});
+    assert.equal(await inheritTempo.getAttribute('aria-checked'),'true');
+    await card.locator('[data-field="appearance"]').getByRole('radio',{name:'Alltid mørk',exact:true}).click();
+    await card.getByText('Eitt val er endra på denne eininga').waitFor();
+    await tempo.getByRole('radio',{name:'Roleg',exact:true}).click();
+    await card.getByText('2 val er endra på denne eininga').waitFor();
+    await card.getByLabel('Namn').fill('Stova');
+    await card.getByRole('button',{name:'Lagre namn'}).click();
+    await card.getByText('Stova',{exact:true}).waitFor();
+    const listed = await (await page.request.get(`${origin}/api/frames/${hytta}/devices`)).json() as {name:string; overrides:object}[];
+    assert.deepEqual(listed.map(d => [d.name,d.overrides]),[['Stova',{appearance:'dark',tempo:'roleg'}]]);
+    const kioskView = await (await page.request.get(`${kiosk}/config?device=${deviceId}`)).json() as {device:{name:string; overrides:object}; settings:{appearance:{mode:string}; tempo:string}};
+    assert.deepEqual([kioskView.device.name,kioskView.device.overrides,kioskView.settings.tempo],['Stova',{appearance:'dark',tempo:'roleg'},'normal']);
+    await elShot(page,'#einingar','23-devices');
+    // «Standard» clears one override
+    await inheritTempo.click();
+    await card.getByText('Eitt val er endra på denne eininga').waitFor();
+    // A report already in flight may still name the second (hidden) photo. Keep the screen's status
+    // for the collapse check, but ensure the hidden photo cannot become a broken admin card thumbnail.
+    assert.equal((await page.request.post(`${kiosk}/status`,{data:{viewport:{width:1480,height:1040,dpr:1},themeId:'galleriveggen',chapterId:null,
+      visibleAssetIds:[second,third],fps:58,userAgent:'e2e',evening:false}})).status(),204);
+    const status = await (await page.request.get(`${origin}/api/frames/${hytta}/status`)).json() as {visibleAssetIds:string[]};
+    assert.deepEqual(status.visibleAssetIds,[third]);
 
     // Revisiting a set-up frame: settled sections are folded to one-line summaries.
     await page.reload();
@@ -546,8 +621,24 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
 
     // Live preview with unsaved settings, a size switcher and a forced evening.
     const tema = page.locator('#tema');
-    await tema.getByRole('radio',{name:'Følg Home Assistant'}).click();
+    await segmentedGeometry(page);
+    const evening = tema.getByRole('radiogroup',{name:'Kveldsmodus'});
+    const schedule = evening.getByRole('radio',{name:'Tidsplan'});
+    const never = evening.getByRole('radio',{name:'Aldri'});
+    await schedule.press('ArrowLeft');
+    assert.equal(await never.getAttribute('aria-checked'),'true');
+    assert.ok(await never.evaluate(el => el === document.activeElement));
+    await never.press('ArrowRight');
+    assert.equal(await schedule.getAttribute('aria-checked'),'true');
+    await schedule.press('ArrowDown');
+    const device = evening.getByRole('radio',{name:'Følg eininga'});
+    assert.equal(await device.getAttribute('aria-checked'),'true');
+    await device.press('ArrowRight');
+    assert.ok(await evening.getByRole('radio',{name:'Følg Home Assistant'}).evaluate(el => el === document.activeElement));
     await tema.getByText('Kveldsmodus når Home Assistant er i mørk modus').waitFor();
+    await tema.locator('.appearance-mode').getByRole('radio',{name:'Alltid mørk'}).click();
+    await tema.getByText('Alltid den mørke varianten.').waitFor();
+    await tema.locator('.appearance-mode').getByRole('radio',{name:'Tidsplan'}).click();
     await tema.locator('input[type=range]').fill('50');
     const skjerm = page.locator('#skjerm');
     // Day first: the e2e clock is real time, and Galleriveggen is what loadedPhotos understands.
@@ -559,17 +650,26 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     await skjerm.getByText('Viser endringane i «Tema og visning» som ikkje er lagra enno.').waitFor();
     const inner = configRequest.frame();
     await loadedPhotos(inner,1);
+    // «Kveld» previews the dark variant with dimmed photos: a dark wall gets no overlay, the photos 50 %
     await skjerm.getByRole('radio',{name:'Kveld',exact:true}).click();
-    await inner.waitForFunction(() => document.querySelector<HTMLElement>('.k-dim')?.style.opacity === '0.5');
+    await inner.waitForFunction(() => {
+      const r = document.querySelector<HTMLElement>('.k-root')!;
+      return r.dataset.scheme === 'dark' && r.style.getPropertyValue('--k-photo-dim') === '0.5' && Number(document.querySelector<HTMLElement>('.k-dim')?.style.opacity) === 0;
+    });
     await skjerm.getByRole('radio',{name:'Dag',exact:true}).click();
-    await inner.waitForFunction(() => Number(document.querySelector<HTMLElement>('.k-dim')?.style.opacity) === 0);
+    // back to day: no dimming, and the light variant unless a dark-only theme (Jul in December) has the wall
+    await inner.waitForFunction(() => {
+      const r = document.querySelector<HTMLElement>('.k-root')!;
+      const darkOnly = ['kino','jul','lysbilete'].includes(document.querySelector<HTMLElement>('.k-theme')?.dataset.theme ?? '');
+      return (darkOnly || r.dataset.scheme === 'light') && !('dimmed' in r.dataset);
+    });
     await skjerm.getByRole('radio',{name:'3:4 ståande'}).click();
     assert.equal(await skjerm.locator('iframe').getAttribute('width'),'768');
     await inner.waitForFunction(() => innerWidth === 768 && innerHeight === 1024);
     await elShot(page,'#skjerm','19-preview-portrait',60_000);
     // Unsaved: the stored settings did not change.
     const stored = await (await page.request.get(`${origin}/api/frames/${hytta}`)).json() as {settings:{evening:{mode:string; dim:number}}};
-    assert.deepEqual([stored.settings.evening.mode,stored.settings.evening.dim],['schedule',0.85]);
+    assert.deepEqual([stored.settings.evening.mode,stored.settings.evening.dim],['schedule',0.8]);
     await tema.getByRole('button',{name:'Angre'}).click();
 
     // Dark mode: system by default, manual choice persists per browser.
@@ -580,6 +680,7 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     await page.reload();
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme),'dark');
     await page.locator('#immich .step-summary').waitFor();
+    await segmentedGeometry(page);
     await contrastOk(page,'dark, collapsed');
     await shot(page,'20-frame-dark');
     await page.getByRole('button',{name:'Endre Kople til Immich'}).click();
@@ -615,12 +716,18 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
       await pg.goto(`${origin}/frames/${frameId}`);
       await pg.getByText('Tilkopla som Bileteramme').first().waitFor();
       await noOverflow(pg);
+      await segmentedGeometry(pg);
       await contrastOk(pg,`phone ${scheme}`);
       await shot(pg,`09-frame-detail-${scheme}`);
       await pg.goto(`${origin}/`);
       await pg.getByRole('link',{name:'Opne Hytta'}).click();
+      await pg.locator('#skjulte').getByRole('button',{name:'Endre Skjulte bilete'}).click();
       await pg.locator('#skjulte .hidden-list .thumb').first().waitFor();
       await elShot(pg,'#skjulte',`17-hidden-${scheme}`);
+      await pg.locator('#einingar [data-device]').getByRole('button',{name:'Endre val'}).click();
+      await noOverflow(pg);
+      await contrastOk(pg,`phone devices ${scheme}`);
+      await elShot(pg,'#einingar',`23-devices-${scheme}`);
     } finally {
       await small.close();
       assert.deepEqual(errs,[]);

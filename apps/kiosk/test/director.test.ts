@@ -147,12 +147,12 @@ describe("Director scheduling", () => {
     d.start();
     await vi.advanceTimersByTimeAsync(0);
     d.pause("hidden");
-    d.pause("control");
+    d.pause("user");
     d.resume("hidden");
     await vi.advanceTimersByTimeAsync(TEMPO_MS.normal * 3);
     expect(entered).toHaveLength(1);
-    expect(d.pauseReasons).toEqual(["control"]);
-    d.resume("control");
+    expect(d.pauseReasons).toEqual(["user"]);
+    d.resume("user");
     await vi.advanceTimersByTimeAsync(TEMPO_MS.normal + 10);
     expect(entered).toHaveLength(2);
     d.stop();
@@ -228,7 +228,7 @@ describe("Director scheduling", () => {
       d.next();
       await vi.advanceTimersByTimeAsync(0);
     }
-    d.pause("control");
+    d.pause("user");
     let backs = 0;
     while (d.prev()) {
       await vi.advanceTimersByTimeAsync(0);
@@ -238,11 +238,11 @@ describe("Director scheduling", () => {
     const n = entered.length;
     await vi.advanceTimersByTimeAsync(TEMPO_MS.normal * 3);
     expect(entered).toHaveLength(n);
-    expect(d.pauseReasons).toEqual(["control"]);
+    expect(d.pauseReasons).toEqual(["user"]);
     d.stop();
   });
 
-  it("screen wake leaves the existing frame-wide pause in place", async () => {
+  it("screen wake leaves this display's own pause in place", async () => {
     const { host, entered } = makeHost();
     const { api } = makeApi([{ chapters: [chapter("c1", 8)], empty: false }]);
     const renderingPaused = vi.fn();
@@ -251,13 +251,13 @@ describe("Director scheduling", () => {
       d.start();
       await vi.advanceTimersByTimeAsync(0);
       d.pause("screen");
-      d.pause("control");
+      d.pause("user");
       d.resume("screen");
-      expect(d.pauseReasons).toEqual(["control"]);
+      expect(d.pauseReasons).toEqual(["user"]);
       expect(renderingPaused.mock.calls).toEqual([[true]]);
       await vi.advanceTimersByTimeAsync(TEMPO_MS.normal * 2);
       expect(entered).toHaveLength(1);
-      d.resume("control");
+      d.resume("user");
       await vi.advanceTimersByTimeAsync(TEMPO_MS.normal + 10);
       expect(entered).toHaveLength(2);
       expect(renderingPaused.mock.calls).toEqual([[true], [false]]);

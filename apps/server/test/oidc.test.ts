@@ -25,6 +25,7 @@ let runtime: ReturnType<typeof createServer>;
 const sockets: ReturnType<typeof serve>[] = [];
 const callbackCalls: string[] = [];
 let subject: string, email: string, verified: boolean, groups: string[];
+let preferred: string | undefined, name: string | undefined;
 let userInfoGroups: boolean, discoveryDown: boolean;
 
 async function listen(app: {fetch:Parameters<typeof serve>[0]['fetch']}) {
@@ -38,6 +39,7 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(),'frame-oidc-'));
   callbackCalls.length = 0;
   subject = 'subject-one'; email = 'one@example.test'; verified = true; groups = ['family']; userInfoGroups = false; discoveryDown = false;
+  preferred = name = undefined;
   const idp = new Hono(), codes = new Map<string,URLSearchParams>();
   idp.get('/.well-known/openid-configuration', c => discoveryDown ? c.json({error:'temporarily_unavailable'},503) : c.json({issuer,authorization_endpoint:`${issuer}/authorize`,
     token_endpoint:`${issuer}/token`, jwks_uri:`${issuer}/jwks`,userinfo_endpoint:`${issuer}/userinfo`,
@@ -73,7 +75,7 @@ beforeEach(async () => {
     const now = Math.floor(Date.now()/1000);
     return c.json({token_type:'Bearer',access_token:'test-access-token',expires_in:60,
       id_token:idToken({iss:issuer,aud:'test-client',sub:subject,iat:now,exp:now+60,nonce:issued.get('nonce'),
-        email,email_verified:verified,...(userInfoGroups ? {} : {groups})})});
+        email,email_verified:verified,preferred_username:preferred,name,...(userInfoGroups ? {} : {groups})})});
   });
   idp.get('/userinfo', c => c.req.header('Authorization') === 'Bearer test-access-token'
     ? c.json({sub:subject,groups}) : c.json({error:'invalid_token'},401));
@@ -84,11 +86,11 @@ afterEach(async () => {
   await runtime?.service.close();
   await rm(dir,{recursive:true,force:true});
 });
-async function boot(authMode = 'oidc', breakGlass = 'false') {
+async function boot(authMode = 'oidc', breakGlass = 'false', extra: NodeJS.ProcessEnv = {}) {
   const cfg = readConfig({NODE_ENV:'test',APP_SECRET:'sample app secret for oidc integration tests', DATA_DIR:dir, AUTH_MODE:authMode,
     AUTH_ALLOW_LOCAL_BREAK_GLASS:breakGlass, OIDC_ISSUER:issuer, OIDC_CLIENT_ID:'test-client', OIDC_CLIENT_SECRET:secret,
     OIDC_SCOPES:'openid email groups',OIDC_BUTTON_TEXT:'Test SSO', OIDC_ALLOWED_EMAILS:'one@example.test, two@example.test',
-    OIDC_ALLOWED_GROUPS:'family',OIDC_ADMIN_GROUPS:'frame-admins'});
+    OIDC_ALLOWED_GROUPS:'family',OIDC_ADMIN_GROUPS:'frame-admins', ...extra});
   runtime = createServer({config:cfg,workers:false});
   cfg.appUrl = appUrl = await listen(runtime.app);
 }
@@ -103,8 +105,8 @@ function expectRedirect(response: Response, code: string) {
   expect(response.headers.get('location')).toBe(`/login?error=${code}`);
   expect(cookieFrom(response,'frame_session')).toBeUndefined();
 }
-async function post(path: string,data: unknown) {
-  return fetch(appUrl+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:appUrl},body:JSON.stringify(data),redirect:'manual'});
+async function post(path: string,data: unknown, cookie?: string, method = 'POST') {
+  return fetch(appUrl+path,{method,headers:{'Content-Type':'application/json',Origin:appUrl,...(cookie ? {Cookie:cookie} : {})},body:JSON.stringify(data),redirect:'manual'});
 }
 async function authorize() {
   const init = await get(start);
@@ -130,7 +132,7 @@ async function me(session: Response) {
 }
 
 it('runs discovery, redirect and a PKCE/nonce-checked callback; bootstraps the first admin', async () => {
-  await boot();
+  await boot('oidc','false',{OIDC_ADMIN_GROUPS:''});
   expect(await (await get(signup)).json()).toEqual({required:true,authMode:'oidc',localLoginEnabled:false,localOnboardingEnabled:false,
     oidc:{buttonText:'Test SSO',startUrl:start}});
   expect((await post(signup,pass)).status).toBe(403);
@@ -180,7 +182,7 @@ it('redirects discovery failures for browsers but retains the JSON error for API
   expect(json.status).toBe(503);
   expect(await json.json()).toEqual({error:'oidc_unavailable'});
   discoveryDown = false;
-  expect(await me(await sso())).toMatchObject({role:'admin'});
+  expect(await me(await sso())).toMatchObject({role:'user'});
 });
 
 it('redirects rate-limited browser attempts without contacting the IdP', async () => {
@@ -197,6 +199,7 @@ it('supports both modes, does not link to a local username, and maps admin group
   const local = await post(signup,{...pass,username:email});
   expect(local.status).toBe(201);
   const localUser = await local.json();
+  expect((await post(`/api/users/${localUser.id}`,{email},cookieFrom(local,'frame_session'),'PATCH')).status).toBe(200);
   userInfoGroups = true;
   const normal = await me(await sso());
   expect(normal).toMatchObject({role:'user',authProvider:'oidc'});
@@ -207,8 +210,67 @@ it('supports both modes, does not link to a local username, and maps admin group
   expect(await me(await sso())).toMatchObject({id:normal.id,role:'user'});
 });
 
+it('links one admin-staged verified email without changing ownership; syncs profile and skips username collisions', async () => {
+  await boot('both','false',{OIDC_LINK_EXISTING:'email'});
+  const admin = cookieFrom(await post(signup,pass),'frame_session');
+  const credentials = {username:'local-member',password:pass.password};
+  const {id} = await (await post('/api/users',{...credentials,role:'user'},admin)).json();
+  expect((await post(`/api/users/${id}`,{email:'ONE@example.test'},admin,'PATCH')).status).toBe(200);
+  const local = cookieFrom(await post('/api/auth/login',credentials),'frame_session');
+  expect(local).toBeDefined();
+  const frame = await post('/api/frames',{name:'Existing frame'},local);
+  expect(frame.status).toBe(201);
+  const {id:frameId} = await frame.json();
+  const db = runtime.service.store;
+  db.run(`INSERT INTO immich_credentials(id,owner_id,immich_url,fingerprint,key_enc,immich_user_id,immich_user_name,created_at)
+    VALUES('existing-key',?,'https://immich.example.test','fingerprint','fixture','immich-id','Member',0)`,id);
+  db.run("UPDATE frames SET credential_id='existing-key' WHERE id=?",frameId);
+  preferred = pass.username.toUpperCase(); name = 'Family Member';
+  const linked = await sso();
+  expect(await me(linked)).toMatchObject({id,username:credentials.username,email,displayName:name,role:'user',authProvider:'oidc'});
+  expect((await get('/api/auth/me',local)).status).toBe(401);
+  expect((await post('/api/auth/login',credentials)).status).toBe(401);
+  const frames = await get('/api/frames',cookieFrom(linked,'frame_session'));
+  expect(await frames.json()).toMatchObject([{id:frameId,ownerId:id,credentialId:'existing-key'}]);
+  expect(db.get('SELECT owner_id FROM immich_credentials WHERE id=?','existing-key')).toEqual({owner_id:id});
+  preferred = 'new-handle'; name = 'New Name'; email = 'two@example.test';
+  expect(await me(await sso())).toMatchObject({id,username:preferred,email,displayName:name});
+  subject = 'different-subject';
+  expect((await me(await sso())).id).not.toBe(id);
+});
+
+it('never claims a local account with an unverified email or an ambiguous address', async () => {
+  await boot('both','false',{OIDC_LINK_EXISTING:'email',OIDC_ALLOWED_EMAILS:''});
+  const admin = cookieFrom(await post(signup,pass),'frame_session');
+  const {id} = await (await post('/api/users',{username:'member',password:pass.password},admin)).json();
+  expect((await post(`/api/users/${id}`,{email},admin,'PATCH')).status).toBe(200);
+  verified = false;
+  expect((await me(await sso())).id).not.toBe(id);
+  verified = true; subject = 'second-subject';
+  // Defensive handling of ambiguous data from an import or a manually edited DB.
+  runtime.service.store.run("UPDATE users SET email=? WHERE username='local-admin'",email);
+  expect((await me(await sso())).id).not.toBe(id);
+  expect(runtime.service.store.get('SELECT oidc_subject FROM users WHERE id=?',id)).toEqual({oidc_subject:null});
+});
+
+it('demotes the sole SSO admin, revokes sessions on a verified deny, and bounds SSO session lifetime', async () => {
+  await boot();
+  groups = ['family','frame-admins'];
+  const admin = await sso();
+  expect(await me(admin)).toMatchObject({role:'admin'});
+  expect(admin.headers.getSetCookie().find(s => s.startsWith('frame_session='))).toContain('Max-Age=86400');
+  groups = ['family'];
+  const demoted = await sso();
+  expect(await me(demoted)).toMatchObject({role:'user'});
+  expect((await get('/api/auth/me',cookieFrom(admin,'frame_session'))).status).toBe(401);
+  groups = [];
+  expect((await sso()).status).toBe(403);
+  expect((await get('/api/auth/me',cookieFrom(demoted,'frame_session'))).status).toBe(401);
+});
+
 it('allows creating and using a local administrator only when break-glass is enabled', async () => {
   await boot('oidc','true');
+  groups = ['family','frame-admins'];
   expect((await post(signup,pass)).status).toBe(403);
   const session = await sso();
   const cookie = cookieFrom(session,'frame_session')!;

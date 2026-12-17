@@ -23,6 +23,8 @@ export interface GLHostDeps {
   motion(): MotionLevel;
   /** Called with true when the context is lost (themes fall back to DOM) and false when restored. */
   onLost?(lost: boolean): void;
+  /** Global tile brightness (evening dim of photos, decision 0019); default 1. */
+  brightness?(): number;
   textureCacheSize?: number;
 }
 
@@ -35,6 +37,8 @@ export interface GLHost extends GLStage {
   deactivate(): void;
   setPaused(paused: boolean): void;
   setFrozen(frozen: boolean): void;
+  /** Redraw what is on screen (e.g. the evening brightness changed while nothing moves). */
+  refresh(): void;
   /** Harness: progress (0..1) of the current/last transition and the number started. */
   readonly progress: number;
   readonly runs: number;
@@ -531,7 +535,7 @@ export function createGLHost(canvas: HTMLCanvasElement, context: () => GL | null
     u2(tp, "u_size", t.rect.w, t.rect.h);
     u1(tp, "u_radius", t.radius ?? 0);
     u1(tp, "u_opacity", op);
-    u1(tp, "u_bright", t.brightness ?? 1);
+    u1(tp, "u_bright", (t.brightness ?? 1) * (deps.brightness?.() ?? 1));
     u1(tp, "u_inner", t.inner ?? 0);
     rect(tp, t.rect.x, t.rect.y, t.rect.w, t.rect.h);
   }
@@ -904,6 +908,16 @@ export function createGLHost(canvas: HTMLCanvasElement, context: () => GL | null
     setFrozen(f) {
       frozen = f;
       if (!f) kick();
+    },
+    refresh() {
+      if (job || lost || !active || frozen) return;
+      if (staticFrame) redrawSoon();
+      else if (playScene) {
+        const ps = playScene;
+        requestAnimationFrame(() => {
+          if (!job && playScene === ps && !lost && active && !frozen) present(ps.fn(ps.elapsed));
+        });
+      }
     },
     simulateContextLoss(restoreAfterMs = 300) {
       const ext = gl.getExtension("WEBGL_lose_context");

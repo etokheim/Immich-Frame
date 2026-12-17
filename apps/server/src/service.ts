@@ -21,9 +21,9 @@ type S = components['schemas'];
 export const DISCOVERY_NEW_MS = 7 * 86_400_000;
 const albumUpdatedAt = (a: S['AlbumResponseDto']) => Math.max(0,...[a.createdAt,a.updatedAt,a.lastModifiedAssetTimestamp].map(x => Date.parse(x ?? '') || 0));
 export const photoSrc = (frame: Frame, id: string) => `/api/f/${frame.display_token}/photo/${encodeURIComponent(id)}`;
-type AssetRow = Asset & {album_id: string; album_name: string; activity_enabled: number; theme: string | null};
+export type AssetRow = Asset & {album_id: string; album_name: string; activity_enabled: number; theme: string | null};
 /** Taken date as the photographer's local time, ISO without zone. */
-const takenOf = (x: S['AssetResponseDto']) => x.localDateTime?.replace(/(?:Z|[+-]\d\d:\d\d)$/i, '') ?? null;
+export const takenOf = (x: S['AssetResponseDto']) => x.localDateTime?.replace(/(?:Z|[+-]\d\d:\d\d)$/i, '') ?? null;
 export function toPhoto(f: Frame, row: AssetRow, now: number, x: S['AssetResponseDto'] = JSON.parse(row.data)): FramePhoto {
   return {id: x.id, src: photoSrc(f, x.id), width: x.width ?? 1, height: x.height ?? 1, takenAt: takenOf(x),
     thumbhash: x.thumbhash, albumId: row.album_id, albumName: row.album_name, activityEnabled: !!row.activity_enabled,
@@ -37,8 +37,8 @@ export function toOverviewPhoto(f: Frame, row: AssetRow, now: number, x: S['Asse
   return {...photo, thumb: `${photo.src}?size=thumb`, sharedAt: row.initial_import ? null : new Date(row.first_seen_at).toISOString()};
 }
 /** Opaque timeline cursor: the last item's sort key and id. */
-const encodeCursor = (key: string, id: string) => Buffer.from(JSON.stringify([key, id])).toString('base64url');
-function decodeCursor(cursor: string): [string, string] | null {
+export const encodeCursor = (key: string, id: string) => Buffer.from(JSON.stringify([key, id])).toString('base64url');
+export function decodeCursor(cursor: string): [string, string] | null {
   try {
     const v: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
     return Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'string' && v[0].length <= 40 && v[1].length <= 120 ? [v[0], v[1]] : null;
@@ -205,11 +205,13 @@ export class FrameService {
           // existing activity is history, never unread
           this.recordNotification(frame, albumId, item, true);
         }
+        this.mirrorLikes(id, albumId, items);
       }
       const counts = {assets: assets.size, added: [...added.values()].reduce((a,b) => a+b,0)};
       db.run('UPDATE frames SET synced_at=?,sync_finished_at=?,sync_result=?,sync_error=NULL WHERE id=?', now,now,JSON.stringify(counts),id);
       db.run('DELETE FROM shown WHERE frame_id=? AND at<?', id, now - 7 * 86_400_000);
       db.run(`DELETE FROM activity_seen WHERE frame_id=? AND album_id IN (SELECT id FROM frame_albums fa WHERE frame_id=? AND (NOT ${included('fa')} OR activity_enabled=0))`, id, id);
+      db.run(`DELETE FROM likes WHERE frame_id=? AND album_id IN (SELECT id FROM frame_albums fa WHERE frame_id=? AND (NOT ${included('fa')} OR activity_enabled=0))`, id, id);
       return counts;
     });
     for (const [uploaderName, count] of added) this.publish(id, {type:'new_photos', count, uploaderName});
@@ -249,6 +251,7 @@ export class FrameService {
           if (!activeIds.has(gone)) changed = db.run('DELETE FROM notifications WHERE frame_id=? AND id=?', id, gone).changes > 0 || changed;
         }
         db.run('INSERT OR IGNORE INTO activity_seen VALUES(?,?,?)', id, a.id, 'baseline');
+        this.mirrorLikes(id, a.id, items);
         return changed;
       });
       if (changed) this.publishNotifications(id);
@@ -263,6 +266,17 @@ export class FrameService {
     if (!this.store.photo(f.id, item.assetId)) return false;
     return this.store.run(`INSERT OR IGNORE INTO notifications(frame_id,id,album_id,asset_id,type,comment,user_id,user_name,created_at,initial)
       VALUES(?,?,?,?,?,?,?,?,?,?)`, f.id, item.id, albumId, item.assetId, item.type, item.comment ?? null, item.user.id, item.user.name, item.createdAt, Number(initial)).changes > 0;
+  }
+  /** Replace the album's like mirror (everyone's likes, the frame user's too) with what Immich returned. */
+  private mirrorLikes(frameId: string, albumId: string, items: S['ActivityResponseDto'][]) {
+    this.store.run('DELETE FROM likes WHERE frame_id=? AND album_id=?', frameId, albumId);
+    for (const item of items) this.recordLike(frameId, albumId, item);
+  }
+  /** Mirror one like (also right after the frame itself likes a photo, ahead of the next poll). */
+  recordLike(frameId: string, albumId: string, item: S['ActivityResponseDto']) {
+    if (item.type !== 'like' || !item.assetId) return;
+    this.store.run('INSERT OR IGNORE INTO likes(frame_id,album_id,id,asset_id,user_id,user_name,created_at) VALUES(?,?,?,?,?,?,?)',
+      frameId, albumId, item.id, item.assetId, item.user.id, item.user.name, item.createdAt);
   }
   publishNotifications(frameId: string) {
     const {unread, latest} = this.store.notificationCounts(frameId);
@@ -296,9 +310,9 @@ export class FrameService {
     return {photos: rows.slice(0, limit).map(({row, x}) => toOverviewPhoto(f, row, now, x))};
   }
   /** Photos by taken date, newest first, undated last; keyset-paginated with an opaque cursor. */
-  timeline(f: Frame, limit: number, cursor?: string, year?: number): TimelinePage {
+  timeline(f: Frame, limit: number, cursor?: string, year?: number, only?: ReadonlySet<string>): TimelinePage {
     const now = this.now();
-    const rows = this.store.assets(f.id).map(row => { const x = JSON.parse(row.data) as S['AssetResponseDto']; return {row, x, key: takenOf(x)?.slice(0, 19) ?? ''}; });
+    const rows = this.store.assets(f.id).filter(row => !only || only.has(row.id)).map(row => { const x = JSON.parse(row.data) as S['AssetResponseDto']; return {row, x, key: takenOf(x)?.slice(0, 19) ?? ''}; });
     rows.sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : a.row.id.localeCompare(b.row.id)));
     let start = 0;
     if (cursor !== undefined) {
