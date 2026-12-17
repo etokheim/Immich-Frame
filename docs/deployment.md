@@ -98,8 +98,11 @@ username and don't change the issuer or subject mode after users have signed in.
 Select the default `openid`, `profile`, and `email` mappings and set `OIDC_SCOPES=openid profile email`:
 Authentik's default `profile` mapping emits group names in `groups`. If using customized mappings,
 ensure `groups` is a list of group names and request a separate `groups` scope only if you defined it.
-Set `OIDC_ALLOWED_GROUPS=immich-frame-users,immich-frame-admins` and
-`OIDC_ADMIN_GROUPS=immich-frame-admins` if using those two groups, then assign members in Authentik.
+Set `OIDC_ALLOWED_GROUPS=immich-frame-users` and assign members in Authentik (also bind that group to
+the Authentik application, so others are stopped before the frame). Leave `OIDC_ADMIN_GROUPS` unset to
+manage admins in the frame's **Users** screen: SSO logins then keep the role set there, new SSO users
+start as users, and the very first account of an empty instance becomes admin. Set it only if Authentik
+should own admin rights; then every login reconciles the role from the groups.
 
 **Linking existing accounts:** Keep linking off by default. Authentik's default email mapping returns
 `email_verified: false`. Enable linking only after deploying a provider mapping backed by an actual
