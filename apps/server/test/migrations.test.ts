@@ -64,7 +64,7 @@ it('migration 10 derives the appearance from the evening mode and keeps the stor
     first.close();
     const rows = (db: Store) => db.all('SELECT type,name,tbl_name,sql FROM sqlite_schema ORDER BY type,name');
     const check = (db: Store) => {
-      expect(db.get('PRAGMA user_version')).toEqual({user_version: 11});
+      expect(db.get('PRAGMA user_version')).toEqual({user_version: 12});
       expect(db.get('PRAGMA integrity_check')).toEqual({integrity_check:'ok'});
       expect(db.all('PRAGMA foreign_key_check')).toEqual([]);
     };
