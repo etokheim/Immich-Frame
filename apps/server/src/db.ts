@@ -6,7 +6,7 @@ import { DEFAULT_FRAME_OVERRIDES, upgradeSettings, type AlbumMode, type FrameOve
 import type { components } from '@frame/immich-types';
 
 type S = components['schemas'];
-export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null }
+export interface User { id: string; username: string; password: string; role: 'admin' | 'user'; oidc_issuer: string | null; oidc_subject: string | null; email: string | null; display_name: string | null }
 export interface Frame { id: string; owner_id: string; name: string; display_token: string; control_token: string; immich_url: string | null; api_key_enc: string | null;
   immich_user_id: string | null; immich_user_name: string | null; settings: string; control_overrides: string; synced_at: number | null; sync_error: string | null; sync_finished_at: number | null; sync_result: string | null; generation: number; notifications_seen: number;
   /** Saved key in immich_credentials (migration 6). `api_key_enc` is legacy and moved there at startup. */
@@ -116,6 +116,10 @@ const migrations = [
        user_name TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(frame_id,id),
        FOREIGN KEY(frame_id,album_id) REFERENCES frame_albums ON DELETE CASCADE);
    CREATE INDEX IF NOT EXISTS likes_by_asset ON likes(frame_id,asset_id);`,
+  // 12: profile + admin-assigned migration email; expire old, longer-lived OIDC sessions.
+  `ALTER TABLE users ADD COLUMN email TEXT COLLATE NOCASE;
+   ALTER TABLE users ADD COLUMN display_name TEXT;
+   DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE oidc_subject IS NOT NULL);`,
 ];
 export class Store {
   readonly db: DatabaseSync;

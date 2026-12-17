@@ -6,7 +6,9 @@ const id = z.string().min(1).max(120);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const credentials = z.strictObject({username: z.string().trim().min(1).max(64), password: z.string().min(10).max(256)});
 export const createUser = credentials.extend({role: z.enum(['admin','user']).default('user')});
-export const updateUser = z.strictObject({role:z.enum(['admin','user'])});
+export const profileEmail = z.email().max(254);
+export const updateUser = z.strictObject({role:z.enum(['admin','user']).optional(),
+  email:profileEmail.trim().toLowerCase().nullable().optional()}).refine(x => x.role !== undefined || x.email !== undefined);
 export const changePassword = z.strictObject({currentPassword:credentials.shape.password, newPassword:credentials.shape.password});
 export const birthday = z.strictObject({name, date:z.iso.date()});
 export const birthdayPatch = birthday.partial().refine(b => b.name !== undefined || b.date !== undefined);

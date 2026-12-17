@@ -26,9 +26,9 @@ export function Users() {
   }, []);
 
   const admins = users?.filter(u => u.role === "admin").length ?? 0;
-  const setRole = async (u: AdminUser, role: UserRole) => {
+  const updateUser = async (u: AdminUser, body: {role: UserRole} | {email: string | null}) => {
     setPending(u.id); setError(null);
-    try { const saved = await api<AdminUser>(`/users/${u.id}`, { method: "PATCH", body: { role } }); setUsers(list => list?.map(x => (x.id === u.id ? saved : x)) ?? null); }
+    try { const saved = await api<AdminUser>(`/users/${u.id}`, { method: "PATCH", body }); setUsers(list => list?.map(x => (x.id === u.id ? saved : x)) ?? null); }
     catch (e) { setError(errorText(codeOf(e))); }
     finally { setPending(null); }
   };
@@ -61,11 +61,15 @@ export function Users() {
                     <span>{u.authProvider === "oidc" ? t("users.oidc") : t("users.local")}</span>
                     {lastAdmin && <span className="hint">{t("users.lastAdmin")}</span>}
                   </p>
+                  {u.displayName && <p className="hint">{u.displayName}</p>}
+                  {u.authProvider === "oidc" ? (u.email && <p className="hint">{u.email}</p>) :
+                    <LinkEmail key={u.email ?? ""} email={u.email} busy={pending === u.id}
+                      onSave={email => void updateUser(u, {email})} />}
                 </div>
                 <div className="user-actions">
                   <Button variant="quiet" busy={pending === u.id} disabled={lastAdmin}
                     title={lastAdmin ? t("error.last_admin") : undefined}
-                    onClick={() => void setRole(u, u.role === "admin" ? "user" : "admin")}>
+                    onClick={() => void updateUser(u, {role: u.role === "admin" ? "user" : "admin"})}>
                     {u.role === "admin" ? t("users.makeUser") : t("users.makeAdmin")}
                   </Button>
                   <div className="user-danger" title={noDelete ?? undefined}>
@@ -87,6 +91,15 @@ export function Users() {
         confirmLabel={t("users.delete")} tone="danger" onConfirm={() => void remove()} onClose={() => setDeleting(null)} busy={delBusy} error={delError} />
     </>
   );
+}
+
+function LinkEmail({email, busy, onSave}: {email?: string; busy: boolean; onSave: (email: string | null) => void}) {
+  const [value, setValue] = useState(email ?? "");
+  const next = value.trim().toLowerCase() || null;
+  return <form onSubmit={e => { e.preventDefault(); if (next !== (email ?? null)) onSave(next); }}>
+    <TextInput type="email" label={t("users.linkEmail")} value={value} maxLength={254} onChange={e => setValue(e.target.value)} />
+    <Button type="submit" variant="quiet" busy={busy} disabled={next === (email ?? null)}>{t("users.saveLinkEmail")}</Button>
+  </form>;
 }
 
 function Invite({ instance, onCreated }: { instance: InstanceInfo | null; onCreated: () => Promise<void> }) {

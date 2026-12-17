@@ -7,6 +7,7 @@ import { digest, token } from './crypto.js';
 import type { Store, User } from './db.js';
 import { type AppEnv, secureCookie } from './http.js';
 import { ApiError } from './service.js';
+import { profileEmail } from './schema.js';
 
 export const OIDC_START = '/api/auth/oidc/start';
 const CALLBACK = '/api/auth/oidc/callback', PENDING = 'frame_oidc', TTL = 600;
@@ -66,39 +67,56 @@ export function mountOidc(app: Hono<AppEnv>, config: Config, db: Store, now: () 
       const idToken = tokens.claims()!;
       subject = idToken.sub; identityIssuer = idToken.iss;
       claims = idToken;
+      const wantsProfile = settings.scopes.split(/\s+/).includes('profile');
       if (issuer.serverMetadata().userinfo_endpoint && (typeof claims.email !== 'string' ||
-          (settings.allowedEmails.length && claims.email_verified === undefined) ||
+          ((settings.allowedEmails.length || settings.linkExisting === 'email') && claims.email_verified === undefined) ||
+          (wantsProfile && (typeof claims.name !== 'string' || typeof claims.preferred_username !== 'string')) ||
           ((settings.allowedGroups.length || settings.adminGroups.length) && !Array.isArray(claims.groups)))) {
         const profile = await oidc.fetchUserInfo(issuer,tokens.access_token,subject);
         // Do not merge verification for one email with the address of another claim set.
-        claims = {...profile, ...idToken, ...(idToken.email !== undefined ? {email_verified:idToken.email_verified ??
-          (idToken.email === profile.email ? profile.email_verified : undefined)} : {})};
+        claims = {...profile, ...idToken, email_verified:idToken.email === undefined ? profile.email_verified :
+          idToken.email_verified ?? (idToken.email === profile.email ? profile.email_verified : undefined)};
       }
     } catch { return fail(c,'invalid_oidc_flow'); }
     const groups = Array.isArray(claims.groups) ? claims.groups : [];
-    const email = typeof claims.email === 'string' && claims.email_verified === true ? claims.email.trim().toLowerCase() : '';
-    if ((settings.allowedEmails.length && !settings.allowedEmails.includes(email)) ||
-        (settings.allowedGroups.length && !settings.allowedGroups.some(group => groups.includes(group)))) return fail(c,'oidc_access_denied');
+    const claimText = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0,max) || null : null;
+    const rawEmail = profileEmail.safeParse(typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : null);
+    const profileAddress = rawEmail.success ? rawEmail.data : null;
+    const email = claims.email_verified === true ? profileAddress : null;
+    if ((settings.allowedEmails.length && (!email || !settings.allowedEmails.includes(email))) ||
+        (settings.allowedGroups.length && !settings.allowedGroups.some(group => groups.includes(group)))) {
+      // Only revoke with a validated issuer/subject. Provider errors without identity expire naturally.
+      db.run('DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE oidc_issuer=? AND oidc_subject=?)',identityIssuer,subject);
+      return fail(c,'oidc_access_denied');
+    }
     const inAdminGroup = settings.adminGroups.some(group => groups.includes(group));
-    const user = db.transaction(() => {
+    const preferred = claimText(claims.preferred_username,64);
+    const displayName = claimText(claims.name,120);
+    const {user, linked} = db.transaction(() => {
       const existing = db.get<User>('SELECT * FROM users WHERE oidc_issuer=? AND oidc_subject=?',identityIssuer,subject);
-      if (existing) {
-        if (settings.adminGroups.length) {
-          const anotherAdmin = db.get('SELECT 1 FROM users WHERE role=? AND id<>?', 'admin',existing.id);
-          const role = inAdminGroup || (existing.role === 'admin' && !anotherAdmin) ? 'admin' : 'user';
-          if (role !== existing.role) db.run('UPDATE users SET role=? WHERE id=?',role,existing.id);
-          existing.role = role;
-        }
-        return existing;
+      const matches = !existing && email && settings.linkExisting === 'email'
+        ? db.all<User>("SELECT * FROM users WHERE email=? AND oidc_issuer IS NULL AND oidc_subject IS NULL AND password<>'' LIMIT 2",email) : [];
+      const local = matches.length === 1 ? matches[0] : undefined;
+      const current = existing ?? local;
+      const id = current?.id ?? randomUUID();
+      const label = preferred ?? current?.username ?? email?.slice(0,64) ?? 'oidc';
+      const username = db.get('SELECT 1 FROM users WHERE username=? AND id<>?',label,id)
+        ? current?.username ?? `${label.slice(0,27)}-${id}` : label;
+      const role = settings.adminGroups.length ? (inAdminGroup ? 'admin' : 'user')
+        : current?.role ?? (db.get('SELECT 1 FROM users LIMIT 1') ? 'user' : 'admin');
+      // The stable user id keeps ownership intact. A linked local account now uses SSO only.
+      if (current) {
+        db.run("UPDATE users SET username=?,email=?,display_name=?,role=?,password='',oidc_issuer=?,oidc_subject=? WHERE id=?",
+          username,profileAddress,displayName,role,identityIssuer,subject,id);
+        if (local || role !== current.role) db.run('DELETE FROM sessions WHERE user_id=?',id);
+      } else {
+        db.run('INSERT INTO users(id,username,password,role,oidc_issuer,oidc_subject,email,display_name) VALUES(?,?,?,?,?,?,?,?)',
+          id,username,'',role,identityIssuer,subject,profileAddress,displayName);
       }
-      const id = randomUUID();
-      const label = (email || (typeof claims.preferred_username === 'string' ? claims.preferred_username.trim() : '') || 'oidc').slice(0,64);
-      // Never link with a local account (or another issuer subject) based on a mutable username/email.
-      const username = db.get('SELECT 1 FROM users WHERE username=?',label) ? `${label.slice(0,27)}-${id}` : label;
-      const role = !db.get('SELECT 1 FROM users LIMIT 1') || inAdminGroup ? 'admin' : 'user';
-      db.run('INSERT INTO users(id,username,password,role,oidc_issuer,oidc_subject) VALUES(?,?,?,?,?,?)',id,username,'',role,identityIssuer,subject);
-      return {id,username,password:'',role,oidc_issuer:identityIssuer,oidc_subject:subject} satisfies User;
+      return {user:{id,username,password:'',role,oidc_issuer:identityIssuer,oidc_subject:subject,email:profileAddress,display_name:displayName} satisfies User,
+        linked:!!local};
     });
+    if (linked) console.info('Frame server: OIDC account linked', {userId:user.id, method:'email'});
     openSession(c,user);
     return c.redirect('/');
   });

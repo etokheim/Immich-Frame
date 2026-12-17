@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
 import { Store } from '../src/db.js';
 
-it('migrates fresh and version-4 databases to the same version-11 schema', () => {
+it('migrates fresh and version-4 databases to the same version-12 schema', () => {
   const dir = mkdtempSync(join(tmpdir(), 'frame-migrations-'));
   try {
     const upgrade = join(dir, 'upgrade');
@@ -16,7 +16,7 @@ it('migrates fresh and version-4 databases to the same version-11 schema', () =>
     const migrated = new Store(upgrade);
     try {
       for (const db of [fresh, migrated]) {
-        expect(db.get('PRAGMA user_version')).toEqual({user_version: 11});
+        expect(db.get('PRAGMA user_version')).toEqual({user_version: 12});
         expect(db.all('PRAGMA foreign_key_check')).toEqual([]);
         for (const name of ['notifications', 'immich_credentials', 'hidden_assets', 'devices', 'likes']) {
           expect(db.get("SELECT name FROM sqlite_schema WHERE type='table' AND name=?", name)).toBeDefined();
@@ -33,7 +33,7 @@ it('migrates fresh and version-4 databases to the same version-11 schema', () =>
       fresh.db.close();
     }
     const reopened = new Store(upgrade);
-    try { expect(reopened.get('PRAGMA user_version')).toEqual({user_version: 11}); }
+    try { expect(reopened.get('PRAGMA user_version')).toEqual({user_version: 12}); }
     finally { reopened.db.close(); }
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });

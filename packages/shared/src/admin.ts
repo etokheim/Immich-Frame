@@ -5,7 +5,7 @@ import type { ChapterInfo } from './programme.js';
 export type UserRole = 'admin' | 'user';
 export type AuthMode = 'local' | 'oidc' | 'both';
 export interface HealthResponse { ok: true; buildId: string }
-export interface AdminUser { id: string; username: string; role: UserRole; authProvider: 'local' | 'oidc' }
+export interface AdminUser { id: string; username: string; role: UserRole; email?: string; displayName?: string; authProvider: 'local' | 'oidc' }
 export interface Credentials { username: string; password: string }
 export interface OnboardingStatus {
   required: boolean;

@@ -32,7 +32,7 @@ import * as schema from './schema.js';
 import { ApiError, FrameService, toActivity } from './service.js';
 
 const SESSION = 'frame_session', SESSION_MS = 30 * 86_400_000;
-const publicUser = ({id, username, role, oidc_subject}: User): AdminUser => ({id,username,role,authProvider:oidc_subject === null ? 'local' : 'oidc'});
+const publicUser = ({id, username, role, oidc_subject, email, display_name}: User): AdminUser => ({id,username,role,authProvider:oidc_subject === null ? 'local' : 'oidc', ...(email ? {email} : {}), ...(display_name ? {displayName:display_name} : {})});
 const frameUser = (f: Frame) => ({ id: f.immich_user_id ?? '', name: f.immich_user_name ?? '' });
 const notLastAdmin = (db: FrameService['store'], user: User) => {
   if (user.role === 'admin' && !db.get('SELECT 1 FROM users WHERE role=? AND id<>?', 'admin',user.id)) throw new ApiError(409,'last_admin');
@@ -89,8 +89,9 @@ export function createServer(options: {config?: Config; now?: () => number; work
     dropSession(c);
     const value = token();
     db.run('DELETE FROM sessions WHERE expires_at <= ?', now());
-    db.run('INSERT INTO sessions VALUES(?,?,?)', digest(value), u.id, now() + SESSION_MS);
-    setCookie(c, SESSION, value, {...sessionCookie(c),maxAge:SESSION_MS/1000});
+    const ttl = u.oidc_subject === null ? SESSION_MS : 86_400_000;
+    db.run('INSERT INTO sessions VALUES(?,?,?)', digest(value), u.id, now() + ttl);
+    setCookie(c, SESSION, value, {...sessionCookie(c),maxAge:ttl/1000});
   };
   const attempts = new Map<string, {until:number; count:number}>();
   const limit = (c: Context, username: string) => {
@@ -122,7 +123,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (config.authMode === 'oidc') throw new ApiError(403,'local_login_disabled');
     if (db.get('SELECT 1 FROM users LIMIT 1')) throw new ApiError(409, 'onboarding_complete');
     const input = await body(c, schema.credentials); limit(c,input.username);
-    const u: User = {id:randomUUID(), username:input.username, password:await passwordHash(input.password), role:'admin',oidc_issuer:null,oidc_subject:null};
+    const u: User = {id:randomUUID(), username:input.username, password:await passwordHash(input.password), role:'admin',oidc_issuer:null,oidc_subject:null,email:null,display_name:null};
     db.transaction(() => {
       if (db.get('SELECT 1 FROM users LIMIT 1')) throw new ApiError(409, 'onboarding_complete');
       db.run('INSERT INTO users(id,username,password,role) VALUES(?,?,?,?)', u.id, u.username, u.password, u.role); openSession(c, u);
@@ -134,7 +135,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     const input = await body(c, schema.credentials), attempt = limit(c,input.username);
     const u = db.get<User>('SELECT * FROM users WHERE username=? AND oidc_subject IS NULL', input.username);
     if (!await verifyPassword(input.password,u?.password) || !u) throw new ApiError(401, 'invalid_credentials');
-    const current = db.get<User>('SELECT * FROM users WHERE id=? AND password=?',u.id,u.password);
+    const current = db.get<User>('SELECT * FROM users WHERE id=? AND password=? AND oidc_subject IS NULL',u.id,u.password);
     if (!current || (config.authMode === 'oidc' && current.role !== 'admin')) throw new ApiError(401,'invalid_credentials');
     attempts.delete(attempt); openSession(c,current); return c.json(publicUser(current));
   });
@@ -151,7 +152,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (!await verifyPassword(input.currentPassword,u.password)) throw new ApiError(401,'invalid_credentials');
     const hash = await passwordHash(input.newPassword);
     db.transaction(() => {
-      if (!db.run('UPDATE users SET password=? WHERE id=? AND password=?',hash,u.id,u.password).changes) throw new ApiError(409,'user_changed');
+      if (!db.run('UPDATE users SET password=? WHERE id=? AND password=? AND oidc_subject IS NULL',hash,u.id,u.password).changes) throw new ApiError(409,'user_changed');
       db.run('DELETE FROM sessions WHERE user_id=?',u.id);
       openSession(c,u);
     });
@@ -166,7 +167,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     if (!localEnabled) throw new ApiError(403,'local_login_disabled');
     const input = await body(c, schema.createUser);
     if (config.authMode === 'oidc' && input.role !== 'admin') throw new ApiError(403,'local_login_disabled');
-    const u: User = {...input, id:randomUUID(), password:await passwordHash(input.password),oidc_issuer:null,oidc_subject:null};
+    const u: User = {...input, id:randomUUID(), password:await passwordHash(input.password),oidc_issuer:null,oidc_subject:null,email:null,display_name:null};
     db.transaction(() => {
       if (!db.get('SELECT 1 FROM users WHERE id=? AND role=?',c.get('user').id,'admin')) throw new ApiError(403,'admin_required');
       if (!db.run('INSERT OR IGNORE INTO users(id,username,password,role) VALUES(?,?,?,?)', u.id, u.username, u.password, u.role).changes) throw new ApiError(409, 'username_exists');
@@ -174,14 +175,18 @@ export function createServer(options: {config?: Config; now?: () => number; work
     return c.json(publicUser(u), 201);
   });
   app.patch('/api/users/:id', async c => {
-    const {role} = await body(c,schema.updateUser), id = c.req.param('id');
+    const {role, email} = await body(c,schema.updateUser), id = c.req.param('id');
     const updated = db.transaction(() => {
       if (!db.get('SELECT 1 FROM users WHERE id=? AND role=?',c.get('user').id,'admin')) throw new ApiError(403,'admin_required');
       const user = db.get<User>('SELECT * FROM users WHERE id=?',id);
       if (!user) throw new ApiError(404,'unknown_user');
       if (role === 'user') notLastAdmin(db,user);
-      db.run('UPDATE users SET role=? WHERE id=?',role,id);
-      return {...user,role};
+      if (email !== undefined && user.oidc_subject !== null) throw new ApiError(403,'oidc_account');
+      if (email && db.get('SELECT 1 FROM users WHERE email=? AND id<>? AND oidc_subject IS NULL',email,id))
+        throw new ApiError(409,'email_exists');
+      const updated = {...user, role:role ?? user.role, email:email === undefined ? user.email : email};
+      db.run('UPDATE users SET role=?,email=? WHERE id=?',updated.role,updated.email,id);
+      return updated;
     });
     return c.json(publicUser(updated));
   });
