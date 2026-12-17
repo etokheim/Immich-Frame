@@ -15,6 +15,8 @@ const envSchema = z.object({
   DATA_DIR: z.string().default(resolve(root, 'data')), IMMICH_URL: immichUrl.optional(),
   IMMICH_ALBUM_IDS: z.string().transform(value => value.split(',')).pipe(z.array(z.uuid()).min(1)).optional(),
   AUTH_MODE: z.enum(['local','oidc','both']).default('local'), AUTH_ALLOW_LOCAL_BREAK_GLASS: flag, TRUST_PROXY: flag,
+  // Recovery/lock: when set, wins over the admin setting for password login (all | admins | off).
+  AUTH_PASSWORD_LOGIN: z.enum(['all','admins','off']).optional(),
   OIDC_ISSUER: immichUrl.optional(), OIDC_CLIENT_ID: z.string().min(1).optional(), OIDC_CLIENT_SECRET: z.string().min(1).optional(),
   OIDC_SCOPES: z.string().trim().default('openid profile email groups'),
   OIDC_BUTTON_TEXT: z.string().trim().min(1).max(120).default('Logg inn med SSO'),
@@ -45,7 +47,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
       buttonText:x.OIDC_BUTTON_TEXT, linkExisting:x.OIDC_LINK_EXISTING, allowedEmails:x.OIDC_ALLOWED_EMAILS.map(s => s.toLowerCase()), allowedGroups:x.OIDC_ALLOWED_GROUPS, adminGroups:x.OIDC_ADMIN_GROUPS};
   })();
   return { appUrl: new URL(x.APP_URL).origin, secret: x.APP_SECRET ?? 'local-development-only-immich-frame-key', dataDir: resolve(x.DATA_DIR), immichUrl: x.IMMICH_URL,
-    authMode:x.AUTH_MODE, breakGlass:x.AUTH_ALLOW_LOCAL_BREAK_GLASS, trustProxy:x.TRUST_PROXY, oidc, adminDist:resolve(x.ADMIN_DIST),
+    authMode:x.AUTH_MODE, breakGlass:x.AUTH_ALLOW_LOCAL_BREAK_GLASS, passwordLoginEnv:x.AUTH_PASSWORD_LOGIN, trustProxy:x.TRUST_PROXY, oidc, adminDist:resolve(x.ADMIN_DIST),
     ...(x.IMMICH_ALBUM_IDS ? {allowedAlbums: x.IMMICH_ALBUM_IDS} : {}),
     ancestors: ancestors.join(' '), cacheBytes: Math.floor(x.IMAGE_CACHE_MB * 1024 ** 2), syncMs: x.SYNC_MINUTES * 60_000,
     pollMs: x.ACTIVITY_POLL_MS, vintageBeforeYear: x.VINTAGE_BEFORE_YEAR, heartbeatMs: 25_000, port: x.PORT, host: x.HOST, buildId: x.BUILD_ID, kioskDist: resolve(x.KIOSK_DIST) };

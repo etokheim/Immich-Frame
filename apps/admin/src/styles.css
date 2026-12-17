@@ -490,6 +490,21 @@ input[type="time"], input[type="date"] { min-width: 0; }
 .user-list { list-style: none; margin: 0; padding: 0; background: var(--paper); border-radius: 4px; box-shadow: var(--shadow); }
 .user-row { display: flex; gap: 16px; align-items: center; padding: 16px 22px; border-top: 1px solid var(--line); }
 .user-row:first-child { border-top: 0; }
+/* Kontoen min: sign-in methods */
+.method-list { list-style: none; margin: 14px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; }
+.method-row { display: flex; gap: 16px; align-items: center; padding: 14px 18px; border-top: 1px solid var(--line); }
+.method-row:first-child { border-top: 0; }
+.method-main { flex: 1; min-width: 0; }
+.method-name { font-weight: 600; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.takeover-result { font-weight: 600; }
+.recovery { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.recovery-cmd { display: block; margin-top: 6px; padding: 8px 12px; border-radius: 8px; background: var(--wall); overflow-wrap: anywhere; font-size: 13.5px; }
+.method-main .hint { margin-top: 2px; }
+/* Login: password sign-in for administrators only, folded under the SSO button */
+.admin-login { margin-top: 6px; }
+.admin-login > summary { cursor: pointer; color: var(--ink-2); font-size: 14.5px; padding: 10px 2px; border-top: 1px solid var(--line); }
+.admin-login[open] > summary { margin-bottom: 8px; }
+.admin-login > .hint { margin-bottom: 10px; }
 .avatar { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; background: var(--wall); display: grid; place-items: center; font: italic 500 22px/1 var(--serif); color: var(--accent); border: 1px solid var(--line-2); }
 .user-main { flex: 1; min-width: 0; }
 .user-name { font-weight: 600; overflow-wrap: anywhere; }
@@ -635,6 +650,8 @@ input[type="time"], input[type="date"] { min-width: 0; }
   .facts > div, .facts.wide > div { grid-template-columns: 1fr; gap: 2px; }
   .danger { flex-direction: column; align-items: stretch; }
   .user-row { flex-wrap: wrap; padding: 14px 16px; }
+  .method-row { flex-wrap: wrap; padding: 12px 14px; }
+  .method-row > .btn { flex-basis: 100%; }
   .user-actions { flex-basis: 100%; flex-direction: column; align-items: stretch; gap: 8px; }
   .user-actions > .btn { align-self: flex-start; }
   .handoff-creds > div { grid-template-columns: 1fr; gap: 2px; }

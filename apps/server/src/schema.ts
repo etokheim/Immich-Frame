@@ -10,6 +10,8 @@ export const profileEmail = z.email().max(254);
 export const updateUser = z.strictObject({role:z.enum(['admin','user']).optional(),
   email:profileEmail.trim().toLowerCase().nullable().optional()}).refine(x => x.role !== undefined || x.email !== undefined);
 export const changePassword = z.strictObject({currentPassword:credentials.shape.password, newPassword:credentials.shape.password});
+export const removePassword = z.strictObject({currentPassword:credentials.shape.password});
+export const updateAuth = z.strictObject({passwordLogin:z.enum(['all','admins','off']).nullable()});
 export const birthday = z.strictObject({name, date:z.iso.date()});
 export const birthdayPatch = birthday.partial().refine(b => b.name !== undefined || b.date !== undefined);
 export const createFrame = z.strictObject({name, credentialId: id.optional()});

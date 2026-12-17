@@ -58,11 +58,12 @@ export function Users() {
                   <p className="user-name">{u.username}{self && <span className="you"> ({t("users.you")})</span>}</p>
                   <p className="user-meta">
                     <span className={`badge ${u.role === "admin" ? "badge-accent" : ""}`}>{t(`users.role.${u.role}`)}</span>
-                    <span>{u.authProvider === "oidc" ? t("users.oidc") : t("users.local")}</span>
+                    {u.password && <span className="badge" data-login="password">{t("users.methodPassword")}</span>}
+                    {u.sso && <span className="badge" data-login="sso">{t("users.oidc")}</span>}
                     {lastAdmin && <span className="hint">{t("users.lastAdmin")}</span>}
                   </p>
                   {u.displayName && <p className="hint">{u.displayName}</p>}
-                  {u.authProvider === "oidc" ? (u.email && <p className="hint">{u.email}</p>) :
+                  {u.sso ? (u.email && <p className="hint">{u.email}</p>) :
                     <LinkEmail key={u.email ?? ""} email={u.email} busy={pending === u.id}
                       onSave={email => void updateUser(u, {email})} />}
                 </div>
@@ -110,7 +111,7 @@ function Invite({ instance, onCreated }: { instance: InstanceInfo | null; onCrea
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ name: string; password: string } | null>(null);
-  const oidcOnly = instance?.authMode === "oidc";
+  const oidcOnly = instance?.passwordLogin.value === "admins";
   const disabled = !!instance && !instance.localLoginEnabled;
   const uErr = usernameProblem(username), pErr = passwordProblem(password);
 

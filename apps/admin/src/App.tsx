@@ -46,7 +46,12 @@ function Root() {
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => onUnauthorized(() => setBoot(b => (b.kind === "user" ? { kind: "anon", status: b.status } : b))), []);
+  // Signed out (or the session ended): the sign-in rules may have changed meanwhile, so refetch them.
+  const signedOut = useCallback(() => {
+    setBoot(b => (b.kind === "user" ? { kind: "anon", status: b.status } : b));
+    api<OnboardingStatus>("/auth/onboarding").then(status => setBoot(b => (b.kind === "anon" ? { kind: "anon", status } : b))).catch(() => {});
+  }, []);
+  useEffect(() => onUnauthorized(signedOut), [signedOut]);
 
   // Route guards keep the query so both auth screens can show an OIDC callback error.
   useEffect(() => {
@@ -69,7 +74,7 @@ function Root() {
     me: boot.me,
     refresh: load,
     signOut: async () => {
-      try { await api("/auth/logout", { method: "POST" }); } finally { setBoot({ kind: "anon", status: boot.status }); }
+      try { await api("/auth/logout", { method: "POST" }); } finally { signedOut(); }
     },
   };
   return (

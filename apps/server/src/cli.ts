@@ -1,8 +1,10 @@
 import { serve } from '@hono/node-server';
 import { readConfig } from './config.js';
 import { createServer } from './index.js';
+import { recovery } from './recovery.js';
 
 const config = readConfig();
+if (process.argv[2] === 'auth') process.exit(recovery(process.argv.slice(2), config));
 const {app,service} = createServer({config});
 const server = serve({fetch:app.fetch,hostname:config.host,port:config.port}, ({port}) => {
   // Only for ephemeral loopback sessions without an explicit public origin.

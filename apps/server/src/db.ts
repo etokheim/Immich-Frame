@@ -120,6 +120,8 @@ const migrations = [
   `ALTER TABLE users ADD COLUMN email TEXT COLLATE NOCASE;
    ALTER TABLE users ADD COLUMN display_name TEXT;
    DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE oidc_subject IS NOT NULL);`,
+  // 13: instance settings set in the admin (password sign-in policy); env variables can still pin them.
+  `CREATE TABLE IF NOT EXISTS instance_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);`,
 ];
 export class Store {
   readonly db: DatabaseSync;

@@ -8,6 +8,7 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { readConfig } from '../src/config.js';
 import { createServer } from '../src/index.js';
+import { recovery } from '../src/recovery.js';
 
 const keys = generateKeyPairSync('rsa',{modulusLength:2048});
 const kid = 'oidc-test-key';
@@ -133,7 +134,7 @@ async function me(session: Response) {
 
 it('runs discovery, redirect and a PKCE/nonce-checked callback; bootstraps the first admin', async () => {
   await boot('oidc','false',{OIDC_ADMIN_GROUPS:''});
-  expect(await (await get(signup)).json()).toEqual({required:true,authMode:'oidc',localLoginEnabled:false,localOnboardingEnabled:false,
+  expect(await (await get(signup)).json()).toEqual({required:true,authMode:'oidc',localLoginEnabled:false,passwordLogin:'off',localOnboardingEnabled:false,
     oidc:{buttonText:'Test SSO',startUrl:start}});
   expect((await post(signup,pass)).status).toBe(403);
   expect((await post('/api/auth/login',pass)).status).toBe(403);
@@ -267,6 +268,110 @@ it('without admin groups, the frame Users screen owns roles and SSO logins never
   expect((await post(`/api/users/${first.id}`,{role:'user'},adminCookie,'PATCH')).status).toBe(200);
   groups = ['family','frame-admins'];
   expect(await me(await sso())).toMatchObject({id:first.id,role:'user'});
+});
+
+const link = '/api/auth/oidc/link', takeover = '/api/auth/oidc/link/takeover';
+/** «Kopla til» from a signed-in session: returns the final redirect of the callback. */
+async function linkFrom(session: string) {
+  const started = await post(link,{},session);
+  expect(started.status).toBe(200);
+  const pending = cookieFrom(started,'frame_oidc')!;
+  const auth = await fetch((await started.json() as {url:string}).url,{redirect:'manual'});
+  const url = new URL(auth.headers.get('location')!);
+  return get(url.pathname+url.search,`${pending}; ${session}`);
+}
+const login = (username: string, password: string) => post('/api/auth/login',{username,password});
+
+it('links SSO to a signed-in account: both sign-in methods reach the same account, username and password kept', async () => {
+  await boot('both','false',{OIDC_ADMIN_GROUPS:''});
+  const local = await post(signup,pass);
+  const session = cookieFrom(local,'frame_session')!, account = await local.json();
+  preferred = 'erling'; name = 'Erling';
+  const linked = await linkFrom(session);
+  expect(linked.status).toBe(302);
+  expect(linked.headers.get('location')).toBe('/account?link=done');
+  expect(await (await get('/api/auth/me',session)).json()).toMatchObject({id:account.id,username:pass.username,password:true,sso:true,authProvider:'local',role:'admin'});
+  expect(await me(await sso())).toMatchObject({id:account.id,username:pass.username,displayName:'Erling'});
+  expect((await login(pass.username,pass.password)).status).toBe(200);
+  // linking again is a no-op; a second identity needs «Kopla frå» first
+  expect((await post(link,{},session)).status).toBe(409);
+  // unlink keeps the password; then remove-password is refused (it would be the last method)
+  expect((await post(link,undefined,session,'DELETE')).status).toBe(204);
+  expect((await post('/api/auth/password',{currentPassword:pass.password},session,'DELETE')).status).toBe(409);
+  expect((await linkFrom(session)).headers.get('location')).toBe('/account?link=done');
+  expect((await post('/api/auth/password',{currentPassword:'wrong password!'},session,'DELETE')).status).toBe(401);
+  expect((await post('/api/auth/password',{currentPassword:pass.password},session,'DELETE')).status).toBe(204);
+  expect((await login(pass.username,pass.password)).status).toBe(401);
+  expect(await (await get('/api/auth/me',session)).json()).toMatchObject({password:false,sso:true,authProvider:'oidc'});
+  expect((await post(link,undefined,session,'DELETE')).status).toBe(409); // last sign-in method
+});
+
+it('takes over an unused SSO-created account after confirmation, and refuses one in use', async () => {
+  await boot('both','false',{OIDC_ADMIN_GROUPS:''});
+  const session = cookieFrom(await post(signup,pass),'frame_session')!;
+  const account = await (await get('/api/auth/me',session)).json();
+  preferred = 'erling-sso';
+  const duplicate = await me(await sso());
+  expect(duplicate).toMatchObject({role:'user',sso:true});
+  const linked = await linkFrom(session);
+  expect(linked.headers.get('location')).toBe('/account?link=takeover');
+  const pending = `${cookieFrom(linked,'frame_takeover')!}; ${session}`;
+  expect(await (await get(takeover,pending)).json()).toEqual({username:'erling-sso'});
+  expect((await get(takeover,`${cookieFrom(linked,'frame_takeover')!}`)).status).toBe(401);
+  expect((await post(takeover,{},pending)).status).toBe(204);
+  expect((await post(takeover,{},pending)).status).toBe(404); // single use
+  const users = await (await get('/api/users',session)).json() as {id:string}[];
+  expect(users.map(u => u.id)).toEqual([account.id]);
+  expect(await me(await sso())).toMatchObject({id:account.id,username:pass.username});
+
+  // an SSO account that is in use (here: an admin) is never taken over
+  subject = 'subject-two'; email = 'two@example.test'; preferred = 'two';
+  const other = await me(await sso());
+  expect((await post(`/api/users/${other.id}`,{role:'admin'},session,'PATCH')).status).toBe(200);
+  const second = cookieFrom(await post('/api/users',{username:'second',password:'second password',role:'user'},session),'frame_session');
+  expect(second).toBeUndefined();
+  const secondSession = cookieFrom(await login('second','second password'),'frame_session')!;
+  expect((await linkFrom(secondSession)).headers.get('location')).toBe('/account?link=identity_in_use');
+});
+
+it('lets an admin restrict password sign-in only with a working SSO login; env pins it; the CLI recovers', async () => {
+  await boot('both','false',{OIDC_ADMIN_GROUPS:''});
+  const session = cookieFrom(await post(signup,pass),'frame_session')!;
+  await post('/api/users',{username:'family',password:'family password',role:'user'},session);
+  const family = cookieFrom(await login('family','family password'),'frame_session')!;
+  const auth = (value: string | null, cookie = session) => post('/api/instance/auth',{passwordLogin:value},cookie,'PUT');
+  expect((await auth('off')).status).toBe(409); // link_sso_first
+  expect((await auth('off',family)).status).toBe(403);
+  await linkFrom(session);
+  discoveryDown = true;
+  expect((await auth('admins')).status).toBe(503);
+  discoveryDown = false;
+  const admins = await auth('admins');
+  expect(admins.status).toBe(200);
+  expect(await admins.json()).toMatchObject({passwordLogin:{value:'admins',source:'setting',locked:false},passwordOnly:{admins:0,users:1}});
+  expect((await get('/api/auth/me',family)).status).toBe(401); // password-only user signed out at once
+  expect((await login('family','family password')).status).toBe(401);
+  expect((await login(pass.username,pass.password)).status).toBe(200);
+  expect(await (await get(signup)).json()).toMatchObject({passwordLogin:'admins',localLoginEnabled:true});
+  expect((await auth('off')).status).toBe(200);
+  expect((await login(pass.username,pass.password)).status).toBe(403);
+  expect((await get('/api/auth/me',session)).status).toBe(200); // linked account keeps its session
+  expect((await post('/api/users',{username:'x-user',password:'another password',role:'admin'},session)).status).toBe(403);
+
+  // recovery from the container, picked up by the running server
+  const logs: string[] = [];
+  expect(recovery(['auth','password-login','all'],runtime.service.config,m => logs.push(m))).toBe(0);
+  expect(logs[0]).toContain('«all»');
+  expect((await login('family','family password')).status).toBe(200);
+  expect(recovery(['auth','password-login','nope'],runtime.service.config,() => {})).toBe(2);
+  expect((await auth(null)).status).toBe(200);
+  expect(await (await get('/api/instance',session)).json()).toMatchObject({passwordLogin:{value:'all',source:'default'}});
+
+  await runtime.service.close();
+  await boot('both','false',{OIDC_ADMIN_GROUPS:'',AUTH_PASSWORD_LOGIN:'admins'});
+  const pinned = cookieFrom(await login(pass.username,pass.password),'frame_session')!;
+  expect((await auth('all',pinned)).status).toBe(409); // auth_locked
+  expect(await (await get('/api/instance',pinned)).json()).toMatchObject({passwordLogin:{value:'admins',source:'env',locked:true}});
 });
 
 it('demotes the sole SSO admin, revokes sessions on a verified deny, and bounds SSO session lifetime', async () => {
