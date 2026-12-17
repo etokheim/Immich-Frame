@@ -112,7 +112,10 @@ Owner request: quick next/previous, a pause button, a home screen to browse and 
 - Per-device settings from the overview gear and admin «Einingar»; split appearance and evening
   settings (decision 0019; devices and appearance backfill in migration 10).
 - Admin UI polish: shared segmented controls and optically centred step badges.
-- Separate follow-ups: Authentik SSO (awaiting owner approval) and Heim's screen-off binding.
+- Authentik SSO: verified-email linking of existing accounts, profile/role sync and 24-hour SSO sessions
+  (migration 12; linking stays off until the owner stages accounts).
+- Wall Surfaces run with a device override of motion «ingen» (fan noise): scenes only crossfade and nothing
+  animates while a scene holds; an e2e test asserts every theme is idle (no rAF, no running animation).
 
 ## Privacy and testing
 The production frame holds the household’s private library. Agents test only against fake Immich or
@@ -133,8 +136,10 @@ a local test server with Hermes test users, never against the production frame.
   folded sections on configured frames, album mode «Alle album» with exclusions and new-album discovery
   rule, evening modes (system / Home Assistant scheme), hidden photos (admin + display endpoint), live
   preview with unsaved settings and viewport sizes; login gallery wall redrawn. Migrations 5–8.
-- Known open theme items: on-this-day edge cut at 600×800/560×560, small 560×560 focus photo, companion
-  prints in pairs sometimes undersized.
+- Known open theme items (closed 2026-12-17): the on-this-day edge and undersized pair companions were fixed
+  in a23cd10. The 560×560 focus photo stays as is: the bottom sheet needs header, newest comment, quick
+  replies and composer, and folding the quick replies would cost a tap on touch frames for a size no
+  deployed display uses; landscape frames use the side panel.
 - 2026-12-16 (round 3): PR #4 merged offline kiosk service-worker caching of the last six programme
   chapters, an accelerated Chromium soak against fake Immich, and near-duplicate spacing for Immich
   duplicate groups, stacks, and close captures from the same camera. PR #5 merged Kjøkkenbordet, Jul,
@@ -143,4 +148,5 @@ a local test server with Hermes test users, never against the production frame.
 
 ## Open questions / to verify
 - ~~`people` for non-owner frame user~~ — verified: owner-only (docs/immich-api.md).
-- Real Surface Pro 2 frame rates (needs the owner).
+- ~~Real Surface Pro 2 frame rates~~ — good enough (owner, 2026-12-17); the wall Surfaces use motion «ingen» to
+  keep the fan quiet.
