@@ -580,6 +580,57 @@ if (!live) test('fake Immich: previews birthdays and holidays through the built 
   } finally { await previewFixture.close(); }
 });
 
+if (!live) test('fake Immich: motion «ingen» leaves every theme idle between fades (fan-quiet device override)', {timeout:240_000}, async () => {
+  // Wall-mounted Surfaces run with a device override of motion «ingen»: scenes only crossfade and nothing
+  // may animate while a scene holds (no rAF loop, no running CSS/WAAPI animation), so the GPU can idle.
+  const admin = `/api/frames/${fixture.frame.id}`;
+  const original = (await fixture.call<AdminFrame>(admin,200)).settings;
+  await fixture.call<AdminFrame>(admin,200,'PATCH',{settings:{...original, motion:'full', tempo:'roleg', matchContent:false}});
+  const context = await browser.newContext({viewport:{width:1280,height:800}});
+  await context.addInitScript(() => {
+    const w = window as unknown as { __raf: number };
+    w.__raf = 0;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = cb => raf(t => { w.__raf++; cb(t); });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message.replaceAll(fixture.frame.displayToken,'[display]')));
+  const report: Record<string, unknown> = {};
+  try {
+    await page.goto(fixture.frame.displayUrl,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(() => !!localStorage.getItem('immich-family-frame:device-id'),null,{polling:250});
+    const id = await page.evaluate(() => localStorage.getItem('immich-family-frame:device-id'));
+    for (const theme of ['galleriveggen','kjokkenbordet','stille','lysbilete','kino','jul','bursdag']) {
+      await fixture.call<AdminDevice>(`${admin}/devices/${id}`,200,'PATCH',{overrides:{themeId:theme, motion:'ingen'}});
+      await page.reload({waitUntil:'domcontentloaded'});
+      await page.waitForFunction(t => document.querySelector<HTMLElement>('.k-root')?.dataset.motion === 'ingen'
+        && document.querySelector<HTMLElement>('.k-theme')?.dataset.theme === t
+        && !document.querySelector('.k-state:not([hidden])')
+        && Array.from(document.querySelectorAll<HTMLImageElement>('.k-themes img, .k-themes canvas')).some(i => i.getBoundingClientRect().width > 0),
+        theme,{polling:250});
+      await page.waitForTimeout(2500); // the entry fade (≤ 400 ms) and image decode settle
+      const before = await page.evaluate(() => (window as unknown as { __raf: number }).__raf);
+      await page.waitForTimeout(3000);
+      const idle = await page.evaluate(() => ({
+        raf: (window as unknown as { __raf: number }).__raf,
+        running: document.getAnimations().filter(a => a.playState === 'running').map(a => {
+          const t = (a.effect as KeyframeEffect | null)?.target as HTMLElement | null;
+          return `${(a as CSSAnimation).animationName ?? a.constructor.name} on ${t?.className || t?.tagName || '?'}`;
+        }),
+      }));
+      report[theme] = {rafCallbacks: idle.raf - before, running: idle.running};
+    }
+  } finally {
+    await context.close();
+    await fixture.call<AdminFrame>(admin,200,'PATCH',{settings:original});
+  }
+  assert.deepEqual(errors,[]);
+  const busy = Object.entries(report).filter(([, r]) => (r as {rafCallbacks:number}).rafCallbacks > 2 || (r as {running:string[]}).running.length);
+  assert.deepEqual(busy,[], `themes still animating under motion «ingen»: ${JSON.stringify(report)}`);
+});
+
 if (!live) test('fake Immich: two devices of one frame keep their own overrides; HA scheme drives appearance (decision 0019)', {timeout:150_000}, async () => {
   const admin = `/api/frames/${fixture.frame.id}`;
   const original = (await fixture.call<AdminFrame>(admin,200)).settings;

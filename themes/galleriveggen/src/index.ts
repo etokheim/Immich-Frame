@@ -113,6 +113,9 @@ function create(ctx: ThemeContext): ThemeInstance {
    */
   const startProgress = (ms: number) => {
     progressAnim?.cancel();
+    progressAnim = null;
+    // motion «ingen» hides the bar; do not keep a dwell-long compositor animation ticking behind it
+    if (settings.motion === "ingen") return;
     progressAnim = progress.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], { duration: Math.max(1000, ms), easing: "linear", fill: "forwards" });
   };
   const resetProgress = () => {
