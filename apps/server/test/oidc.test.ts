@@ -253,6 +253,22 @@ it('never claims a local account with an unverified email or an ambiguous addres
   expect(runtime.service.store.get('SELECT oidc_subject FROM users WHERE id=?',id)).toEqual({oidc_subject:null});
 });
 
+it('without admin groups, the frame Users screen owns roles and SSO logins never change them', async () => {
+  await boot('both','false',{OIDC_ADMIN_GROUPS:''});
+  const local = await post(signup,{...pass,username:'recovery'});
+  expect(local.status).toBe(201);
+  const adminCookie = cookieFrom(local,'frame_session')!;
+  groups = ['family','frame-admins']; // an admin-looking group grants nothing when none is configured
+  const first = await me(await sso());
+  expect(first).toMatchObject({role:'user',authProvider:'oidc'});
+  expect((await post(`/api/users/${first.id}`,{role:'admin'},adminCookie,'PATCH')).status).toBe(200);
+  groups = ['family'];
+  expect(await me(await sso())).toMatchObject({id:first.id,role:'admin'});
+  expect((await post(`/api/users/${first.id}`,{role:'user'},adminCookie,'PATCH')).status).toBe(200);
+  groups = ['family','frame-admins'];
+  expect(await me(await sso())).toMatchObject({id:first.id,role:'user'});
+});
+
 it('demotes the sole SSO admin, revokes sessions on a verified deny, and bounds SSO session lifetime', async () => {
   await boot();
   groups = ['family','frame-admins'];
