@@ -1,4 +1,4 @@
-import { REQUIRED_IMMICH_PERMISSIONS, type AdminFrame, type FrameSettings, type ImmichKey, type ImmichPermission, type LiveFrameStatus } from "@frame/shared";
+import { REQUIRED_IMMICH_PERMISSIONS, type AdminFrame, type DeviceOverrides, type DeviceOverridesPatch, type FrameSettings, type ImmichKey, type ImmichPermission, type LiveFrameStatus } from "@frame/shared";
 import { t, type AdminKey } from "./i18n";
 
 /** Validation result: null when valid, else an i18n key. Mirrors the server's zod limits. */
@@ -78,6 +78,18 @@ export function isOnline(status: LiveFrameStatus | null, now: number): boolean {
 
 export function settingsEqual(a: FrameSettings, b: FrameSettings): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/**
+ * A device override as its form control holds it: controls work with strings and "" means inherit, while the
+ * stored values are strings, numbers or booleans (so `false` is a choice, never "not set").
+ */
+export function overrideToForm(value: DeviceOverrides[keyof DeviceOverrides]): string {
+  return value === undefined ? "" : String(value);
+}
+export function overrideFromForm<K extends keyof DeviceOverrides>(key: K, raw: string): DeviceOverridesPatch[K] {
+  const value = raw === "" ? null : key === "dim" ? Number(raw) : key === "livePhotos" ? raw === "true" : raw;
+  return value as DeviceOverridesPatch[K];
 }
 
 /** A readable temporary password: four words-ish chunks from an unambiguous alphabet (≥ 10 chars). */

@@ -86,6 +86,20 @@ themes/<id>/
   `data-evening` in evening mode); default `img`. Do not match an element and its own descendant, and do not
   set `filter` on those elements yourself. GL tiles are dimmed in the shader. Evening also holds scenes 25 %
   longer; nothing else is needed from a theme.
+- **Live photos (decision 0022) are engine-owned** (`apps/kiosk/src/engine/live.ts`); a DOM theme gets them
+  without doing anything. After a scene has settled, the engine lays a muted `<video>` exactly over the
+  photo's `<img>`, as its next sibling, plays the clip once and takes it away; the still stays underneath.
+  What it relies on:
+  - `photoElements()` returns the elements on show now, each with the photo's `<img>` in a clipping box
+    (`overflow: hidden`, positioned). Overlays on the photo (gloss, badges) come after the `<img>`, so they lie
+    over the clip as well. If the element has two faces, the front's `<img>` comes first.
+  - The clip copies the still's box, `object-position`, `border-radius`, `transform` and running transform
+    animations (a slow zoom on the `<img>`). Tilts, pans and evening dim on the elements around it need nothing.
+  - Optional: `SceneHandle.nextMove()` for a scene that turns, moves or covers its prints during the hold
+    (Kjøkkenbordet's album pages and pile). It returns `{ inMs, lastsMs }` or `null`; clips end before the move,
+    and the engine calls `photoElements()` again after it.
+  - Do not select `video` in theme CSS, and do not keep a reference to it. GL themes play clips in focus mode
+    only.
 - **Motion levels:** animate through `engine.animate` and `engine.flip` so that `redusert` and `ingen`
   are honoured automatically. With `motion: "ingen"` a theme should use plain crossfades.
 - **Text:** use `engine.t()` and the formatting helpers. Nynorsk only. Respect `settings.captions`
@@ -186,6 +200,10 @@ captures, for each decision 0006 viewport:
   and the per-device settings page from the overview's gear in each scheme the theme has (tap applies and
   saves an override; «Følg standard» inherits again). `--only-appearance` runs just this step,
   `--skip-appearance` skips it;
+- live photos (decision 0022): before / during / after on the wall, every way out of a playing clip, evening dim,
+  prints that move, focus mode's «Levande» button, the settings row, and an idle wall under motion `ingen`.
+  The clips are small VP9 files (`tools/harness/assets/`), because Playwright's Chromium cannot decode H.264.
+  Only this step turns live photos on. `--only-live` runs just this step, `--skip-live` skips it;
 - GL themes only: WebGL context loss (DOM takes over, playback continues), restore (GL again), and a
   browser without WebGL (DOM fallback);
 - a focus-mode e2e against the mock (like/unlike only our own like, typed comment, quick reply, live
