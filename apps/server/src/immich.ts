@@ -104,7 +104,7 @@ export class ImmichClient {
   deleteActivity(id: string) { return this.request(`/activities/${encodeURIComponent(id)}`, async () => undefined, 'DELETE'); }
   async validateKey() {
     const absent = randomUUID();
-    // v3.4.2 checks API-key scope before resource access. Use fresh nonexistent IDs for the
+    // Immich (checked on v3.4.2 and v4.0.1) checks API-key scope before resource access. Use fresh nonexistent IDs for the
     // mutating probes, so no likes, comments or other objects can be changed by validation.
     const deniedProbe = async (path: string, method = 'GET', body?: unknown) => {
       try { await this.request(path, async r => { await r.body?.cancel(); }, method, body); }
@@ -130,7 +130,7 @@ export class ImmichClient {
     if (missingPermissions.length) return {missingPermissions, me:null};
     if (other) throw other;
     const user = await me;
-    if (typeof user?.id !== 'string' || !user.id || typeof user.name !== 'string') throw new ImmichError(502,'Immich returned an invalid user');
-    return {missingPermissions, me:{id:user.id,name:user.name}};
+    if (typeof user?.id !== 'string' || !user.id || (user.name !== null && typeof user.name !== 'string')) throw new ImmichError(502,'Immich returned an invalid user');
+    return {missingPermissions, me:{id:user.id,name:user.name ?? ''}};
   }
 }

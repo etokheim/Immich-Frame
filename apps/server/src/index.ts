@@ -30,7 +30,7 @@ import type { Album, Frame, User } from './db.js';
 import { ImmichClient, ImmichError } from './immich.js';
 import * as overview from './overview.js';
 import * as schema from './schema.js';
-import { ApiError, FrameService, toActivity } from './service.js';
+import {nameOf,  ApiError, FrameService, toActivity } from './service.js';
 
 const SESSION = 'frame_session', SESSION_MS = 30 * 86_400_000;
 const publicUser = ({id, username, role, password, oidc_subject, email, display_name}: User): AdminUser => ({id,username,role,
@@ -362,7 +362,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     // Not yet synced: 'all' mode will pick it up at the next sync, 'selected' mode waits for a choice.
     const state = row ?? {excluded:0, selected:0, theme:null, discovered_at:f.synced_at === null ? 0 : now()};
     return {id:a.id,name:a.albumName,assetCount:a.assetCount,activityEnabled:a.isActivityEnabled,
-      sharedBy:owner && owner.id !== f.immich_user_id ? {id:owner.id,name:owner.name} : null,
+      sharedBy:owner && owner.id !== f.immich_user_id ? {id:owner.id,name:nameOf(owner.name)} : null,
       excluded:!!state.excluded, selected:!!state.selected, included:albumIncluded(f.album_mode,{...state,visible:1}),
       isNew:!!state.discovered_at && state.discovered_at > now() - 7 * 86_400_000, themeId:state.theme};
   };

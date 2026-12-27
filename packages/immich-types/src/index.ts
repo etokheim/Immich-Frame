@@ -4,98 +4,6 @@
  */
 
 export interface paths {
-    "/api-keys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List all API keys
-         * @description Retrieve all API keys of the current user.
-         */
-        get: operations["getApiKeys"];
-        put?: never;
-        /**
-         * Create an API key
-         * @description Creates a new API key. It will be limited to the permissions specified.
-         */
-        post: operations["createApiKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api-keys/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve the current API key
-         * @description Retrieve the API key that is used to access this endpoint.
-         */
-        get: operations["getMyApiKey"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api-keys/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve an API key
-         * @description Retrieve an API key by its ID. The current user must own this API key.
-         */
-        get: operations["getApiKey"];
-        /**
-         * Update an API key
-         * @description Updates the name and permissions of an API key by its ID. The current user must own this API key.
-         */
-        put: operations["updateApiKey"];
-        post?: never;
-        /**
-         * Delete an API key
-         * @description Deletes an API key identified by its ID. The current user must own this API key.
-         */
-        delete: operations["deleteApiKey"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api-keys/{id}/rotate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Rotate an API key
-         * @description Generates a new secret for an API key, immediately invalidating the previous one. The current user must own this API key.
-         */
-        post: operations["rotateApiKey"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/activities": {
         parameters: {
             query?: never;
@@ -160,6 +68,651 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/auth/unlink-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unlink all OAuth accounts
+         * @description Unlinks all OAuth accounts associated with user accounts in the system.
+         */
+        post: operations["unlinkAllOAuthAccountsAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the admin configuration
+         * @description Retrieve admin configuration.
+         */
+        get: operations["getAdminConfig"];
+        /**
+         * Update the system configuration
+         * @description Update the system configuration with a new system configuration.
+         */
+        put: operations["updateAdminConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/config/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the system configuration defaults
+         * @description Retrieve the default value of every system configuration property.
+         */
+        get: operations["getAdminConfigDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/config/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the admin configuration fields
+         * @description Retrieve, for every configuration property, the effective value, every source that sets it (default, database, config file, or environment variable), and whether it can be changed.
+         */
+        get: operations["getAdminConfigFields"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/config/storage-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get storage template options
+         * @description Retrieve the storage template variables and the preset templates, each with an example path.
+         */
+        get: operations["getAdminStorageTemplateOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/config/storage-template/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a storage template
+         * @description Render an example path from the provided storage template.
+         */
+        post: operations["previewStorageTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/database-backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List database backups
+         * @description Get the list of the successful and failed backups
+         */
+        get: operations["listDatabaseBackups"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete database backup
+         * @description Delete a backup by its filename
+         */
+        delete: operations["deleteDatabaseBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/database-backups/start-restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start database backup restore flow
+         * @description Put Immich into maintenance mode to restore a backup (Immich must not be configured)
+         */
+        post: operations["startDatabaseRestoreFlow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/database-backups/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload database backup
+         * @description Uploads .sql/.sql.gz file to restore backup from
+         */
+        post: operations["uploadDatabaseBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/database-backups/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download database backup
+         * @description Downloads the database backup file
+         */
+        get: operations["downloadDatabaseBackup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrity/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get integrity report by type
+         * @description Get all flagged items by integrity report type
+         */
+        get: operations["getIntegrityReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrity/report/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete integrity report item
+         * @description Delete a given report item and perform corresponding deletion (e.g. trash asset, delete file)
+         */
+        delete: operations["deleteIntegrityReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrity/report/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download flagged file
+         * @description Download the untracked/broken file if one exists
+         */
+        get: operations["getIntegrityReportFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrity/report/{type}/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export integrity report by type as CSV
+         * @description Get all integrity report entries for a given type as a CSV
+         */
+        get: operations["getIntegrityReportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/integrity/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get integrity report summary
+         * @description Get a count of the items flagged in each integrity report
+         */
+        get: operations["getIntegrityReportSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set maintenance mode
+         * @description Put Immich into or take it out of maintenance mode
+         */
+        post: operations["setMaintenanceMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/maintenance/detect-install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detect existing install
+         * @description Collect integrity checks and other heuristics about local data.
+         */
+        get: operations["detectPriorInstall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/maintenance/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Log into maintenance mode
+         * @description Login with maintenance token or cookie to receive current information and perform further actions.
+         */
+        post: operations["maintenanceLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/maintenance/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get maintenance mode status
+         * @description Fetch information about the currently running maintenance action.
+         */
+        get: operations["getMaintenanceStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a notification
+         * @description Create a new notification for a specific user.
+         */
+        post: operations["createNotification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notifications/templates/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render email template
+         * @deprecated
+         * @description Retrieve a preview of the provided email template.
+         */
+        post: operations["getNotificationTemplateAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notifications/templates/{name}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview email template
+         * @description Render the provided email template as an HTML document.
+         */
+        post: operations["previewNotificationTemplateAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notifications/test-apprise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Apprise connection
+         * @description Check that the Apprise API server can be reached with the provided login, without sending anything.
+         */
+        post: operations["sendTestAppriseAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notifications/test-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send test email
+         * @description Send a test email using the provided SMTP configuration.
+         */
+        post: operations["sendTestEmailAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search users
+         * @description Search for users.
+         */
+        get: operations["searchUsersAdmin"];
+        put?: never;
+        /**
+         * Create a user
+         * @description Create a new user.
+         */
+        post: operations["createUserAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve a user
+         * @description Retrieve  a specific user by their ID.
+         */
+        get: operations["getUserAdmin"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a user
+         * @description Delete a user.
+         */
+        delete: operations["deleteUserAdmin"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a user
+         * @description Update an existing user.
+         */
+        patch: operations["updateUserAdmin"];
+        trace?: never;
+    };
+    "/admin/users/{id}/calendar-heatmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve calendar heatmap activity
+         * @description Retrieve activity counts for a specified period, in a calendar heatmap format.
+         */
+        get: operations["getUserCalendarHeatmapAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve user preferences
+         * @description Retrieve the preferences of a specific user.
+         */
+        get: operations["getUserPreferencesAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update user preferences
+         * @description Update the preferences of a specific user.
+         */
+        patch: operations["updateUserPreferencesAdmin"];
+        trace?: never;
+    };
+    "/admin/users/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a deleted user
+         * @description Restore a previously deleted user.
+         */
+        post: operations["restoreUserAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve user sessions
+         * @description Retrieve all sessions for a specific user.
+         */
+        get: operations["getUserSessionsAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{id}/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve user statistics
+         * @description Retrieve asset statistics for a specific user.
+         */
+        get: operations["getUserStatisticsAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/albums": {
         parameters: {
             query?: never;
@@ -178,6 +731,26 @@ export interface paths {
          * @description Create a new album. The album can also be created with initial users and assets.
          */
         post: operations["createAlbum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/albums/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add assets to albums
+         * @description Send a list of asset IDs and album IDs to add each asset to each album.
+         */
+        put: operations["addAssetsToAlbums"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -232,26 +805,6 @@ export interface paths {
         patch: operations["updateAlbumInfo"];
         trace?: never;
     };
-    "/albums/{id}/map-markers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve album map markers
-         * @description Retrieve map marker information for a specific album by its ID.
-         */
-        get: operations["getAlbumMapMarkers"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/albums/{id}/assets": {
         parameters: {
             query?: never;
@@ -276,19 +829,19 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/albums/assets": {
+    "/albums/{id}/contributions": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
         /**
-         * Add assets to albums
-         * @description Send a list of asset IDs and album IDs to add each asset to each album.
+         * Retrieve album contributions
+         * @description Retrieve the number of assets each user added to a specific album.
          */
-        put: operations["addAssetsToAlbums"];
+        get: operations["getAlbumContributions"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -296,19 +849,19 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/albums/{id}/users": {
+    "/albums/{id}/map-markers": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
         /**
-         * Share album with users
-         * @description Share an album with multiple users. Each user can be given a specific role in the album.
+         * Retrieve album map markers
+         * @description Retrieve map marker information for a specific album by its ID.
          */
-        put: operations["addUsersToAlbum"];
+        get: operations["getAlbumMapMarkers"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -340,7 +893,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assets/statistics": {
+    "/albums/{id}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Share album with users
+         * @description Share an album with multiple users. Each user can be given a specific role in the album.
+         */
+        put: operations["addUsersToAlbum"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api-keys": {
         parameters: {
             query?: never;
             header?: never;
@@ -348,10 +921,34 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get asset statistics
-         * @description Retrieve various statistics about the assets owned by the authenticated user.
+         * List all API keys
+         * @description Retrieve all API keys of the current user.
          */
-        get: operations["getAssetStatistics"];
+        get: operations["getApiKeys"];
+        put?: never;
+        /**
+         * Create an API key
+         * @description Creates a new API key. It will be limited to the permissions specified.
+         */
+        post: operations["createApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api-keys/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve the current API key
+         * @description Retrieve the API key that is used to access this endpoint.
+         */
+        get: operations["getMyApiKey"];
         put?: never;
         post?: never;
         delete?: never;
@@ -360,7 +957,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assets/jobs": {
+    "/api-keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve an API key
+         * @description Retrieve an API key by its ID. The current user must own this API key.
+         */
+        get: operations["getApiKey"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an API key
+         * @description Deletes an API key identified by its ID. The current user must own this API key.
+         */
+        delete: operations["deleteApiKey"];
+        options?: never;
+        head?: never;
+        /**
+         * Update an API key
+         * @description Updates the name and permissions of an API key by its ID. The current user must own this API key.
+         */
+        patch: operations["updateApiKey"];
+        trace?: never;
+    };
+    "/api-keys/{id}/rotate": {
         parameters: {
             query?: never;
             header?: never;
@@ -370,203 +995,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Run an asset job
-         * @description Run a specific job on a set of assets.
+         * Rotate an API key
+         * @description Generates a new secret for an API key, immediately invalidating the previous one. The current user must own this API key.
          */
-        post: operations["runAssetJobs"];
+        post: operations["rotateApiKey"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Update assets
-         * @description Updates multiple assets at the same time.
-         */
-        put: operations["updateAssets"];
-        /**
-         * Upload asset
-         * @description Uploads a new asset to the server.
-         */
-        post: operations["uploadAsset"];
-        /**
-         * Delete assets
-         * @description Deletes multiple assets at the same time.
-         */
-        delete: operations["deleteAssets"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve an asset
-         * @description Retrieve detailed information about a specific asset.
-         */
-        get: operations["getAssetInfo"];
-        /**
-         * Update an asset
-         * @description Update information of a specific asset.
-         */
-        put: operations["updateAsset"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/copy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Copy asset
-         * @description Copy asset information like albums, tags, etc. from one asset to another.
-         */
-        put: operations["copyAsset"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/metadata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Upsert asset metadata
-         * @description Upsert metadata key-value pairs for multiple assets.
-         */
-        put: operations["updateBulkAssetMetadata"];
-        post?: never;
-        /**
-         * Delete asset metadata
-         * @description Delete metadata key-value pairs for multiple assets.
-         */
-        delete: operations["deleteBulkAssetMetadata"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/{id}/metadata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get asset metadata
-         * @description Retrieve all metadata key-value pairs associated with the specified asset.
-         */
-        get: operations["getAssetMetadata"];
-        /**
-         * Update asset metadata
-         * @description Update or add metadata key-value pairs for the specified asset.
-         */
-        put: operations["updateAssetMetadata"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/{id}/ocr": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve asset OCR data
-         * @description Retrieve all OCR (Optical Character Recognition) data associated with the specified asset.
-         */
-        get: operations["getAssetOcr"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/{id}/metadata/{key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve asset metadata by key
-         * @description Retrieve the value of a specific metadata key associated with the specified asset.
-         */
-        get: operations["getAssetMetadataByKey"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete asset metadata by key
-         * @description Delete a specific metadata key-value pair associated with the specified asset.
-         */
-        delete: operations["deleteAssetMetadata"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/{id}/edits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve edits for an existing asset
-         * @description Retrieve a series of edit actions (crop, rotate, mirror) associated with the specified asset.
-         */
-        get: operations["getAssetEdits"];
-        /**
-         * Apply edits to an existing asset
-         * @description Apply a series of edit actions (crop, rotate, mirror) to the specified asset.
-         */
-        put: operations["editAsset"];
-        post?: never;
-        /**
-         * Remove edits from an existing asset
-         * @description Removes all edit actions (crop, rotate, mirror) associated with the specified asset.
-         */
-        delete: operations["removeAssetEdits"];
         options?: never;
         head?: never;
         patch?: never;
@@ -636,6 +1069,258 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload asset
+         * @description Uploads a new asset to the server.
+         */
+        post: operations["uploadAsset"];
+        /**
+         * Delete assets
+         * @description Deletes multiple assets at the same time.
+         */
+        delete: operations["deleteAssets"];
+        options?: never;
+        head?: never;
+        /**
+         * Update assets
+         * @description Updates multiple assets at the same time.
+         */
+        patch: operations["updateAssets"];
+        trace?: never;
+    };
+    "/assets/bulk-upload-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check bulk upload
+         * @description Determine which assets have already been uploaded to the server based on their SHA1 checksums.
+         */
+        post: operations["checkBulkUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Copy asset
+         * @description Copy asset information like albums, tags, etc. from one asset to another.
+         */
+        put: operations["copyAsset"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run an asset job
+         * @description Run a specific job on a set of assets.
+         */
+        post: operations["runAssetJobs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upsert asset metadata
+         * @description Upsert metadata key-value pairs for multiple assets.
+         */
+        put: operations["updateBulkAssetMetadata"];
+        post?: never;
+        /**
+         * Delete asset metadata
+         * @description Delete metadata key-value pairs for multiple assets.
+         */
+        delete: operations["deleteBulkAssetMetadata"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get asset statistics
+         * @description Retrieve various statistics about the assets owned by the authenticated user.
+         */
+        get: operations["getAssetStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve an asset
+         * @description Retrieve detailed information about a specific asset.
+         */
+        get: operations["getAssetInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update an asset
+         * @description Update information of a specific asset.
+         */
+        patch: operations["updateAsset"];
+        trace?: never;
+    };
+    "/assets/{id}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve edits for an existing asset
+         * @description Retrieve a series of edit actions (crop, rotate, mirror) associated with the specified asset.
+         */
+        get: operations["getAssetEdits"];
+        /**
+         * Apply edits to an existing asset
+         * @description Apply a series of edit actions (crop, rotate, mirror) to the specified asset.
+         */
+        put: operations["editAsset"];
+        post?: never;
+        /**
+         * Remove edits from an existing asset
+         * @description Removes all edit actions (crop, rotate, mirror) associated with the specified asset.
+         */
+        delete: operations["removeAssetEdits"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get asset metadata
+         * @description Retrieve all metadata key-value pairs associated with the specified asset.
+         */
+        get: operations["getAssetMetadata"];
+        /**
+         * Update asset metadata
+         * @description Update or add metadata key-value pairs for the specified asset.
+         */
+        put: operations["updateAssetMetadata"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/metadata/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve asset metadata by key
+         * @description Retrieve the value of a specific metadata key associated with the specified asset.
+         */
+        get: operations["getAssetMetadataByKey"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete asset metadata by key
+         * @description Delete a specific metadata key-value pair associated with the specified asset.
+         */
+        delete: operations["deleteAssetMetadata"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/ocr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve asset OCR data
+         * @description Retrieve all OCR (Optical Character Recognition) data associated with the specified asset.
+         */
+        get: operations["getAssetOcr"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assets/{id}/original": {
         parameters: {
             query?: never;
@@ -696,27 +1381,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assets/bulk-upload-check": {
+    "/assets/{id}/video/stream/main.m3u8": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Check bulk upload
-         * @description Determine which assets have already been uploaded to the server based on their SHA1 checksums.
+         * Get HLS main playlist
+         * @description Returns an HLS main playlist with all available variants for the asset.
          */
-        post: operations["checkBulkUpload"];
+        get: operations["getMainPlaylist"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/auth/login": {
+    "/assets/{id}/video/stream/{sessionId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -725,11 +1410,51 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        post?: never;
         /**
-         * Login
-         * @description Login with username and password and receive a session token.
+         * End HLS streaming session
+         * @description Releases server resources for the streaming session.
          */
-        post: operations["login"];
+        delete: operations["endSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/video/stream/{sessionId}/{variantIndex}/playlist.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get HLS media playlist
+         * @description Returns an HLS media playlist for one variant of the streaming session.
+         */
+        get: operations["getMediaPlaylist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/video/stream/{sessionId}/{variantIndex}/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get HLS segment or init file
+         * @description Streams an HLS init segment (init.mp4) or media segment (seg_N.m4s).
+         */
+        get: operations["getSegment"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -756,26 +1481,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/validateToken": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Validate access token
-         * @description Validate the current authorization method is still valid.
-         */
-        post: operations["validateAccessToken"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/change-password": {
         parameters: {
             query?: never;
@@ -796,6 +1501,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create app login code
+         * @description Create a one-time code that the mobile app exchanges for a session.
+         */
+        post: operations["createAuthCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange app login code
+         * @description Exchange a one-time code and its code verifier for a session.
+         */
+        post: operations["exchangeAuthCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login
+         * @description Login with username and password and receive a session token.
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -810,26 +1575,6 @@ export interface paths {
          * @description Logout the current user and invalidate the session token.
          */
         post: operations["logout"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/auth/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve auth status
-         * @description Get information about the current session, including whether the user has a password, and if the session can access locked assets.
-         */
-        get: operations["getAuthStatus"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -864,26 +1609,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/session/unlock": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Unlock auth session
-         * @description Temporarily grant the session elevated access to locked assets by providing the correct PIN code.
-         */
-        post: operations["unlockAuthSession"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/session/lock": {
         parameters: {
             query?: never;
@@ -904,7 +1629,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/auth/unlink-all": {
+    "/auth/session/unlock": {
         parameters: {
             query?: never;
             header?: never;
@@ -914,10 +1639,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Unlink all OAuth accounts
-         * @description Unlinks all OAuth accounts associated with user accounts in the system.
+         * Unlock auth session
+         * @description Temporarily grant the session elevated access to locked assets by providing the correct PIN code.
          */
-        post: operations["unlinkAllOAuthAccountsAdmin"];
+        post: operations["unlockAuthSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve auth status
+         * @description Get information about the current session, including whether the user has a password, and if the session can access locked assets.
+         */
+        get: operations["getAuthStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/validateToken": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate access token
+         * @description Validate the current authorization method is still valid.
+         */
+        post: operations["validateAccessToken"];
         delete?: never;
         options?: never;
         head?: never;
@@ -944,6 +1709,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cluster-groups/requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Decline a cluster group request
+         * @description Delete a pending request to join a cluster group.
+         */
+        delete: operations["deleteClusterGroupRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cluster-groups/requests/{id}/accept": {
         parameters: {
             query?: never;
@@ -964,7 +1749,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/cluster-groups/requests/{id}": {
+    "/cluster-groups/{id}/leave": {
         parameters: {
             query?: never;
             header?: never;
@@ -973,12 +1758,32 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
         /**
-         * Decline a cluster group request
-         * @description Delete a pending request to join a cluster group.
+         * Leave a cluster group
+         * @description Move the current user into a new cluster group of their own.
          */
-        delete: operations["deleteClusterGroupRequest"];
+        post: operations["leaveClusterGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cluster-groups/{id}/regenerate-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regenerate people of users in cluster group
+         * @description Forcefully re-run facial recognition for all faces of users in this group.
+         */
+        post: operations["clusterGroupRegeneratePeople"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1028,46 +1833,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/cluster-groups/{id}/regenerate-people": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Regenerate people of users in cluster group
-         * @description Forcefully re-run facial recognition for all faces of users in this group.
-         */
-        post: operations["clusterGroupRegeneratePeople"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/cluster-groups/{id}/leave": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Leave a cluster group
-         * @description Move the current user into a new cluster group of their own.
-         */
-        post: operations["leaveClusterGroup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/config": {
         parameters: {
             query?: never;
@@ -1108,135 +1873,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get the admin configuration
-         * @description Retrieve admin configuration.
-         */
-        get: operations["getAdminConfig"];
-        /**
-         * Update the system configuration
-         * @description Update the system configuration with a new system configuration.
-         */
-        put: operations["updateAdminConfig"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/config/defaults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get the system configuration defaults
-         * @description Retrieve the default value of every system configuration property.
-         */
-        get: operations["getAdminConfigDefaults"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/public/config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get the public configuration
-         * @description Retrieve the system configuration properties that are visible to everyone.
-         */
-        get: operations["getPublicConfig"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/public/config/defaults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get the public configuration defaults
-         * @description Retrieve the default value of the configuration properties that are visible to everyone.
-         */
-        get: operations["getPublicConfigDefaults"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/database-backups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List database backups
-         * @description Get the list of the successful and failed backups
-         */
-        get: operations["listDatabaseBackups"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete database backup
-         * @description Delete a backup by its filename
-         */
-        delete: operations["deleteDatabaseBackup"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/database-backups/{filename}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Download database backup
-         * @description Downloads the database backup file
-         */
-        get: operations["downloadDatabaseBackup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/database-backups/start-restore": {
+    "/download/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -1246,30 +1883,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start database backup restore flow
-         * @description Put Immich into maintenance mode to restore a backup (Immich must not be configured)
+         * Download asset archive
+         * @description Download a ZIP archive containing the specified assets. The assets must have been previously requested via the "getDownloadInfo" endpoint.
          */
-        post: operations["startDatabaseRestoreFlow"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/database-backups/upload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Upload database backup
-         * @description Uploads .sql/.sql.gz file to restore backup from
-         */
-        post: operations["uploadDatabaseBackup"];
+        post: operations["downloadArchive"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1290,26 +1907,6 @@ export interface paths {
          * @description Retrieve information about how to request a download for the specified assets or album. The response includes groups of assets that can be downloaded together.
          */
         post: operations["getDownloadInfo"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/download/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Download asset archive
-         * @description Download a ZIP archive containing the specified assets. The assets must have been previously requested via the "getDownloadInfo" endpoint.
-         */
-        post: operations["downloadArchive"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1340,26 +1937,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/duplicates/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Dismiss a duplicate group
-         * @description Dismiss a duplicate group by its ID, unlinking all assets in the group without deleting them.
-         */
-        delete: operations["deleteDuplicate"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/duplicates/resolve": {
         parameters: {
             query?: never;
@@ -1375,6 +1952,26 @@ export interface paths {
          */
         post: operations["resolveDuplicates"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/duplicates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dismiss a duplicate group
+         * @description Dismiss a duplicate group by its ID, unlinking all assets in the group without deleting them.
+         */
+        delete: operations["deleteDuplicate"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1423,106 +2020,6 @@ export interface paths {
          * @description Delete a face identified by the id. Optionally can be force deleted.
          */
         delete: operations["deleteFace"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/integrity/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get integrity report summary
-         * @description Get a count of the items flagged in each integrity report
-         */
-        get: operations["getIntegrityReportSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/integrity/report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get integrity report by type
-         * @description Get all flagged items by integrity report type
-         */
-        get: operations["getIntegrityReport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/integrity/report/{id}/file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Download flagged file
-         * @description Download the untracked/broken file if one exists
-         */
-        get: operations["getIntegrityReportFile"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/integrity/report/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete integrity report item
-         * @description Delete a given report item and perform corresponding deletion (e.g. trash asset, delete file)
-         */
-        delete: operations["deleteIntegrityReport"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/integrity/report/{type}/csv": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Export integrity report by type as CSV
-         * @description Get all integrity report entries for a given type as a CSV
-         */
-        get: operations["getIntegrityReportCsv"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1610,11 +2107,7 @@ export interface paths {
          * @description Retrieve an external library by its ID.
          */
         get: operations["getLibrary"];
-        /**
-         * Update a library
-         * @description Update an existing external library.
-         */
-        put: operations["updateLibrary"];
+        put?: never;
         post?: never;
         /**
          * Delete a library
@@ -1623,10 +2116,14 @@ export interface paths {
         delete: operations["deleteLibrary"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update a library
+         * @description Update an existing external library.
+         */
+        patch: operations["updateLibrary"];
         trace?: never;
     };
-    "/libraries/{id}/validate": {
+    "/libraries/{id}/scan": {
         parameters: {
             query?: never;
             header?: never;
@@ -1636,10 +2133,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Validate library settings
-         * @description Validate the settings of an external library.
+         * Scan a library
+         * @description Queue a scan for the external library to find and import new assets.
          */
-        post: operations["validate"];
+        post: operations["scanLibrary"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1666,7 +2163,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/libraries/{id}/scan": {
+    "/libraries/{id}/validate": {
         parameters: {
             query?: never;
             header?: never;
@@ -1676,90 +2173,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Scan a library
-         * @description Queue a scan for the external library to find and import new assets.
+         * Validate library settings
+         * @description Validate the settings of an external library.
          */
-        post: operations["scanLibrary"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/maintenance/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get maintenance mode status
-         * @description Fetch information about the currently running maintenance action.
-         */
-        get: operations["getMaintenanceStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/maintenance/detect-install": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Detect existing install
-         * @description Collect integrity checks and other heuristics about local data.
-         */
-        get: operations["detectPriorInstall"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/maintenance/login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Log into maintenance mode
-         * @description Login with maintenance token or cookie to receive current information and perform further actions.
-         */
-        post: operations["maintenanceLogin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/maintenance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Set maintenance mode
-         * @description Put Immich into or take it out of maintenance mode
-         */
-        post: operations["setMaintenanceMode"];
+        post: operations["validate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1862,11 +2279,7 @@ export interface paths {
          * @description Retrieve a specific memory by its ID.
          */
         get: operations["getMemory"];
-        /**
-         * Update a memory
-         * @description Update an existing memory by its ID.
-         */
-        put: operations["updateMemory"];
+        put?: never;
         post?: never;
         /**
          * Delete a memory
@@ -1875,7 +2288,11 @@ export interface paths {
         delete: operations["deleteMemory"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update a memory
+         * @description Update an existing memory by its ID.
+         */
+        patch: operations["updateMemory"];
         trace?: never;
     };
     "/memories/{id}/assets": {
@@ -1930,6 +2347,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/apprise/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve Apprise tags
+         * @description Retrieve the tags in the Apprise configuration set by the administrator.
+         */
+        get: operations["getAppriseTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/{id}": {
         parameters: {
             query?: never;
@@ -1958,86 +2395,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/notifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create a notification
-         * @description Create a new notification for a specific user.
-         */
-        post: operations["createNotification"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/notifications/test-email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send test email
-         * @description Send a test email using the provided SMTP configuration.
-         */
-        post: operations["sendTestEmailAdmin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/notifications/templates/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Render email template
-         * @description Retrieve a preview of the provided email template.
-         */
-        post: operations["getNotificationTemplateAdmin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/oauth/mobile-redirect": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Redirect OAuth to mobile
-         * @description Requests to this URL are automatically forwarded to the mobile app, and is used in some cases for OAuth redirecting.
-         */
-        get: operations["redirectOAuthToMobile"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/oauth/authorize": {
         parameters: {
             query?: never;
@@ -2052,6 +2409,26 @@ export interface paths {
          * @description Initiate the OAuth authorization process.
          */
         post: operations["startOAuth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/oauth/backchannel-logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Backchannel OAuth logout
+         * @description Logout the OAuth account and invalidate the session specified by the sid claim or all sessions if the sid claim is not present.
+         */
+        post: operations["logoutOAuth"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2098,6 +2475,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/oauth/mobile-redirect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Redirect OAuth to mobile
+         * @description Requests to this URL are automatically forwarded to the mobile app, and is used in some cases for OAuth redirecting.
+         */
+        get: operations["redirectOAuthToMobile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/oauth/unlink": {
         parameters: {
             query?: never;
@@ -2112,26 +2509,6 @@ export interface paths {
          * @description Unlink the OAuth account from the authenticated user.
          */
         post: operations["unlinkOAuthAccount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/oauth/backchannel-logout": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Backchannel OAuth logout
-         * @description Logout the OAuth account and invalidate the session specified by the sid claim or all sessions if the sid claim is not present.
-         */
-        post: operations["logoutOAuth"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2175,12 +2552,7 @@ export interface paths {
          * @description Specify whether a partner's assets should appear in the user's timeline.
          */
         put: operations["updatePartner"];
-        /**
-         * Create a partner
-         * @deprecated
-         * @description Create a new partner to share assets with.
-         */
-        post: operations["createPartnerDeprecated"];
+        post?: never;
         /**
          * Remove a partner
          * @description Stop sharing assets with a partner.
@@ -2191,60 +2563,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/passkeys/registration/start": {
+    "/passkeys": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Start passkey registration
-         * @description Generate the options used by the browser to create a new passkey for the current user.
+         * Search passkeys
+         * @description Search the passkeys of the current user.
          */
-        post: operations["startRegistration"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/passkeys/registration/finish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
+        get: operations["searchPasskeys"];
         put?: never;
-        /**
-         * Finish passkey registration
-         * @description Verify the response from the authenticator and save the new passkey for the current user.
-         */
-        post: operations["finishRegistration"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/passkeys/authentication/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Start passkey authentication
-         * @description Generate the options used by the browser to sign in with a passkey.
-         */
-        post: operations["startAuthentication"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2271,20 +2603,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/passkeys": {
+    "/passkeys/authentication/start": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Search passkeys
-         * @description Search the passkeys of the current user.
-         */
-        get: operations["searchPasskeys"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Start passkey authentication
+         * @description Generate the options used by the browser to sign in with a passkey.
+         */
+        post: operations["startAuthentication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/passkeys/registration/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish passkey registration
+         * @description Verify the response from the authenticator and save the new passkey for the current user.
+         */
+        post: operations["finishRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/passkeys/registration/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start passkey registration
+         * @description Generate the options used by the browser to create a new passkey for the current user.
+         */
+        post: operations["startRegistration"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2351,6 +2723,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/people/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge people
+         * @description Merge an ordered list of people together into a single person. The final name and birth date are always the first defined value, following the order. Also automatically merges people for other users in the cluster group, skipping people that would result in overriding a previously set name or birth date.
+         */
+        post: operations["mergePeople"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get people access
+         * @description Retrieve a list of users and the people to which they have been given access
+         */
+        get: operations["getUsersForPeople"];
+        /**
+         * Upsert user access
+         * @description Give users access to people
+         */
+        put: operations["upsertPeopleUsers"];
+        post?: never;
+        /**
+         * Remove users from people
+         * @description Remove user access to people
+         */
+        delete: operations["removeUsersFromPeople"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/people/{id}": {
         parameters: {
             query?: never;
@@ -2363,17 +2783,58 @@ export interface paths {
          * @description Retrieve a person by id.
          */
         get: operations["getPerson"];
-        /**
-         * Update person
-         * @description Update an individual person.
-         */
-        put: operations["updatePerson"];
+        put?: never;
         post?: never;
         /**
          * Delete person
          * @description Delete an individual person.
          */
         delete: operations["deletePerson"];
+        options?: never;
+        head?: never;
+        /**
+         * Update person
+         * @description Update an individual person.
+         */
+        patch: operations["updatePerson"];
+        trace?: never;
+    };
+    "/people/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge people
+         * @deprecated
+         * @description Merge a list of people into the person specified in the path parameter.
+         */
+        post: operations["mergePersonLegacy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/people/{id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reassign faces
+         * @description Bulk reassign a list of faces to a different person.
+         */
+        put: operations["reassignFaces"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2414,95 +2875,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/people/{id}/reassign": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Reassign faces
-         * @description Bulk reassign a list of faces to a different person.
-         */
-        put: operations["reassignFaces"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/people/merge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Merge people
-         * @description Merge an ordered list of people together into a single person. The final name and birth date are always the first defined value, following the order. Also automatically merges people for other users in the cluster group, skipping people that would result in overriding a previously set name or birth date.
-         */
-        post: operations["mergePeople"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/people/{id}/merge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Merge people
-         * @deprecated
-         * @description Merge a list of people into the person specified in the path parameter.
-         */
-        post: operations["mergePersonLegacy"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/people/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get people access
-         * @description Retrieve a list of users and the people to which they have been given access
-         */
-        get: operations["getUsersForPeople"];
-        /**
-         * Upsert user access
-         * @description Give users access to people
-         */
-        put: operations["upsertPeopleUsers"];
-        post?: never;
-        /**
-         * Remove users from people
-         * @description Remove user access to people
-         */
-        delete: operations["removeUsersFromPeople"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2588,6 +2960,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the public configuration
+         * @description Retrieve the system configuration properties that are visible to everyone.
+         */
+        get: operations["getPublicConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/config/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the public configuration defaults
+         * @description Retrieve the default value of the configuration properties that are visible to everyone.
+         */
+        get: operations["getPublicConfigDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/queues": {
         parameters: {
             query?: never;
@@ -2656,60 +3068,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/search/metadata": {
+    "/search/cities": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Search assets by metadata
-         * @description Search for assets based on various metadata criteria.
+         * Retrieve assets by city
+         * @description Retrieve a list of assets with each asset belonging to a different city. This endpoint is used on the places pages to show a single thumbnail for each city the user has assets in.
          */
-        post: operations["searchAssets"];
+        get: operations["getAssetsByCity"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/search/statistics": {
+    "/search/explore": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * Search asset statistics
-         * @description Retrieve statistical data about assets based on search criteria, such as the total matching count.
+         * Retrieve explore data
+         * @description Retrieve data for the explore section, such as popular people and places.
          */
-        post: operations["searchAssetStatistics"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/search/random": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
+        get: operations["getExploreData"];
         put?: never;
-        /**
-         * Search random assets
-         * @description Retrieve a random selection of assets based on the provided criteria.
-         */
-        post: operations["searchRandom"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2737,7 +3129,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/search/smart": {
+    "/search/metadata": {
         parameters: {
             query?: never;
             header?: never;
@@ -2747,30 +3139,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Smart asset search
-         * @description Perform a smart search for assets by using machine learning vectors to determine relevance.
+         * Search assets by metadata
+         * @description Search for assets based on various metadata criteria.
          */
-        post: operations["searchSmart"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/search/explore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve explore data
-         * @description Retrieve data for the explore section, such as popular people and places.
-         */
-        get: operations["getExploreData"];
-        put?: never;
-        post?: never;
+        post: operations["searchAssets"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2817,20 +3189,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/search/cities": {
+    "/search/random": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Retrieve assets by city
-         * @description Retrieve a list of assets with each asset belonging to a different city. This endpoint is used on the places pages to show a single thumbnail for each city the user has assets in.
-         */
-        get: operations["getAssetsByCity"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Search random assets
+         * @description Retrieve a random selection of assets based on the provided criteria.
+         */
+        post: operations["searchRandom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search/smart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Smart asset search
+         * @description Perform a smart search for assets by using machine learning vectors to determine relevance.
+         */
+        post: operations["searchSmart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/search/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search asset statistics
+         * @description Retrieve statistical data about assets based on search criteria, such as the total matching count.
+         */
+        post: operations["searchAssetStatistics"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2897,107 +3309,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/server/storage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get storage
-         * @description Retrieve the current storage utilization information of the server.
-         */
-        get: operations["getStorage"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/server/ping": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Ping
-         * @description Pong
-         */
-        get: operations["pingServer"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/server/version": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get server version
-         * @description Retrieve the current server version in semantic versioning (semver) format.
-         */
-        get: operations["getServerVersion"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/server/version-history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get version history
-         * @description Retrieve a list of past versions the server has been on.
-         */
-        get: operations["getVersionHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/server/features": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get features
-         * @deprecated
-         * @description Retrieve available features supported by this server.
-         */
-        get: operations["getServerFeatures"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/server/config": {
         parameters: {
             query?: never;
@@ -3019,7 +3330,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/server/statistics": {
+    "/server/features": {
         parameters: {
             query?: never;
             header?: never;
@@ -3027,30 +3338,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get statistics
-         * @description Retrieve statistics about the entire Immich instance such as asset counts.
+         * Get features
+         * @deprecated
+         * @description Retrieve available features supported by this server.
          */
-        get: operations["getServerStatistics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/server/media-types": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get supported media types
-         * @description Retrieve all media types supported by the server.
-         */
-        get: operations["getSupportedMediaTypes"];
+        get: operations["getServerFeatures"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3087,6 +3379,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server/media-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get supported media types
+         * @description Retrieve all media types supported by the server.
+         */
+        get: operations["getSupportedMediaTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ping
+         * @description Pong
+         */
+        get: operations["pingServer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get statistics
+         * @description Retrieve statistics about the entire Immich instance such as asset counts.
+         */
+        get: operations["getServerStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get storage
+         * @description Retrieve the current storage utilization information of the server.
+         */
+        get: operations["getStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get server version
+         * @description Retrieve the current server version in semantic versioning (semver) format.
+         */
+        get: operations["getServerVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/server/version-check": {
         parameters: {
             query?: never;
@@ -3099,6 +3491,26 @@ export interface paths {
          * @description Retrieve information about the last time the version check ran.
          */
         get: operations["getVersionCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server/version-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get version history
+         * @description Retrieve a list of past versions the server has been on.
+         */
+        get: operations["getVersionHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3143,11 +3555,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Update a session
-         * @description Update a specific session identified by id.
-         */
-        put: operations["updateSession"];
+        put?: never;
         post?: never;
         /**
          * Delete a session
@@ -3156,7 +3564,11 @@ export interface paths {
         delete: operations["deleteSession"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update a session
+         * @description Update a specific session identified by id.
+         */
+        patch: operations["updateSession"];
         trace?: never;
     };
     "/sessions/{id}/lock": {
@@ -3335,11 +3747,7 @@ export interface paths {
          * @description Retrieve a specific stack by its ID.
          */
         get: operations["getStack"];
-        /**
-         * Update a stack
-         * @description Update an existing stack by its ID.
-         */
-        put: operations["updateStack"];
+        put?: never;
         post?: never;
         /**
          * Delete a stack
@@ -3348,7 +3756,11 @@ export interface paths {
         delete: operations["deleteStack"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update a stack
+         * @description Update an existing stack by its ID.
+         */
+        patch: operations["updateStack"];
         trace?: never;
     };
     "/stacks/{id}/assets/{assetId}": {
@@ -3366,26 +3778,6 @@ export interface paths {
          * @description Remove a specific asset from a stack by providing the stack ID and asset ID.
          */
         delete: operations["removeAssetFromStack"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sync/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Stream sync changes
-         * @description Retrieve a JSON lines streamed response of changes for synchronization. This endpoint is used by the mobile app to efficiently stay up to date with changes.
-         */
-        post: operations["getSyncStream"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3414,6 +3806,26 @@ export interface paths {
          * @description Delete specific synchronization acknowledgments.
          */
         delete: operations["deleteSyncAck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sync/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stream sync changes
+         * @description Retrieve a JSON lines streamed response of changes for synchronization. This endpoint is used by the mobile app to efficiently stay up to date with changes.
+         */
+        post: operations["getSyncStream"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3475,6 +3887,7 @@ export interface paths {
         };
         /**
          * Get storage template options
+         * @deprecated
          * @description Retrieve exemplary storage template options.
          */
         get: operations["getStorageTemplateOptions"];
@@ -3592,6 +4005,30 @@ export interface paths {
          */
         put: operations["bulkTagAssets"];
         post?: never;
+        /**
+         * Untag assets
+         * @description Remove multiple tags from multiple assets in a single request.
+         */
+        delete: operations["bulkUntagAssets"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tags/assets/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retrieve tags for assets
+         * @description Retrieve all tags associated with the specified assets.
+         */
+        post: operations["queryTagsForAssets"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3610,11 +4047,7 @@ export interface paths {
          * @description Retrieve a specific tag by its ID.
          */
         get: operations["getTagById"];
-        /**
-         * Update a tag
-         * @description Update an existing tag identified by its ID.
-         */
-        put: operations["updateTag"];
+        put?: never;
         post?: never;
         /**
          * Delete a tag
@@ -3623,7 +4056,11 @@ export interface paths {
         delete: operations["deleteTag"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update a tag
+         * @description Update an existing tag identified by its ID.
+         */
+        patch: operations["updateTag"];
         trace?: never;
     };
     "/tags/{id}/assets": {
@@ -3650,26 +4087,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/timeline/buckets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get time buckets
-         * @description Retrieve a list of all minimal time buckets.
-         */
-        get: operations["getTimeBuckets"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/timeline/bucket": {
         parameters: {
             query?: never;
@@ -3682,6 +4099,26 @@ export interface paths {
          * @description Retrieve a string of all asset ids in a given time bucket.
          */
         get: operations["getTimeBucket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/timeline/buckets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get time buckets
+         * @description Retrieve a list of all minimal time buckets.
+         */
+        get: operations["getTimeBuckets"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3750,143 +4187,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Search users
-         * @description Search for users.
-         */
-        get: operations["searchUsersAdmin"];
-        put?: never;
-        /**
-         * Create a user
-         * @description Create a new user.
-         */
-        post: operations["createUserAdmin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/users/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve a user
-         * @description Retrieve  a specific user by their ID.
-         */
-        get: operations["getUserAdmin"];
-        /**
-         * Update a user
-         * @description Update an existing user.
-         */
-        put: operations["updateUserAdmin"];
-        post?: never;
-        /**
-         * Delete a user
-         * @description Delete a user.
-         */
-        delete: operations["deleteUserAdmin"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/users/{id}/calendar-heatmap": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve calendar heatmap activity
-         * @description Retrieve activity counts for a specified period, in a calendar heatmap format.
-         */
-        get: operations["getUserCalendarHeatmapAdmin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/users/{id}/sessions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve user sessions
-         * @description Retrieve all sessions for a specific user.
-         */
-        get: operations["getUserSessionsAdmin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/users/{id}/statistics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve user statistics
-         * @description Retrieve asset statistics for a specific user.
-         */
-        get: operations["getUserStatisticsAdmin"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/users/{id}/preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve user preferences
-         * @description Retrieve the preferences of a specific user.
-         */
-        get: operations["getUserPreferencesAdmin"];
-        /**
-         * Update user preferences
-         * @description Update the preferences of a specific user.
-         */
-        put: operations["updateUserPreferencesAdmin"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/users/{id}/restore": {
+    "/uploads": {
         parameters: {
             query?: never;
             header?: never;
@@ -3896,10 +4197,62 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Restore a deleted user
-         * @description Restore a previously deleted user.
+         * Start an upload
+         * @description Starts a resumable upload of an asset. The request can carry the whole file or only its first part.
          */
-        post: operations["restoreUserAdmin"];
+        post: operations["startUpload"];
+        delete?: never;
+        /**
+         * Get upload options
+         * @description Returns the limits for resumable uploads in the Upload-Limit header.
+         */
+        options: operations["getUploadOptions"];
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uploads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get upload status
+         * @description Returns the offset of a resumable upload in the Upload-Offset header. HEAD returns the same headers.
+         */
+        get: operations["getUploadStatus"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel an upload
+         * @description Cancels a resumable upload and removes the data received so far.
+         */
+        delete: operations["cancelUpload"];
+        options?: never;
+        head?: never;
+        /**
+         * Resume an upload
+         * @description Appends data to a resumable upload at the offset in the Upload-Offset header.
+         */
+        patch: operations["resumeUpload"];
+        trace?: never;
+    };
+    "/uploads/{id}/sidecar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload a sidecar
+         * @description Stores an XMP sidecar for an incomplete upload, to be attached to the asset when it completes.
+         */
+        put: operations["uploadSidecar"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3938,16 +4291,16 @@ export interface paths {
          * @description Retrieve information about the user making the API request.
          */
         get: operations["getMyUser"];
-        /**
-         * Update current user
-         * @description Update the current user making the API request.
-         */
-        put: operations["updateMyUser"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update current user
+         * @description Update the current user making the API request.
+         */
+        patch: operations["updateMyUser"];
         trace?: never;
     };
     "/users/me/calendar-heatmap": {
@@ -3963,30 +4316,6 @@ export interface paths {
          */
         get: operations["getMyCalendarHeatmap"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/users/me/preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get my preferences
-         * @description Retrieve the preferences for the current user.
-         */
-        get: operations["getMyPreferences"];
-        /**
-         * Update my preferences
-         * @description Update the preferences of the current user.
-         */
-        put: operations["updateMyPreferences"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4050,7 +4379,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/users/{id}": {
+    "/users/me/preferences": {
         parameters: {
             query?: never;
             header?: never;
@@ -4058,16 +4387,20 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Retrieve a user
-         * @description Retrieve a specific user by their ID.
+         * Get my preferences
+         * @description Retrieve the preferences for the current user.
          */
-        get: operations["getUser"];
+        get: operations["getMyPreferences"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update my preferences
+         * @description Update the preferences of the current user.
+         */
+        patch: operations["updateMyPreferences"];
         trace?: never;
     };
     "/users/profile-image": {
@@ -4094,6 +4427,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve a user
+         * @description Retrieve a specific user by their ID.
+         */
+        get: operations["getUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{id}/profile-image": {
         parameters: {
             query?: never;
@@ -4114,7 +4467,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/assets/{id}/video/stream/main.m3u8": {
+    "/view/folder": {
         parameters: {
             query?: never;
             header?: never;
@@ -4122,73 +4475,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get HLS main playlist
-         * @description Returns an HLS main playlist with all available variants for the asset.
+         * Retrieve assets by original path
+         * @description Retrieve assets that are children of a specific folder.
          */
-        get: operations["getMainPlaylist"];
+        get: operations["getAssetsByOriginalPath"];
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/{id}/video/stream/{sessionId}/{variantIndex}/playlist.m3u8": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get HLS media playlist
-         * @description Returns an HLS media playlist for one variant of the streaming session.
-         */
-        get: operations["getMediaPlaylist"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/{id}/video/stream/{sessionId}/{variantIndex}/{filename}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get HLS segment or init file
-         * @description Streams an HLS init segment (init.mp4) or media segment (seg_N.m4s).
-         */
-        get: operations["getSegment"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/assets/{id}/video/stream/{sessionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * End HLS streaming session
-         * @description Releases server resources for the streaming session.
-         */
-        delete: operations["endSession"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4206,26 +4499,6 @@ export interface paths {
          * @description Retrieve a list of unique folder paths from asset original paths.
          */
         get: operations["getUniqueOriginalPaths"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/view/folder": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve assets by original path
-         * @description Retrieve assets that are children of a specific folder.
-         */
-        get: operations["getAssetsByOriginalPath"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4290,17 +4563,37 @@ export interface paths {
          * @description Retrieve information about a specific workflow by its ID.
          */
         get: operations["getWorkflow"];
-        /**
-         * Update a workflow
-         * @description Update the information of a specific workflow by its ID. This endpoint can be used to update the workflow name, description, trigger type, filters and actions order, etc.
-         */
-        put: operations["updateWorkflow"];
+        put?: never;
         post?: never;
         /**
          * Delete a workflow
          * @description Delete a workflow by its ID.
          */
         delete: operations["deleteWorkflow"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a workflow
+         * @description Update the information of a specific workflow by its ID. This endpoint can be used to update the workflow name, description, trigger type, filters and actions order, etc.
+         */
+        patch: operations["updateWorkflow"];
+        trace?: never;
+    };
+    "/workflows/{id}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve workflow logs
+         * @description Retrieve logs of a workflows runs by ID
+         */
+        get: operations["getWorkflowLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4326,150 +4619,10 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workflows/{id}/logs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Retrieve workflow logs
-         * @description Retrieve logs of a workflows runs by ID
-         */
-        get: operations["getWorkflowLogs"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * @description List of permissions
-         * @enum {string}
-         */
-        Permission: "all" | "activity.create" | "activity.read" | "activity.update" | "activity.delete" | "activity.statistics" | "apiKey.create" | "apiKey.read" | "apiKey.update" | "apiKey.delete" | "apiKey.rotate" | "asset.read" | "asset.update" | "asset.delete" | "asset.statistics" | "asset.share" | "asset.view" | "asset.download" | "asset.upload" | "asset.copy" | "asset.derive" | "assetFile.read" | "assetFile.delete" | "assetFile.download" | "asset.edit.get" | "asset.edit.create" | "asset.edit.delete" | "album.create" | "album.read" | "album.update" | "album.delete" | "album.statistics" | "album.share" | "album.download" | "albumAsset.create" | "albumAsset.delete" | "albumUser.create" | "albumUser.update" | "albumUser.delete" | "auth.changePassword" | "authDevice.delete" | "archive.read" | "backup.list" | "backup.download" | "backup.upload" | "backup.delete" | "clusterGroup.read" | "clusterGroup.leave" | "clusterGroup.admin" | "clusterGroupRequest.create" | "clusterGroupRequest.read" | "clusterGroupRequest.delete" | "adminConfig.read" | "adminConfig.update" | "userConfig.read" | "duplicate.read" | "duplicate.delete" | "face.create" | "face.read" | "face.update" | "face.delete" | "folder.read" | "job.create" | "job.read" | "library.create" | "library.read" | "library.update" | "library.delete" | "library.statistics" | "timeline.read" | "timeline.download" | "maintenance" | "map.read" | "map.search" | "memory.create" | "memory.read" | "memory.update" | "memory.delete" | "memory.statistics" | "memoryAsset.create" | "memoryAsset.delete" | "notification.create" | "notification.read" | "notification.update" | "notification.delete" | "partner.create" | "partner.read" | "partner.update" | "partner.delete" | "passkey.read" | "passkey.update" | "passkey.delete" | "person.create" | "person.read" | "person.update" | "person.delete" | "person.statistics" | "person.merge" | "person.reassign" | "pinCode.create" | "pinCode.update" | "pinCode.delete" | "plugin.create" | "plugin.read" | "plugin.update" | "plugin.delete" | "server.about" | "server.apkLinks" | "server.storage" | "server.statistics" | "server.versionCheck" | "serverLicense.read" | "serverLicense.update" | "serverLicense.delete" | "session.create" | "session.read" | "session.update" | "session.delete" | "session.lock" | "sharedLink.create" | "sharedLink.read" | "sharedLink.update" | "sharedLink.delete" | "stack.create" | "stack.read" | "stack.update" | "stack.delete" | "sync.stream" | "syncCheckpoint.read" | "syncCheckpoint.update" | "syncCheckpoint.delete" | "systemConfig.read" | "systemConfig.update" | "systemMetadata.read" | "systemMetadata.update" | "tag.create" | "tag.read" | "tag.update" | "tag.delete" | "tag.asset" | "user.read" | "user.update" | "userLicense.create" | "userLicense.read" | "userLicense.update" | "userLicense.delete" | "userOnboarding.read" | "userOnboarding.update" | "userOnboarding.delete" | "userPreference.read" | "userPreference.update" | "userProfileImage.create" | "userProfileImage.read" | "userProfileImage.update" | "userProfileImage.delete" | "queue.read" | "queue.update" | "queueJob.create" | "queueJob.read" | "queueJob.update" | "queueJob.delete" | "workflow.create" | "workflow.read" | "workflow.update" | "workflow.delete" | "workflow.logs" | "adminUser.create" | "adminUser.read" | "adminUser.update" | "adminUser.delete" | "adminSession.read" | "adminAuth.unlinkAll";
-        ApiKeyCreateDto: {
-            /** @description API key name */
-            name?: string;
-            /** @description List of permissions */
-            permissions: components["schemas"]["Permission"][];
-        };
-        ApiKeyResponseDto: {
-            /**
-             * Format: uuid
-             * @description API key ID
-             */
-            id: string;
-            /** @description API key name */
-            name: string;
-            /**
-             * Format: date-time
-             * @description Creation date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description Last update date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAt: string;
-            /** @description List of permissions */
-            permissions: components["schemas"]["Permission"][];
-        };
-        ApiKeyCreateResponseDto: {
-            /**
-             * Format: uuid
-             * @description API key ID
-             */
-            id: string;
-            /** @description API key name */
-            name: string;
-            /**
-             * Format: date-time
-             * @description Creation date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description Last update date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAt: string;
-            /** @description List of permissions */
-            permissions: components["schemas"]["Permission"][];
-            /** @description API key secret (only shown once) */
-            secret: string;
-            apiKey: components["schemas"]["ApiKeyResponseDto"];
-        };
-        ApiKeyUpdateDto: {
-            /** @description API key name */
-            name?: string;
-            /** @description List of permissions */
-            permissions?: components["schemas"]["Permission"][];
-        };
-        UserResponseDto: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            id: string;
-            /** @description User name */
-            name: string;
-            /**
-             * Format: email
-             * @description User email
-             */
-            email: string;
-            /** @description Profile image path */
-            profileImagePath: string;
-            avatarColor: components["schemas"]["UserAvatarColor"];
-            /**
-             * Format: date-time
-             * @description Profile change date
-             */
-            profileChangedAt: string;
-        };
-        /**
-         * @description User avatar color
-         * @enum {string}
-         */
-        UserAvatarColor: "primary" | "pink" | "red" | "yellow" | "blue" | "green" | "purple" | "orange" | "gray" | "amber";
-        /**
-         * @description Reaction type
-         * @enum {string}
-         */
-        ReactionType: "comment" | "like";
-        ActivityResponseDto: {
-            /**
-             * Format: uuid
-             * @description Activity ID
-             */
-            id: string;
-            /**
-             * Format: date-time
-             * @description Creation date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string;
-            user: components["schemas"]["UserResponseDto"];
-            /**
-             * Format: uuid
-             * @description Asset ID (if activity is for an asset)
-             */
-            assetId: string | null;
-            type: components["schemas"]["ReactionType"];
-            /** @description Comment text (for comment activities) */
-            comment?: string | null;
-        };
         /** @description Activity create */
         ActivityCreateDto: {
             /**
@@ -4482,9 +4635,31 @@ export interface components {
              * @description Asset ID (if activity is for an asset)
              */
             assetId?: string;
-            type: components["schemas"]["ReactionType"];
             /** @description Comment text (required if type is comment) */
             comment?: string;
+            type: components["schemas"]["ReactionType"];
+        };
+        ActivityResponseDto: {
+            /**
+             * Format: uuid
+             * @description Asset ID (if activity is for an asset)
+             */
+            assetId: string | null;
+            /** @description Comment text (for comment activities) */
+            comment?: string | null;
+            /**
+             * Format: date-time
+             * @description Creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description Activity ID
+             */
+            id: string;
+            type: components["schemas"]["ReactionType"];
+            user: components["schemas"]["UserResponseDto"];
         };
         ActivityStatisticsResponseDto: {
             /** @description Number of comments */
@@ -4492,67 +4667,538 @@ export interface components {
             /** @description Number of likes */
             likes: number;
         };
-        AlbumUserResponseDto: {
-            user: components["schemas"]["UserResponseDto"];
-            role: components["schemas"]["AlbumUserRole"];
+        AddUsersDto: {
+            /** @description Album users to add */
+            albumUsers: components["schemas"]["AlbumUserAddDto"][];
         };
-        /**
-         * @description Album user role
-         * @enum {string}
-         */
-        AlbumUserRole: "editor" | "owner" | "viewer";
-        /**
-         * @description Asset sort order
-         * @enum {string}
-         */
-        AssetOrder: "asc" | "desc";
-        ContributorCountResponseDto: {
+        AdminConfigAppriseDto: {
+            /** @description Apprise configuration ID the username and password belong to */
+            configId: string;
+            /** @description Whether Apprise notifications are enabled */
+            enabled: boolean;
+            /** @description Apprise API password */
+            password: string;
+            /** @description Request timeout in seconds */
+            timeout: number;
+            /** @description Apprise API server URL */
+            url: string;
+            /** @description Apprise API username */
+            username: string;
+        };
+        AdminConfigBackupsDto: {
+            database: components["schemas"]["AdminConfigDatabaseBackupDto"];
+        };
+        AdminConfigClipDto: {
+            /** @description Whether the task is enabled */
+            enabled: boolean;
+            /** @description Name of the model to use */
+            modelName: string;
+        };
+        AdminConfigDatabaseBackupDto: {
+            /** @description Cron expression */
+            cronExpression: string;
+            /** @description Enabled */
+            enabled: boolean;
+            /** @description Keep last amount */
+            keepLastAmount: number;
+        };
+        /** @description Configuration properties that are visible to the admin */
+        AdminConfigDto: {
+            backup: components["schemas"]["AdminConfigBackupsDto"];
+            ffmpeg: components["schemas"]["AdminConfigFFmpegDto"];
+            image: components["schemas"]["AdminConfigImageDto"];
+            integrityChecks: components["schemas"]["AdminConfigIntegrityChecksDto"];
+            job: components["schemas"]["AdminConfigJobDto"];
+            library: components["schemas"]["AdminConfigLibraryDto"];
+            logging: components["schemas"]["AdminConfigLoggingDto"];
+            machineLearning: components["schemas"]["AdminConfigMachineLearningDto"];
+            map: components["schemas"]["AdminConfigMapDto"];
+            metadata: components["schemas"]["AdminConfigMetadataDto"];
+            newVersionCheck: components["schemas"]["AdminConfigNewVersionCheckDto"];
+            nightlyTasks: components["schemas"]["AdminConfigNightlyTasksDto"];
+            notifications: components["schemas"]["AdminConfigNotificationsDto"];
+            oauth: components["schemas"]["AdminConfigOAuthDto"];
+            passkey: components["schemas"]["AdminConfigPasskeyDto"];
+            passwordLogin: components["schemas"]["AdminConfigPasswordLoginDto"];
+            reverseGeocoding: components["schemas"]["AdminConfigReverseGeocodingDto"];
+            server: components["schemas"]["AdminConfigServerDto"];
+            storageTemplate: components["schemas"]["AdminConfigStorageTemplateDto"];
+            templates: components["schemas"]["AdminConfigTemplatesDto"];
+            theme: components["schemas"]["AdminConfigThemeDto"];
+            trash: components["schemas"]["AdminConfigTrashDto"];
+            upload: components["schemas"]["AdminConfigUploadDto"];
+            user: components["schemas"]["AdminConfigUserDto"];
+        };
+        AdminConfigDuplicateDetectionDto: {
+            /** @description Whether the task is enabled */
+            enabled: boolean;
+            /**
+             * Format: double
+             * @description Maximum distance threshold for duplicate detection
+             */
+            maxDistance: number;
+        };
+        AdminConfigFFmpegDto: {
+            accel: components["schemas"]["TranscodeHWAccel"];
+            /** @description Accelerated decode */
+            accelDecode: boolean;
+            /** @description Accepted audio codecs */
+            acceptedAudioCodecs: components["schemas"]["AudioCodec"][];
+            /** @description Accepted containers */
+            acceptedContainers: components["schemas"]["VideoContainer"][];
+            /** @description Accepted video codecs */
+            acceptedVideoCodecs: components["schemas"]["VideoCodec"][];
+            /** @description B-frames */
+            bframes: number;
+            cqMode: components["schemas"]["CQMode"];
+            /** @description CRF */
+            crf: number;
+            /** @description GOP size */
+            gopSize: number;
+            /** @description Max bitrate */
+            maxBitrate: string;
+            /** @description Preferred hardware device */
+            preferredHwDevice: string;
+            /** @description Preset */
+            preset: string;
+            realtime: components["schemas"]["AdminConfigFFmpegRealtimeDto"];
+            /** @description References */
+            refs: number;
+            targetAudioCodec: components["schemas"]["AudioCodec"];
+            /** @description Target resolution */
+            targetResolution: string;
+            targetVideoCodec: components["schemas"]["VideoCodec"];
+            /** @description Temporal AQ */
+            temporalAQ: boolean;
+            /** @description Threads */
+            threads: number;
+            tonemap: components["schemas"]["ToneMapping"];
+            transcode: components["schemas"]["TranscodePolicy"];
+            /** @description Two pass */
+            twoPass: boolean;
+        };
+        AdminConfigFFmpegRealtimeDto: {
+            /** @description Enable real-time HLS transcoding (alpha) */
+            enabled: boolean;
+            /** @description Resolutions to use for real-time HLS transcoding */
+            resolutions: components["schemas"]["HlsVideoResolution"][];
+            /** @description Video codecs to use for real-time HLS transcoding */
+            videoCodecs: components["schemas"]["VideoCodec"][];
+        };
+        AdminConfigFacesDto: {
+            /** @description Import */
+            import: boolean;
+        };
+        AdminConfigFacialRecognitionDto: {
+            /** @description Whether the task is enabled */
+            enabled: boolean;
+            /**
+             * Format: double
+             * @description Maximum distance threshold for face recognition
+             */
+            maxDistance: number;
+            /** @description Minimum number of faces required for recognition */
+            minFaces: number;
+            /**
+             * Format: double
+             * @description Minimum confidence score for face detection
+             */
+            minScore: number;
+            /** @description Name of the model to use */
+            modelName: string;
+        };
+        /** @description Resolution details of a configuration property */
+        AdminConfigFieldDto: {
+            /** @description Environment variable that overrides the property */
+            envName: string;
+            /** @description Whether the value can be changed, which is false when the config file or an environment variable sets it */
+            isEditable: boolean;
+            /** @description Dotted path of the property, for example "ffmpeg.crf" */
+            key: string;
+            /** @description Every source that defines the property, lowest priority first */
+            sources: components["schemas"]["AdminConfigFieldSourceDto"][];
+            /** @description Effective value */
+            value: unknown;
+        };
+        /** @description Value of a configuration property from one source */
+        AdminConfigFieldSourceDto: {
+            source: components["schemas"]["ConfigSource"];
+            /** @description Value defined by this source */
+            value: unknown;
+        };
+        AdminConfigGeneratedFullsizeImageDto: {
+            effort: components["schemas"]["ImageEffort"];
+            /** @description Enabled */
+            enabled: boolean;
+            format: components["schemas"]["ImageFormat"];
+            /** @description Progressive */
+            progressive?: boolean;
+            /** @description Quality */
+            quality: number;
+        };
+        AdminConfigGeneratedImageDto: {
+            effort: components["schemas"]["ImageEffort"];
+            format: components["schemas"]["ImageFormat"];
+            /** @description Progressive */
+            progressive?: boolean;
+            /** @description Quality */
+            quality: number;
+            /** @description Size */
+            size: number;
+        };
+        AdminConfigImageDto: {
+            colorspace: components["schemas"]["Colorspace"];
+            /** @description Extract embedded */
+            extractEmbedded: boolean;
+            fullsize: components["schemas"]["AdminConfigGeneratedFullsizeImageDto"];
+            preview: components["schemas"]["AdminConfigGeneratedImageDto"];
+            thumbnail: components["schemas"]["AdminConfigGeneratedImageDto"];
+        };
+        /** @description Integrity checks config */
+        AdminConfigIntegrityChecksDto: {
+            checksumFiles: components["schemas"]["AdminConfigIntegrityChecksumJobDto"];
+            missingFiles: components["schemas"]["AdminConfigIntegrityJobDto"];
+            untrackedFiles: components["schemas"]["AdminConfigIntegrityJobDto"];
+        };
+        /** @description Integrity checksum job config */
+        AdminConfigIntegrityChecksumJobDto: {
+            /** @description Cron expression for when the integrity check should run */
+            cronExpression: string;
+            /** @description Enabled */
+            enabled: boolean;
+            /**
+             * Format: double
+             * @description Percentage limit of the integrity checksum job
+             */
+            percentageLimit: number;
+            /** @description How long the integrity checksum job may run for */
+            timeLimit: number;
+        };
+        /** @description Integrity job config */
+        AdminConfigIntegrityJobDto: {
+            /** @description Cron expression for when the integrity check should run */
+            cronExpression: string;
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        AdminConfigJobDto: {
+            backgroundTask: components["schemas"]["AdminConfigJobSettingsDto"];
+            editor: components["schemas"]["AdminConfigJobSettingsDto"];
+            faceDetection: components["schemas"]["AdminConfigJobSettingsDto"];
+            integrityCheck: components["schemas"]["AdminConfigJobSettingsDto"];
+            library: components["schemas"]["AdminConfigJobSettingsDto"];
+            metadataExtraction: components["schemas"]["AdminConfigJobSettingsDto"];
+            migration: components["schemas"]["AdminConfigJobSettingsDto"];
+            notifications: components["schemas"]["AdminConfigJobSettingsDto"];
+            ocr: components["schemas"]["AdminConfigJobSettingsDto"];
+            search: components["schemas"]["AdminConfigJobSettingsDto"];
+            sidecar: components["schemas"]["AdminConfigJobSettingsDto"];
+            smartSearch: components["schemas"]["AdminConfigJobSettingsDto"];
+            thumbnailGeneration: components["schemas"]["AdminConfigJobSettingsDto"];
+            videoConversion: components["schemas"]["AdminConfigJobSettingsDto"];
+            workflow: components["schemas"]["AdminConfigJobSettingsDto"];
+        };
+        AdminConfigJobSettingsDto: {
+            /** @description Concurrency */
+            concurrency: number;
+        };
+        AdminConfigLibraryDto: {
+            scan: components["schemas"]["AdminConfigLibraryScanDto"];
+            watch: components["schemas"]["AdminConfigLibraryWatchDto"];
+        };
+        AdminConfigLibraryScanDto: {
+            /** @description Cron expression */
+            cronExpression: string;
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        AdminConfigLibraryWatchDto: {
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        AdminConfigLoggingDto: {
+            /** @description Enabled */
+            enabled: boolean;
+            level: components["schemas"]["LogLevel"];
+        };
+        AdminConfigMachineLearningAvailabilityChecksDto: {
+            /** @description Enabled */
+            enabled: boolean;
+            interval: number;
+            timeout: number;
+        };
+        AdminConfigMachineLearningDto: {
+            availabilityChecks: components["schemas"]["AdminConfigMachineLearningAvailabilityChecksDto"];
+            clip: components["schemas"]["AdminConfigClipDto"];
+            duplicateDetection: components["schemas"]["AdminConfigDuplicateDetectionDto"];
+            /** @description Enabled */
+            enabled: boolean;
+            facialRecognition: components["schemas"]["AdminConfigFacialRecognitionDto"];
+            ocr: components["schemas"]["AdminConfigOcrDto"];
+            /** @description ML service URLs */
+            urls: string[];
+        };
+        AdminConfigMapDto: {
+            /**
+             * Format: uri
+             * @description Dark map style URL
+             */
+            darkStyle: string;
+            /** @description Enabled */
+            enabled: boolean;
+            /**
+             * Format: uri
+             * @description Light map style URL
+             */
+            lightStyle: string;
+        };
+        AdminConfigMetadataDto: {
+            faces: components["schemas"]["AdminConfigFacesDto"];
+        };
+        AdminConfigNewVersionCheckDto: {
+            channel: components["schemas"]["ReleaseChannel"];
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        AdminConfigNightlyTasksDto: {
+            /** @description Cluster new faces */
+            clusterNewFaces: boolean;
+            /** @description Database cleanup */
+            databaseCleanup: boolean;
+            /** @description Generate memories */
+            generateMemories: boolean;
+            /** @description Missing thumbnails */
+            missingThumbnails: boolean;
+            /** @description Remove stale uploads */
+            removeStaleUploads: boolean;
+            /** @description Start time (HH:MM) */
+            startTime: string;
+            /** @description Sync quota usage */
+            syncQuotaUsage: boolean;
+        };
+        AdminConfigNotificationsDto: {
+            apprise: components["schemas"]["AdminConfigAppriseDto"];
+            smtp: components["schemas"]["AdminConfigSmtpDto"];
+        };
+        AdminConfigOAuthDto: {
+            /**
+             * @description Account management URL
+             * @default
+             */
+            accountManagementUrl: string;
+            /** @description Allow insecure requests */
+            allowInsecureRequests: boolean;
+            /** @description Auto launch */
+            autoLaunch: boolean;
+            /** @description Auto register */
+            autoRegister: boolean;
+            /** @description Button text */
+            buttonText: string;
+            /** @description Client ID */
+            clientId: string;
+            /** @description Client secret */
+            clientSecret: string;
+            /** @description Default storage quota */
+            defaultStorageQuota: number | null;
+            /** @description Enabled */
+            enabled: boolean;
+            /** @description End session endpoint */
+            endSessionEndpoint: string;
+            /** @description Issuer URL */
+            issuerUrl: string;
+            /** @description Mobile override enabled */
+            mobileOverrideEnabled: boolean;
+            /** @description Mobile redirect URI (set to empty string to disable) */
+            mobileRedirectUri: string;
+            /** @description Profile signing algorithm */
+            profileSigningAlgorithm: string;
+            /** @description OAuth prompt parameter (e.g. select_account, login, consent) */
+            prompt: string;
+            /** @description Role claim */
+            roleClaim: string;
+            /** @description Scope */
+            scope: string;
+            /** @description Signing algorithm */
+            signingAlgorithm: string;
+            /** @description Storage label claim */
+            storageLabelClaim: string;
+            /** @description Storage quota claim */
+            storageQuotaClaim: string;
+            /** @description Timeout */
+            timeout: number;
+            tokenEndpointAuthMethod: components["schemas"]["OAuthTokenEndpointAuthMethod"];
+        };
+        AdminConfigOcrDto: {
+            /** @description Whether the task is enabled */
+            enabled: boolean;
+            /** @description Maximum resolution for OCR processing */
+            maxResolution: number;
+            /**
+             * Format: double
+             * @description Minimum confidence score for text detection
+             */
+            minDetectionScore: number;
+            /**
+             * Format: double
+             * @description Minimum confidence score for text recognition
+             */
+            minRecognitionScore: number;
+            /** @description Name of the model to use */
+            modelName: string;
+        };
+        AdminConfigPasskeyDto: {
+            /** @description Additional domains */
+            additionalDomains: string[];
+            /**
+             * Format: uri
+             * @description Passkey domain
+             */
+            domain: string | null;
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        AdminConfigPasswordLoginDto: {
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        AdminConfigReverseGeocodingDto: {
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        AdminConfigServerDto: {
+            /** @description External domain */
+            externalDomain: string;
+            /** @description Login page message */
+            loginPageMessage: string;
+            /** @description Public users */
+            publicUsers: boolean;
+        };
+        AdminConfigSmtpDto: {
+            /** @description Whether SMTP email notifications are enabled */
+            enabled: boolean;
+            /** @description Email address to send from */
+            from: string;
+            /** @description Email address for replies */
+            replyTo: string;
+            transport: components["schemas"]["AdminConfigSmtpTransportDto"];
+        };
+        AdminConfigSmtpTransportDto: {
+            /** @description SMTP server hostname */
+            host: string;
+            /** @description Whether to ignore SSL certificate errors */
+            ignoreCert: boolean;
+            /** @description SMTP password */
+            password: string;
+            /** @description SMTP server port */
+            port: number;
+            /** @description Whether to use secure connection (TLS/SSL) */
+            secure: boolean;
+            /** @description SMTP username */
+            username: string;
+        };
+        AdminConfigStorageTemplateDto: {
+            /** @description Enabled */
+            enabled: boolean;
+            /** @description Hash verification enabled */
+            hashVerificationEnabled: boolean;
+            /** @description Template */
+            template: string;
+        };
+        AdminConfigTemplateEmailsDto: {
+            /** @description Album invite template */
+            albumInviteTemplate: string;
+            /** @description Album update template */
+            albumUpdateTemplate: string;
+            /** @description Welcome template */
+            welcomeTemplate: string;
+        };
+        AdminConfigTemplatesDto: {
+            email: components["schemas"]["AdminConfigTemplateEmailsDto"];
+        };
+        AdminConfigThemeDto: {
+            /** @description Custom CSS for theming */
+            customCss: string;
+        };
+        AdminConfigTrashDto: {
+            /** @description Days */
+            days: number;
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        AdminConfigUploadDto: {
+            /** @description Lifetime of an incomplete upload in seconds */
+            maxAge: number;
+            /** @description Maximum content size of a single upload request in bytes */
+            maxAppendSize: number | null;
+            /** @description Maximum upload size in bytes */
+            maxSize: number | null;
+            /** @description Minimum content size of a single upload request in bytes */
+            minAppendSize: number | null;
+            /** @description Minimum size in bytes of an upload that is not sent in one request */
+            minSize: number;
+        };
+        AdminConfigUserDto: {
+            /** @description Delete delay */
+            deleteDelay: number;
+        };
+        AdminOnboardingUpdateDto: {
+            /** @description Is admin onboarded */
+            isOnboarded: boolean;
+        };
+        AlbumContributionResponseDto: {
+            /** @description Number of assets the user added to the album */
+            assetCount: number;
             /**
              * Format: uuid
              * @description User ID
              */
             userId: string;
-            /** @description Number of assets contributed */
-            assetCount: number;
         };
         AlbumResponseDto: {
-            /**
-             * Format: uuid
-             * @description Album ID
-             */
-            id: string;
             /** @description Album name */
             albumName: string;
-            /** @description Album description */
-            description: string;
-            /**
-             * Format: date-time
-             * @description Creation date
-             */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description Last update date
-             */
-            updatedAt: string;
             /**
              * Format: uuid
              * @description Thumbnail asset ID
              */
             albumThumbnailAssetId: string | null;
-            /** @description Is shared album */
-            shared: boolean;
             /** @description First entry is always the album owner. Second entry is the auth user, if it differs from the owner. The rest are ordered alphabetically. */
             albumUsers: components["schemas"]["AlbumUserResponseDto"][];
-            /** @description Has shared link */
-            hasSharedLink: boolean;
             /** @description Number of assets */
             assetCount: number;
+            /** @description Only returned when retrieving a single album. Use the album contributions endpoint instead. */
+            contributorCounts?: components["schemas"]["ContributorCountResponseDto"][];
+            /**
+             * Format: date-time
+             * @description Creation date
+             */
+            createdAt: string;
+            /** @description Album description */
+            description: string | null;
+            /**
+             * Format: date-time
+             * @description UTC representation of (local) end date (latest asset)
+             */
+            endDate?: string;
+            /** @description Has shared link */
+            hasSharedLink: boolean;
+            /**
+             * Format: uuid
+             * @description Album ID
+             */
+            id: string;
+            /** @description Activity feed enabled */
+            isActivityEnabled: boolean;
+            /** @description Is album pinned */
+            isPinned: boolean;
             /**
              * Format: date-time
              * @description Last modified asset timestamp
              */
             lastModifiedAssetTimestamp?: string;
+            order?: components["schemas"]["AssetOrder"];
+            /** @description Is shared album */
+            shared: boolean;
             /**
              * Format: date-time
              * @description UTC representation of (local) start date (earliest asset)
@@ -4560,97 +5206,47 @@ export interface components {
             startDate?: string;
             /**
              * Format: date-time
-             * @description UTC representation of (local) end date (latest asset)
+             * @description Last update date
              */
-            endDate?: string;
-            /** @description Activity feed enabled */
-            isActivityEnabled: boolean;
-            order?: components["schemas"]["AssetOrder"];
-            contributorCounts?: components["schemas"]["ContributorCountResponseDto"][];
+            updatedAt: string;
         };
-        AlbumUserCreateDto: {
+        AlbumStatisticsResponseDto: {
+            /** @description Number of non-shared albums */
+            notShared: number;
+            /** @description Number of owned albums */
+            owned: number;
+            /** @description Number of shared albums */
+            shared: number;
+        };
+        AlbumUserAddDto: {
+            /**
+             * @description Album user role
+             * @default editor
+             */
+            role: components["schemas"]["AlbumUserRole"];
             /**
              * Format: uuid
              * @description User ID
              */
             userId: string;
+        };
+        AlbumUserCreateDto: {
             role: components["schemas"]["AlbumUserRole"];
-        };
-        CreateAlbumDto: {
-            /** @description Album name */
-            albumName: string;
-            /** @description Album description */
-            description?: string | null;
-            /** @description Album users */
-            albumUsers?: components["schemas"]["AlbumUserCreateDto"][];
-            /** @description Initial asset IDs */
-            assetIds?: string[];
-        };
-        AlbumStatisticsResponseDto: {
-            /** @description Number of owned albums */
-            owned: number;
-            /** @description Number of shared albums */
-            shared: number;
-            /** @description Number of non-shared albums */
-            notShared: number;
-        };
-        UpdateAlbumDto: {
-            /** @description Album name */
-            albumName?: string;
-            /** @description Album description */
-            description?: string | null;
             /**
              * Format: uuid
-             * @description Album thumbnail asset ID
+             * @description User ID
              */
-            albumThumbnailAssetId?: string;
-            /** @description Enable activity feed */
-            isActivityEnabled?: boolean;
-            order?: components["schemas"]["AssetOrder"];
+            userId: string;
         };
-        MapMarkerResponseDto: {
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            id: string;
-            /**
-             * Format: double
-             * @description Latitude
-             */
-            lat: number;
-            /**
-             * Format: double
-             * @description Longitude
-             */
-            lon: number;
-            /** @description City name */
-            city: string | null;
-            /** @description State/Province name */
-            state: string | null;
-            /** @description Country name */
-            country: string | null;
-        };
-        BulkIdsDto: {
-            /** @description IDs to process */
-            ids: string[];
+        AlbumUserResponseDto: {
+            role: components["schemas"]["AlbumUserRole"];
+            user: components["schemas"]["UserResponseDto"];
         };
         /**
-         * @description Error reason
+         * @description Album user role
          * @enum {string}
          */
-        BulkIdErrorReason: "duplicate" | "no_permission" | "not_found" | "unknown" | "validation";
-        BulkIdResponseDto: {
-            /**
-             * Format: uuid
-             * @description ID
-             */
-            id: string;
-            /** @description Whether operation succeeded */
-            success: boolean;
-            error?: components["schemas"]["BulkIdErrorReason"];
-            errorMessage?: string;
-        };
+        AlbumUserRole: "editor" | "owner" | "viewer";
         AlbumsAddAssetsDto: {
             /** @description Album IDs */
             albumIds: string[];
@@ -4658,58 +5254,131 @@ export interface components {
             assetIds: string[];
         };
         AlbumsAddAssetsResponseDto: {
+            error?: components["schemas"]["BulkIdErrorReason"];
             /** @description Operation success */
             success: boolean;
-            error?: components["schemas"]["BulkIdErrorReason"];
         };
-        AlbumUserAddDto: {
+        AlbumsResponse: {
+            defaultAssetOrder: components["schemas"]["AssetOrder"];
+        };
+        /** @description Album preferences */
+        AlbumsUpdate: {
+            defaultAssetOrder?: components["schemas"]["AssetOrder"];
+        };
+        ApiKeyCreateDto: {
+            /** @description API key name */
+            name?: string;
+            /** @description List of permissions */
+            permissions: components["schemas"]["Permission"][];
+        };
+        ApiKeyCreateResponseDto: {
+            apiKey: components["schemas"]["ApiKeyResponseDto"];
+            /**
+             * Format: date-time
+             * @description Creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
             /**
              * Format: uuid
-             * @description User ID
+             * @description API key ID
              */
-            userId: string;
+            id: string;
+            /** @description API key name */
+            name: string;
+            /** @description List of permissions */
+            permissions: components["schemas"]["Permission"][];
+            /** @description API key secret (only shown once) */
+            secret: string;
             /**
-             * @description Album user role
-             * @default editor
+             * Format: date-time
+             * @description Last update date
+             * @example 2024-01-01T00:00:00.000Z
              */
-            role: components["schemas"]["AlbumUserRole"];
+            updatedAt: string;
         };
-        AddUsersDto: {
-            /** @description Album users to add */
-            albumUsers: components["schemas"]["AlbumUserAddDto"][];
+        ApiKeyResponseDto: {
+            /**
+             * Format: date-time
+             * @description Creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description API key ID
+             */
+            id: string;
+            /** @description API key name */
+            name: string;
+            /** @description List of permissions */
+            permissions: components["schemas"]["Permission"][];
+            /**
+             * Format: date-time
+             * @description Last update date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAt: string;
         };
-        UpdateAlbumUserDto: {
-            role: components["schemas"]["AlbumUserRole"];
+        ApiKeyUpdateDto: {
+            /** @description API key name */
+            name?: string;
+            /** @description List of permissions */
+            permissions?: components["schemas"]["Permission"][];
         };
-        AssetStatsResponseDto: {
-            /** @description Number of images */
-            images: number;
-            /** @description Number of videos */
-            videos: number;
-            /** @description Total number of assets */
-            total: number;
+        AppriseNotificationsResponse: {
+            /** @description Whether to receive Apprise notifications for album invites */
+            albumInvite: boolean;
+            /** @description Whether to receive Apprise notifications for album updates */
+            albumUpdate: boolean;
+            /** @description Whether Apprise notifications are enabled */
+            enabled: boolean;
+            /** @description Tag to notify in that configuration */
+            tag: string;
+            /** @description Apprise URLs to notify */
+            urls: string[];
+            /** @description Whether to notify through the Apprise configuration set by the administrator instead of the URLs */
+            useServerConfig: boolean;
         };
-        /**
-         * @description Job name
-         * @enum {string}
-         */
-        AssetJobName: "refresh-faces" | "refresh-metadata" | "regenerate-thumbnail" | "transcode-video";
-        AssetJobsDto: {
-            /** @description Asset IDs */
-            assetIds: string[];
-            name: components["schemas"]["AssetJobName"];
+        AppriseNotificationsUpdate: {
+            /** @description Whether to receive Apprise notifications for album invites */
+            albumInvite?: boolean;
+            /** @description Whether to receive Apprise notifications for album updates */
+            albumUpdate?: boolean;
+            /** @description Whether Apprise notifications are enabled */
+            enabled?: boolean;
+            /** @description Tag to notify in that configuration */
+            tag?: string;
+            /** @description Apprise URLs to notify */
+            urls?: string[];
+            /** @description Whether to notify through the Apprise configuration set by the administrator instead of the URLs */
+            useServerConfig?: boolean;
         };
-        /**
-         * @description Asset visibility
-         * @enum {string}
-         */
-        AssetVisibility: "archive" | "timeline" | "hidden" | "locked";
+        AppriseTagsResponseDto: {
+            /** @description Whether the Apprise configuration set by the administrator can be used */
+            enabled: boolean;
+            /** @description Tags in that configuration */
+            tags: string[];
+        };
+        AssetBulkDeleteDto: {
+            /** @description Force delete even if in use */
+            force?: boolean;
+            /** @description IDs to process */
+            ids: string[];
+        };
         AssetBulkUpdateDto: {
-            /** @description Mark as favorite */
-            isFavorite?: boolean;
-            visibility?: components["schemas"]["AssetVisibility"];
             /** @description Original date and time */
             dateTimeOriginal?: string;
+            /** @description Relative time offset in minutes */
+            dateTimeRelative?: number;
+            /** @description Asset description */
+            description?: string | null;
+            /** @description Duplicate ID */
+            duplicateId?: string | null;
+            /** @description Asset IDs to update */
+            ids: string[];
+            /** @description Mark as favorite */
+            isFavorite?: boolean;
             /**
              * Format: double
              * @description Latitude coordinate
@@ -4722,376 +5391,336 @@ export interface components {
             longitude?: number;
             /** @description Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
             rating?: number | null;
-            /** @description Asset description */
-            description?: string;
-            /** @description Asset IDs to update */
-            ids: string[];
-            /** @description Duplicate ID */
-            duplicateId?: string | null;
-            /** @description Relative time offset in minutes */
-            dateTimeRelative?: number;
             /** @description Time zone (IANA timezone) */
             timeZone?: string;
+            visibility?: components["schemas"]["AssetVisibility"];
         };
-        AssetBulkDeleteDto: {
-            /** @description IDs to process */
-            ids: string[];
-            /** @description Force delete even if in use */
-            force?: boolean;
+        AssetBulkUploadCheckDto: {
+            /** @description Assets to check */
+            assets: components["schemas"]["AssetBulkUploadCheckItem"][];
         };
-        /**
-         * @description Asset type
-         * @enum {string}
-         */
-        AssetTypeEnum: "IMAGE" | "VIDEO" | "AUDIO" | "OTHER";
-        /** @description EXIF response */
-        ExifResponseDto: {
-            /**
-             * @description Camera make
-             * @default null
-             */
-            make: string | null;
-            /**
-             * @description Camera model
-             * @default null
-             */
-            model: string | null;
-            /**
-             * @description Image width in pixels
-             * @default null
-             */
-            exifImageWidth: number | null;
-            /**
-             * @description Image height in pixels
-             * @default null
-             */
-            exifImageHeight: number | null;
-            /**
-             * @description File size in bytes
-             * @default null
-             */
-            fileSizeInByte: number | null;
-            /**
-             * @description Image orientation
-             * @default null
-             */
-            orientation: string | null;
-            /**
-             * Format: date-time
-             * @description Original date/time
-             * @default null
-             */
-            dateTimeOriginal: string | null;
-            /**
-             * Format: date-time
-             * @description Modification date/time
-             * @default null
-             */
-            modifyDate: string | null;
-            /**
-             * @description Time zone
-             * @default null
-             */
-            timeZone: string | null;
-            /**
-             * @description Lens model
-             * @default null
-             */
-            lensModel: string | null;
-            /**
-             * Format: double
-             * @description F-number (aperture)
-             * @default null
-             */
-            fNumber: number | null;
-            /**
-             * Format: double
-             * @description Focal length in mm
-             * @default null
-             */
-            focalLength: number | null;
-            /**
-             * @description ISO sensitivity
-             * @default null
-             */
-            iso: number | null;
-            /**
-             * @description Exposure time
-             * @default null
-             */
-            exposureTime: string | null;
-            /**
-             * Format: double
-             * @description GPS latitude
-             * @default null
-             */
-            latitude: number | null;
-            /**
-             * Format: double
-             * @description GPS longitude
-             * @default null
-             */
-            longitude: number | null;
-            /**
-             * @description City name
-             * @default null
-             */
-            city: string | null;
-            /**
-             * @description State/province name
-             * @default null
-             */
-            state: string | null;
-            /**
-             * @description Country name
-             * @default null
-             */
-            country: string | null;
-            /**
-             * @description Image description
-             * @default null
-             */
-            description: string | null;
-            /**
-             * @description Projection type
-             * @default null
-             */
-            projectionType: string | null;
-            /**
-             * @description Rating
-             * @default null
-             */
-            rating: number | null;
-        };
-        TagResponseDto: {
-            /**
-             * Format: uuid
-             * @description Tag ID
-             */
-            id: string;
-            /** @description Parent tag ID */
-            parentId?: string;
-            /** @description Tag name */
-            name: string;
-            /** @description Tag value (full path) */
-            value: string;
-            /**
-             * Format: date-time
-             * @description Creation date
-             */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description Last update date
-             */
-            updatedAt: string;
-            /** @description Tag color (hex) */
-            color?: string;
-        };
-        PersonResponseDto: {
-            /**
-             * Format: uuid
-             * @description Person ID
-             */
-            id: string;
-            /** @description Person name */
-            name: string;
-            /**
-             * Format: date
-             * @description Person date of birth
-             */
-            birthDate: string | null;
-            /** @description Thumbnail path */
-            thumbnailPath: string;
-            /** @description Is hidden */
-            isHidden: boolean;
-            /**
-             * Format: date-time
-             * @description Last update date
-             */
-            updatedAt?: string;
-            /** @description Is favorite */
-            isFavorite?: boolean;
-            /** @description Person color (hex) */
-            color?: string;
-            otherPeople: components["schemas"]["PersonOtherResponseDto"][];
-            /** @description Users that gave the current user access to this person */
-            sharedBy: components["schemas"]["PeopleUserResponseDto"][];
-            /** @description Users the current user gave access to this person */
-            sharedWith: components["schemas"]["PeopleUserResponseDto"][];
-        };
-        PersonOtherResponseDto: {
-            /** Format: uuid */
-            sharedById: string;
-            name: string;
-            birthDate: string | null;
-            role: components["schemas"]["PersonUserRole"];
-        };
-        /**
-         * @description Levels of access for managing people resources on behalf of another user.
-         * @enum {string}
-         */
-        PersonUserRole: "read" | "write" | "admin";
-        PeopleUserResponseDto: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            id: string;
-            /** @description User name */
-            name: string;
-            /**
-             * Format: email
-             * @description User email
-             */
-            email: string;
-            /** @description Profile image path */
-            profileImagePath: string;
-            avatarColor: components["schemas"]["UserAvatarColor"];
-            /**
-             * Format: date-time
-             * @description Profile change date
-             */
-            profileChangedAt: string;
-            /** @description Access role */
-            role: components["schemas"]["PersonUserRole"];
-        };
-        AssetStackResponseDto: {
-            /**
-             * Format: uuid
-             * @description Stack ID
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Primary asset ID
-             */
-            primaryAssetId: string;
-            /** @description Number of assets in stack */
-            assetCount: number;
-        };
-        AssetResponseDto: {
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            id: string;
-            type: components["schemas"]["AssetTypeEnum"];
-            /** @description Thumbhash for thumbnail generation (base64) also used as the c query param for thumbnail cache busting. */
-            thumbhash: string | null;
-            /** @description Original MIME type */
-            originalMimeType?: string;
-            /**
-             * Format: date-time
-             * @description The local date and time when the photo/video was taken, derived from EXIF metadata. This represents the photographer's local time regardless of timezone, stored as a timezone-agnostic timestamp. Used for timeline grouping by "local" days and months.
-             */
-            localDateTime: string;
-            /** @description Video/gif duration in milliseconds (null for static images) */
-            duration: number | null;
-            /** @description Live photo video ID */
-            livePhotoVideoId?: string | null;
-            /** @description Whether asset has metadata */
-            hasMetadata: boolean;
-            /** @description Asset width */
-            width: number | null;
-            /** @description Asset height */
-            height: number | null;
-            /**
-             * Format: date-time
-             * @description The UTC timestamp when the asset was originally uploaded to Immich.
-             */
-            createdAt: string;
-            /**
-             * Format: uuid
-             * @description Owner user ID
-             */
-            ownerId: string;
-            owner?: components["schemas"]["UserResponseDto"];
-            /**
-             * Format: uuid
-             * @description Library ID
-             */
-            libraryId?: string | null;
-            /** @description Original file path */
-            originalPath: string;
-            /** @description Original file name */
-            originalFileName: string;
-            /**
-             * Format: date-time
-             * @description The actual UTC timestamp when the file was created/captured, preserving timezone information. This is the authoritative timestamp for chronological sorting within timeline groups. Combined with timezone data, this can be used to determine the exact moment the photo was taken.
-             */
-            fileCreatedAt: string;
-            /**
-             * Format: date-time
-             * @description The UTC timestamp when the file was last modified on the filesystem. This reflects the last time the physical file was changed, which may be different from when the photo was originally taken.
-             */
-            fileModifiedAt: string;
-            /**
-             * Format: date-time
-             * @description The UTC timestamp when the asset record was last updated in the database. This is automatically maintained by the database and reflects when any field in the asset was last modified.
-             */
-            updatedAt: string;
-            /** @description Is favorite */
-            isFavorite: boolean;
-            /** @description Is archived */
-            isArchived: boolean;
-            /** @description Is trashed */
-            isTrashed: boolean;
-            /** @description Is offline */
-            isOffline: boolean;
-            visibility: components["schemas"]["AssetVisibility"];
-            exifInfo?: components["schemas"]["ExifResponseDto"];
-            tags?: components["schemas"]["TagResponseDto"][];
-            people?: components["schemas"]["PersonResponseDto"][];
-            /** @description Base64 encoded SHA1 hash */
+        AssetBulkUploadCheckItem: {
+            /** @description Base64 or hex encoded SHA1 hash */
             checksum: string;
-            stack?: components["schemas"]["AssetStackResponseDto"] | null;
+            /** @description Client-side identifier echoed in the response to match results to inputs (e.g. filename) */
+            id: string;
+        };
+        AssetBulkUploadCheckResponseDto: {
+            /** @description Upload check results */
+            results: components["schemas"]["AssetBulkUploadCheckResult"][];
+        };
+        AssetBulkUploadCheckResult: {
+            action: components["schemas"]["AssetUploadAction"];
             /**
              * Format: uuid
-             * @description Duplicate group ID
+             * @description Existing asset ID if duplicate
              */
-            duplicateId?: string | null;
-            /** @description Is resized */
-            resized?: boolean;
-            /** @description Is edited */
-            isEdited: boolean;
+            assetId?: string;
+            /** @description Client-side identifier echoed from the request to match results to inputs */
+            id: string;
+            /** @description Whether existing asset is trashed */
+            isTrashed?: boolean;
+            reason?: components["schemas"]["AssetRejectReason"];
         };
         AssetCopyDto: {
-            /**
-             * Format: uuid
-             * @description Source asset ID
-             */
-            sourceId: string;
-            /**
-             * Format: uuid
-             * @description Target asset ID
-             */
-            targetId: string;
-            /**
-             * @description Copy shared links
-             * @default true
-             */
-            sharedLinks: boolean;
             /**
              * @description Copy album associations
              * @default true
              */
             albums: boolean;
             /**
+             * @description Copy favorite status
+             * @default true
+             */
+            favorite: boolean;
+            /**
+             * @description Copy shared links
+             * @default true
+             */
+            sharedLinks: boolean;
+            /**
              * @description Copy sidecar file
              * @default true
              */
             sidecar: boolean;
+            /**
+             * Format: uuid
+             * @description Source asset ID
+             */
+            sourceId: string;
             /**
              * @description Copy stack association
              * @default true
              */
             stack: boolean;
             /**
-             * @description Copy favorite status
-             * @default true
+             * Format: uuid
+             * @description Target asset ID
              */
-            favorite: boolean;
+            targetId: string;
+        };
+        /**
+         * @description Type of edit action to perform
+         * @enum {string}
+         */
+        AssetEditAction: "crop" | "rotate" | "mirror";
+        AssetEditActionItemDto: {
+            action: components["schemas"]["AssetEditAction"];
+            /** @description List of edit actions to apply (crop, rotate, or mirror) */
+            parameters: components["schemas"]["CropParameters"] | components["schemas"]["RotateParameters"] | components["schemas"]["MirrorParameters"];
+        };
+        AssetEditActionItemResponseDto: {
+            action: components["schemas"]["AssetEditAction"];
+            /**
+             * Format: uuid
+             * @description Asset edit ID
+             */
+            id: string;
+            /** @description List of edit actions to apply (crop, rotate, or mirror) */
+            parameters: components["schemas"]["CropParameters"] | components["schemas"]["RotateParameters"] | components["schemas"]["MirrorParameters"];
+        };
+        AssetEditsCreateDto: {
+            /** @description List of edit actions to apply (crop, rotate, or mirror) */
+            edits: components["schemas"]["AssetEditActionItemDto"][];
+        };
+        AssetEditsResponseDto: {
+            /**
+             * Format: uuid
+             * @description Asset ID these edits belong to
+             */
+            assetId: string;
+            /** @description List of edit actions applied to the asset */
+            edits: components["schemas"]["AssetEditActionItemResponseDto"][];
+        };
+        AssetFaceCreateDto: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /** @description Face bounding box height */
+            height: number;
+            /** @description Image height in pixels */
+            imageHeight: number;
+            /** @description Image width in pixels */
+            imageWidth: number;
+            /**
+             * Format: uuid
+             * @description Person ID
+             */
+            personId: string;
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            userId?: string;
+            /** @description Face bounding box width */
+            width: number;
+            /** @description Face bounding box X coordinate */
+            x: number;
+            /** @description Face bounding box Y coordinate */
+            y: number;
+        };
+        AssetFaceDeleteDto: {
+            /** @description Force delete even if person has other faces */
+            force: boolean;
+        };
+        /** @description Asset face with person */
+        AssetFaceResponseDto: {
+            /** @description Bounding box X1 coordinate */
+            boundingBoxX1: number;
+            /** @description Bounding box X2 coordinate */
+            boundingBoxX2: number;
+            /** @description Bounding box Y1 coordinate */
+            boundingBoxY1: number;
+            /** @description Bounding box Y2 coordinate */
+            boundingBoxY2: number;
+            /**
+             * Format: uuid
+             * @description Face ID
+             */
+            id: string;
+            /** @description Image height in pixels */
+            imageHeight: number;
+            /** @description Image width in pixels */
+            imageWidth: number;
+            person: components["schemas"]["PersonResponseDto"] | null;
+            sourceType?: components["schemas"]["SourceType"];
+        };
+        AssetFaceUpdateDto: {
+            /** @description Face update items */
+            data: components["schemas"]["AssetFaceUpdateItem"][];
+        };
+        AssetFaceUpdateItem: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /**
+             * Format: uuid
+             * @description Person ID
+             */
+            personId: string;
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            userId?: string;
+        };
+        AssetFileResponseDto: {
+            /**
+             * Format: date-time
+             * @description Creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description Asset file ID
+             */
+            id: string;
+            /** @description The file was generated from an edit */
+            isEdited: boolean;
+            /** @description The file is a progressively encoded JPEG */
+            isProgressive: boolean;
+            /** @description The file is transparent */
+            isTransparent: boolean;
+            /** @description File path */
+            path: string;
+            type: components["schemas"]["AssetFileType"];
+            /**
+             * Format: date-time
+             * @description Update date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAt: string;
+        };
+        /**
+         * @description Type of file
+         * @enum {string}
+         */
+        AssetFileType: "fullsize" | "preview" | "thumbnail" | "sidecar" | "encoded_video";
+        /**
+         * @description Error reason if failed
+         * @enum {string}
+         */
+        AssetIdErrorReason: "duplicate" | "no_permission" | "not_found";
+        AssetIdsDto: {
+            /** @description Asset IDs */
+            assetIds: string[];
+        };
+        AssetIdsResponseDto: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            error?: components["schemas"]["AssetIdErrorReason"];
+            /** @description Whether operation succeeded */
+            success: boolean;
+        };
+        /**
+         * @description Job name
+         * @enum {string}
+         */
+        AssetJobName: "refresh-faces" | "refresh-metadata" | "regenerate-thumbnail" | "transcode-video";
+        AssetJobsDto: {
+            /** @description Asset IDs */
+            assetIds: string[];
+            name: components["schemas"]["AssetJobName"];
+        };
+        AssetMediaCreateDto: {
+            /**
+             * Format: binary
+             * @description Asset file data
+             */
+            assetData: string;
+            /** @description Duration in milliseconds (for videos) */
+            duration?: number;
+            /**
+             * Format: date-time
+             * @description File creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            fileCreatedAt: string;
+            /**
+             * Format: date-time
+             * @description File modification date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            fileModifiedAt: string;
+            /** @description Filename */
+            filename?: string;
+            /** @description Mark as favorite */
+            isFavorite?: boolean;
+            /**
+             * Format: uuid
+             * @description Live photo video ID
+             */
+            livePhotoVideoId?: string;
+            /** @description Asset metadata items */
+            metadata?: components["schemas"]["AssetMetadataUpsertItemDto"][];
+            /**
+             * Format: binary
+             * @description Sidecar file data
+             */
+            sidecarData?: string;
+            visibility?: components["schemas"]["AssetVisibility"];
+        };
+        AssetMediaResponseDto: {
+            /**
+             * Format: uuid
+             * @description Asset media ID
+             */
+            id: string;
+            status: components["schemas"]["AssetMediaStatus"];
+        };
+        /**
+         * @description Asset media size
+         * @enum {string}
+         */
+        AssetMediaSize: "fullsize" | "preview" | "thumbnail";
+        /**
+         * @description Upload status
+         * @enum {string}
+         */
+        AssetMediaStatus: "created" | "duplicate";
+        AssetMetadataBulkDeleteDto: {
+            /** @description Metadata items to delete */
+            items: components["schemas"]["AssetMetadataBulkDeleteItemDto"][];
+        };
+        AssetMetadataBulkDeleteItemDto: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /** @description Metadata key */
+            key: string;
+        };
+        AssetMetadataBulkResponseDto: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /** @description Metadata key */
+            key: string;
+            /**
+             * Format: date-time
+             * @description Last update date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAt: string;
+            /** @description Metadata value (object) */
+            value: {
+                [key: string]: unknown;
+            };
+        };
+        AssetMetadataBulkUpsertDto: {
+            /** @description Metadata items to upsert */
+            items: components["schemas"]["AssetMetadataBulkUpsertItemDto"][];
         };
         AssetMetadataBulkUpsertItemDto: {
             /**
@@ -5106,81 +5735,31 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        AssetMetadataBulkUpsertDto: {
-            /** @description Metadata items to upsert */
-            items: components["schemas"]["AssetMetadataBulkUpsertItemDto"][];
-        };
-        AssetMetadataBulkResponseDto: {
-            /** @description Metadata key */
-            key: string;
-            /** @description Metadata value (object) */
-            value: {
-                [key: string]: unknown;
-            };
-            /**
-             * Format: date-time
-             * @description Last update date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAt: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-        };
-        AssetMetadataBulkDeleteItemDto: {
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-            /** @description Metadata key */
-            key: string;
-        };
-        AssetMetadataBulkDeleteDto: {
-            /** @description Metadata items to delete */
-            items: components["schemas"]["AssetMetadataBulkDeleteItemDto"][];
-        };
-        UpdateAssetDto: {
-            /** @description Mark as favorite */
-            isFavorite?: boolean;
-            visibility?: components["schemas"]["AssetVisibility"];
-            /** @description Original date and time */
-            dateTimeOriginal?: string;
-            /**
-             * Format: double
-             * @description Latitude coordinate
-             */
-            latitude?: number;
-            /**
-             * Format: double
-             * @description Longitude coordinate
-             */
-            longitude?: number;
-            /** @description Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
-            rating?: number | null;
-            /** @description Asset description */
-            description?: string;
-            /**
-             * Format: uuid
-             * @description Live photo video ID
-             */
-            livePhotoVideoId?: string | null;
-        };
         AssetMetadataResponseDto: {
             /** @description Metadata key */
             key: string;
-            /** @description Metadata value (object) */
-            value: {
-                [key: string]: unknown;
-            };
             /**
              * Format: date-time
              * @description Last update date
              * @example 2024-01-01T00:00:00.000Z
              */
             updatedAt: string;
+            /** @description Metadata value (object) */
+            value: {
+                [key: string]: unknown;
+            };
+        };
+        AssetMetadataUpsertDto: {
+            /** @description Metadata items to upsert */
+            items: components["schemas"]["AssetMetadataUpsertItemDto"][];
+        };
+        AssetMetadataUpsertItemDto: {
+            /** @description Metadata key */
+            key: string;
+            /** @description Metadata value (object) */
+            value: {
+                [key: string]: unknown;
+            };
         };
         AssetOcrResponseDto: {
             /** Format: uuid */
@@ -5240,431 +5819,262 @@ export interface components {
              */
             y4: number;
         };
-        AssetMetadataUpsertItemDto: {
-            /** @description Metadata key */
-            key: string;
-            /** @description Metadata value (object) */
-            value: {
-                [key: string]: unknown;
-            };
-        };
-        AssetMetadataUpsertDto: {
-            /** @description Metadata items to upsert */
-            items: components["schemas"]["AssetMetadataUpsertItemDto"][];
-        };
-        AssetEditActionItemResponseDto: {
-            action: components["schemas"]["AssetEditAction"];
-            /** @description List of edit actions to apply (crop, rotate, or mirror) */
-            parameters: components["schemas"]["CropParameters"] | components["schemas"]["RotateParameters"] | components["schemas"]["MirrorParameters"];
-            /**
-             * Format: uuid
-             * @description Asset edit ID
-             */
-            id: string;
-        };
         /**
-         * @description Type of edit action to perform
+         * @description Asset sort order
          * @enum {string}
          */
-        AssetEditAction: "crop" | "rotate" | "mirror";
-        CropParameters: {
-            /** @description Top-Left X coordinate of crop */
-            x: number;
-            /** @description Top-Left Y coordinate of crop */
-            y: number;
-            /** @description Width of the crop */
-            width: number;
-            /** @description Height of the crop */
-            height: number;
-        };
-        RotateParameters: {
-            /** @description Rotation angle in degrees */
-            angle: number;
-        };
-        MirrorParameters: {
-            axis: components["schemas"]["MirrorAxis"];
-        };
+        AssetOrder: "asc" | "desc";
         /**
-         * @description Axis to mirror along
+         * @description Asset sorting property
          * @enum {string}
          */
-        MirrorAxis: "horizontal" | "vertical";
-        AssetEditsResponseDto: {
-            /**
-             * Format: uuid
-             * @description Asset ID these edits belong to
-             */
-            assetId: string;
-            /** @description List of edit actions applied to the asset */
-            edits: components["schemas"]["AssetEditActionItemResponseDto"][];
-        };
-        AssetEditActionItemDto: {
-            action: components["schemas"]["AssetEditAction"];
-            /** @description List of edit actions to apply (crop, rotate, or mirror) */
-            parameters: components["schemas"]["CropParameters"] | components["schemas"]["RotateParameters"] | components["schemas"]["MirrorParameters"];
-        };
-        AssetEditsCreateDto: {
-            /** @description List of edit actions to apply (crop, rotate, or mirror) */
-            edits: components["schemas"]["AssetEditActionItemDto"][];
-        };
+        AssetOrderBy: "takenAt" | "createdAt";
         /**
-         * @description Type of file
+         * @description Rejection reason if rejected
          * @enum {string}
          */
-        AssetFileType: "fullsize" | "preview" | "thumbnail" | "sidecar" | "encoded_video";
-        AssetFileResponseDto: {
-            /**
-             * Format: uuid
-             * @description Asset file ID
-             */
-            id: string;
+        AssetRejectReason: "duplicate" | "unsupported-format";
+        AssetResponseDto: {
+            /** @description Base64 encoded SHA1 hash */
+            checksum: string;
             /**
              * Format: date-time
-             * @description Creation date
-             * @example 2024-01-01T00:00:00.000Z
+             * @description The UTC timestamp when the asset was originally uploaded to Immich.
              */
             createdAt: string;
             /**
-             * Format: date-time
-             * @description Update date
-             * @example 2024-01-01T00:00:00.000Z
+             * Format: uuid
+             * @description Duplicate group ID
              */
-            updatedAt: string;
-            type: components["schemas"]["AssetFileType"];
-            /** @description File path */
-            path: string;
-            /** @description The file was generated from an edit */
-            isEdited: boolean;
-            /** @description The file is a progressively encoded JPEG */
-            isProgressive: boolean;
-            /** @description The file is transparent */
-            isTransparent: boolean;
-        };
-        AssetMediaCreateDto: {
+            duplicateId?: string | null;
+            /** @description Video/gif duration in milliseconds (null for static images) */
+            duration: number | null;
+            exifInfo?: components["schemas"]["ExifResponseDto"];
             /**
              * Format: date-time
-             * @description File creation date
-             * @example 2024-01-01T00:00:00.000Z
+             * @description The actual UTC timestamp when the file was created/captured, preserving timezone information. This is the authoritative timestamp for chronological sorting within timeline groups. Combined with timezone data, this can be used to determine the exact moment the photo was taken.
              */
             fileCreatedAt: string;
             /**
              * Format: date-time
-             * @description File modification date
-             * @example 2024-01-01T00:00:00.000Z
+             * @description The UTC timestamp when the file was last modified on the filesystem. This reflects the last time the physical file was changed, which may be different from when the photo was originally taken.
              */
             fileModifiedAt: string;
-            /** @description Duration in milliseconds (for videos) */
-            duration?: number;
-            /** @description Filename */
-            filename?: string;
-            /**
-             * Format: binary
-             * @description Asset file data
-             */
-            assetData?: string;
-            /** @description Mark as favorite */
-            isFavorite?: boolean;
-            visibility?: components["schemas"]["AssetVisibility"];
+            /** @description Whether asset has metadata */
+            hasMetadata: boolean;
+            /** @description Asset height */
+            height: number | null;
             /**
              * Format: uuid
-             * @description Live photo video ID
+             * @description Asset ID
              */
-            livePhotoVideoId?: string;
-            /** @description Asset metadata items */
-            metadata?: components["schemas"]["AssetMetadataUpsertItemDto"][];
+            id: string;
+            /** @description Is archived */
+            isArchived: boolean;
+            /** @description Is edited */
+            isEdited: boolean;
+            /** @description Is favorite */
+            isFavorite: boolean;
+            /** @description Is offline */
+            isOffline: boolean;
+            /** @description Is trashed */
+            isTrashed: boolean;
             /**
-             * Format: binary
-             * @description Sidecar file data
+             * Format: uuid
+             * @description Library ID
              */
-            sidecarData?: string;
+            libraryId?: string | null;
+            /** @description Live photo video ID */
+            livePhotoVideoId?: string | null;
+            /**
+             * Format: date-time
+             * @description The local date and time when the photo/video was taken, derived from EXIF metadata. This represents the photographer's local time regardless of timezone, stored as a timezone-agnostic timestamp. Used for timeline grouping by "local" days and months.
+             */
+            localDateTime: string;
+            /** @description Original file name */
+            originalFileName: string;
+            /** @description Original MIME type */
+            originalMimeType?: string;
+            /** @description Original file path */
+            originalPath: string;
+            owner?: components["schemas"]["UserResponseDto"];
+            /**
+             * Format: uuid
+             * @description Owner user ID
+             */
+            ownerId: string;
+            people?: components["schemas"]["PersonResponseDto"][];
+            stack?: components["schemas"]["AssetStackResponseDto"] | null;
+            tags?: components["schemas"]["TagResponseDto"][];
+            /** @description Thumbhash for thumbnail generation (base64) also used as the c query param for thumbnail cache busting. */
+            thumbhash: string | null;
+            type: components["schemas"]["AssetTypeEnum"];
+            /**
+             * Format: date-time
+             * @description The UTC timestamp when the asset record was last updated in the database. This is automatically maintained by the database and reflects when any field in the asset was last modified.
+             */
+            updatedAt: string;
+            visibility: components["schemas"]["AssetVisibility"];
+            /** @description Asset width */
+            width: number | null;
+        };
+        AssetStackResponseDto: {
+            /** @description Number of assets in stack */
+            assetCount: number;
+            /**
+             * Format: uuid
+             * @description Stack ID
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Primary asset ID
+             */
+            primaryAssetId: string;
+        };
+        AssetStatsResponseDto: {
+            /** @description Number of images */
+            images: number;
+            /** @description Total number of assets */
+            total: number;
+            /** @description Number of videos */
+            videos: number;
         };
         /**
-         * @description Upload status
+         * @description Asset type
          * @enum {string}
          */
-        AssetMediaStatus: "created" | "duplicate";
-        AssetMediaResponseDto: {
-            status: components["schemas"]["AssetMediaStatus"];
-            /**
-             * Format: uuid
-             * @description Asset media ID
-             */
-            id: string;
-        };
-        AssetBulkUploadCheckItem: {
-            /** @description Client-side identifier echoed in the response to match results to inputs (e.g. filename) */
-            id: string;
-            /** @description Base64 or hex encoded SHA1 hash */
-            checksum: string;
-        };
-        AssetBulkUploadCheckDto: {
-            /** @description Assets to check */
-            assets: components["schemas"]["AssetBulkUploadCheckItem"][];
-        };
-        AssetBulkUploadCheckResult: {
-            /** @description Client-side identifier echoed from the request to match results to inputs */
-            id: string;
-            action: components["schemas"]["AssetUploadAction"];
-            reason?: components["schemas"]["AssetRejectReason"];
-            /**
-             * Format: uuid
-             * @description Existing asset ID if duplicate
-             */
-            assetId?: string;
-            /** @description Whether existing asset is trashed */
-            isTrashed?: boolean;
-        };
+        AssetTypeEnum: "IMAGE" | "VIDEO" | "AUDIO" | "OTHER";
         /**
          * @description Upload action
          * @enum {string}
          */
         AssetUploadAction: "accept" | "reject";
         /**
-         * @description Rejection reason if rejected
+         * @description Asset visibility
          * @enum {string}
          */
-        AssetRejectReason: "duplicate" | "unsupported-format";
-        AssetBulkUploadCheckResponseDto: {
-            /** @description Upload check results */
-            results: components["schemas"]["AssetBulkUploadCheckResult"][];
+        AssetVisibility: "archive" | "timeline" | "hidden" | "locked";
+        /**
+         * @description Target audio codec
+         * @enum {string}
+         */
+        AudioCodec: "mp3" | "aac" | "opus" | "pcm_s16le";
+        AuthCodeCreateDto: {
+            /**
+             * Format: sha256_base64url
+             * @description PKCE code challenge (S256, base64url)
+             */
+            codeChallenge: string;
         };
-        LoginCredentialDto: {
+        AuthCodeExchangeDto: {
+            /** @description One-time code */
+            code: string;
             /**
-             * Format: email
-             * @description User email
-             * @example testuser@email.com
+             * Format: base64url
+             * @description PKCE code verifier (base64url)
              */
-            email: string;
-            /**
-             * @description User password
-             * @example password
-             */
-            password: string;
+            codeVerifier: string;
         };
-        LoginResponseDto: {
-            /** @description Access token */
-            accessToken: string;
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            userId: string;
-            /**
-             * Format: email
-             * @description User email
-             */
-            userEmail: string;
-            /** @description User name */
-            name: string;
-            /** @description Profile image path */
-            profileImagePath: string;
-            /** @description Is admin user */
-            isAdmin: boolean;
-            /** @description Should change password */
-            shouldChangePassword: boolean;
-            /** @description Is onboarded */
-            isOnboarded: boolean;
+        AuthCodeResponseDto: {
+            /** @description One-time code */
+            code: string;
         };
-        SignUpDto: {
-            /**
-             * Format: email
-             * @description User email
-             * @example testuser@email.com
-             */
-            email: string;
-            /**
-             * @description User password
-             * @example password
-             */
-            password: string;
-            /**
-             * @description User name
-             * @example Admin
-             */
-            name: string;
+        AuthStatusResponseDto: {
+            /** @description Session expiration date */
+            expiresAt?: string;
+            /** @description Is elevated session */
+            isElevated: boolean;
+            /** @description Has password set */
+            password: boolean;
+            /** @description Has PIN code set */
+            pinCode: boolean;
+            /** @description PIN expiration date */
+            pinExpiresAt?: string;
+        };
+        AvatarUpdate: {
+            color?: components["schemas"]["UserAvatarColor"];
+        };
+        BoolFilter: {
+            eq: boolean;
         };
         /**
-         * @description User status
+         * @description Error reason
          * @enum {string}
          */
-        UserStatus: "active" | "removing" | "deleted";
-        UserLicense: {
-            /** @description License key (format: /^IM(SV|CL)(-[\dA-Za-z]{4}){8}$/) */
-            licenseKey: string;
-            /** @description Activation key */
-            activationKey: string;
-            /**
-             * Format: date-time
-             * @description Activation date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            activatedAt: string;
-        };
-        UserAdminResponseDto: {
+        BulkIdErrorReason: "duplicate" | "no_permission" | "not_found" | "unknown" | "validation";
+        BulkIdResponseDto: {
+            error?: components["schemas"]["BulkIdErrorReason"];
+            errorMessage?: string;
             /**
              * Format: uuid
-             * @description User ID
+             * @description ID
              */
             id: string;
-            /** @description User name */
-            name: string;
-            /**
-             * Format: email
-             * @description User email
-             */
-            email: string;
-            /** @description Profile image path */
-            profileImagePath: string;
-            avatarColor: components["schemas"]["UserAvatarColor"];
-            /**
-             * Format: date-time
-             * @description Profile change date
-             */
-            profileChangedAt: string;
-            /**
-             * Format: uuid
-             * @description Cluster group the user is a member of
-             */
-            clusterGroupId: string;
-            /** @description Storage label */
-            storageLabel: string | null;
-            /** @description Require password change on next login */
-            shouldChangePassword: boolean;
-            /** @description Is admin user */
-            isAdmin: boolean;
-            /**
-             * Format: date-time
-             * @description Creation date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description Deletion date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            deletedAt: string | null;
-            /**
-             * Format: date-time
-             * @description Last update date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAt: string;
-            /** @description OAuth ID */
-            oauthId: string;
-            /** @description Storage quota in bytes */
-            quotaSizeInBytes: number | null;
-            /** @description Storage usage in bytes */
-            quotaUsageInBytes: number | null;
-            status: components["schemas"]["UserStatus"];
-            license: components["schemas"]["UserLicense"] | null;
+            /** @description Whether operation succeeded */
+            success: boolean;
         };
-        ValidateAccessTokenResponseDto: {
-            /** @description Authentication status */
-            authStatus: boolean;
+        BulkIdsDto: {
+            /** @description IDs to process */
+            ids: string[];
+        };
+        /**
+         * @description CQ mode
+         * @enum {string}
+         */
+        CQMode: "auto" | "cqp" | "icq";
+        CalendarHeatmapResponseDto: {
+            /**
+             * @description Start date in UTC
+             * @example 2024-01-01
+             */
+            from: string;
+            series: {
+                /** @description Activity count */
+                count: number;
+                /**
+                 * @description Date in UTC
+                 * @example 2024-01-01
+                 */
+                date: string;
+            }[];
+            /**
+             * @description End date in UTC
+             * @example 2024-12-31
+             */
+            to: string;
+            /** @description Total activity count over the period */
+            totalCount: number;
+        };
+        /**
+         * @description Type of calendar heatmap
+         * @enum {string}
+         */
+        CalendarHeatmapType: "Upload" | "Taken";
+        CastResponse: {
+            /** @description Whether Google Cast is enabled */
+            gCastEnabled: boolean;
+        };
+        CastUpdate: {
+            /** @description Whether Google Cast is enabled */
+            gCastEnabled?: boolean;
         };
         ChangePasswordDto: {
             /**
-             * @description Current password
-             * @example password
+             * @description Invalidate all other sessions
+             * @default false
              */
-            password: string;
+            invalidateSessions: boolean;
             /**
              * @description New password (min 8 characters)
              * @example password
              */
             newPassword: string;
             /**
-             * @description Invalidate all other sessions
-             * @default false
-             */
-            invalidateSessions: boolean;
-        };
-        LogoutResponseDto: {
-            /** @description Logout successful */
-            successful: boolean;
-            /** @description Redirect URI */
-            redirectUri: string;
-        };
-        AuthStatusResponseDto: {
-            /** @description Has PIN code set */
-            pinCode: boolean;
-            /** @description Has password set */
-            password: boolean;
-            /** @description Is elevated session */
-            isElevated: boolean;
-            /** @description Session expiration date */
-            expiresAt?: string;
-            /** @description PIN expiration date */
-            pinExpiresAt?: string;
-        };
-        PinCodeSetupDto: {
-            /**
-             * @description PIN code (4-6 digits)
-             * @example 123456
-             */
-            pinCode: string;
-        };
-        PinCodeChangeDto: {
-            /**
-             * @description New PIN code (4-6 digits)
-             * @example 123456
-             */
-            pinCode?: string;
-            /**
-             * @description User password (required if PIN code is not provided)
+             * @description Current password
              * @example password
              */
-            password?: string;
-            /** @description New PIN code (4-6 digits) */
-            newPinCode: string;
-        };
-        PinCodeResetDto: {
-            /**
-             * @description New PIN code (4-6 digits)
-             * @example 123456
-             */
-            pinCode?: string;
-            /**
-             * @description User password (required if PIN code is not provided)
-             * @example password
-             */
-            password?: string;
-        };
-        SessionUnlockDto: {
-            /**
-             * @description New PIN code (4-6 digits)
-             * @example 123456
-             */
-            pinCode?: string;
-            /**
-             * @description User password (required if PIN code is not provided)
-             * @example password
-             */
-            password?: string;
-        };
-        ClusterGroupRequestResponseDto: {
-            /**
-             * Format: uuid
-             * @description Request ID
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Cluster group the user is invited to join
-             */
-            clusterGroupId: string;
-            /**
-             * Format: uuid
-             * @description User the request was created for
-             */
-            userId: string;
-            /**
-             * Format: date-time
-             * @description Creation date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string;
+            password: string;
         };
         ClusterGroupRequestCreateDto: {
             /**
@@ -5673,670 +6083,106 @@ export interface components {
              */
             userId: string;
         };
-        UserConfigFFmpegDto: {
-            realtime: components["schemas"]["UserConfigFFmpegRealtimeDto"];
-        };
-        UserConfigFFmpegRealtimeDto: {
-            /** @description Enable real-time HLS transcoding (alpha) */
-            enabled: boolean;
-            /** @description Video codecs to use for real-time HLS transcoding */
-            videoCodecs: components["schemas"]["VideoCodec"][];
-            /** @description Resolutions to use for real-time HLS transcoding */
-            resolutions: components["schemas"]["HlsVideoResolution"][];
-        };
-        /**
-         * @description Target video codec
-         * @enum {string}
-         */
-        VideoCodec: "h264" | "hevc" | "vp9" | "av1";
-        /**
-         * @description HLS video resolution
-         * @enum {integer}
-         */
-        HlsVideoResolution: 480 | 720 | 1080 | 1440 | 2160;
-        UserConfigMachineLearningDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            clip: components["schemas"]["UserConfigClipDto"];
-            duplicateDetection: components["schemas"]["UserConfigDuplicateDetectionDto"];
-            facialRecognition: components["schemas"]["UserConfigFacialRecognitionDto"];
-            ocr: components["schemas"]["UserConfigOcrDto"];
-        };
-        UserConfigClipDto: {
-            /** @description Whether the task is enabled */
-            enabled: boolean;
-        };
-        UserConfigDuplicateDetectionDto: {
-            /** @description Whether the task is enabled */
-            enabled: boolean;
-        };
-        UserConfigFacialRecognitionDto: {
-            /** @description Whether the task is enabled */
-            enabled: boolean;
-            /** @description Minimum number of faces required for recognition */
-            minFaces: number;
-        };
-        UserConfigOcrDto: {
-            /** @description Whether the task is enabled */
-            enabled: boolean;
-        };
-        UserConfigMapDto: {
-            /** @description Enabled */
-            enabled: boolean;
+        ClusterGroupRequestResponseDto: {
             /**
-             * Format: uri
-             * @description Light map style URL
+             * Format: uuid
+             * @description Cluster group the user is invited to join
              */
-            lightStyle: string;
+            clusterGroupId: string;
             /**
-             * Format: uri
-             * @description Dark map style URL
+             * Format: date-time
+             * @description Creation date
+             * @example 2024-01-01T00:00:00.000Z
              */
-            darkStyle: string;
-        };
-        UserConfigReverseGeocodingDto: {
-            /** @description Enabled */
-            enabled: boolean;
-        };
-        UserConfigOAuthDto: {
-            /** @description Auto launch */
-            autoLaunch: boolean;
-            /** @description Button text */
-            buttonText: string;
-            /** @description Enabled */
-            enabled: boolean;
+            createdAt: string;
             /**
-             * @description Account management URL
-             * @default
+             * Format: uuid
+             * @description Request ID
              */
-            accountManagementUrl: string;
-        };
-        UserConfigPasskeyDto: {
-            /** @description Enabled */
-            enabled: boolean;
-        };
-        UserConfigPasswordLoginDto: {
-            /** @description Enabled */
-            enabled: boolean;
-        };
-        UserConfigImageDto: {
-            thumbnail: components["schemas"]["UserConfigGeneratedImageDto"];
-            preview: components["schemas"]["UserConfigGeneratedImageDto"];
-            fullsize: components["schemas"]["UserConfigGeneratedFullsizeImageDto"];
-        };
-        UserConfigGeneratedImageDto: {
-            /** @description Size */
-            size: number;
-        };
-        UserConfigGeneratedFullsizeImageDto: {
-            /** @description Enabled */
-            enabled: boolean;
-        };
-        UserConfigTrashDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /** @description Days */
-            days: number;
-        };
-        UserConfigNotificationsDto: {
-            smtp: components["schemas"]["UserConfigSmtpDto"];
-        };
-        UserConfigSmtpDto: {
-            /** @description Whether SMTP email notifications are enabled */
-            enabled: boolean;
-        };
-        UserConfigServerDto: {
-            /** @description External domain */
-            externalDomain: string;
-            /** @description Login page message */
-            loginPageMessage: string;
-            /** @description Public users */
-            publicUsers: boolean;
-        };
-        UserConfigUserDto: {
-            /** @description Delete delay */
-            deleteDelay: number;
-        };
-        /** @description Configuration properties that are visible to a logged user */
-        UserConfigDto: {
-            ffmpeg: components["schemas"]["UserConfigFFmpegDto"];
-            machineLearning: components["schemas"]["UserConfigMachineLearningDto"];
-            map: components["schemas"]["UserConfigMapDto"];
-            reverseGeocoding: components["schemas"]["UserConfigReverseGeocodingDto"];
-            oauth: components["schemas"]["UserConfigOAuthDto"];
-            passkey: components["schemas"]["UserConfigPasskeyDto"];
-            passwordLogin: components["schemas"]["UserConfigPasswordLoginDto"];
-            image: components["schemas"]["UserConfigImageDto"];
-            trash: components["schemas"]["UserConfigTrashDto"];
-            notifications: components["schemas"]["UserConfigNotificationsDto"];
-            server: components["schemas"]["UserConfigServerDto"];
-            user: components["schemas"]["UserConfigUserDto"];
-        };
-        AdminConfigBackupsDto: {
-            /** @description Whether the backups feature is enabled */
-            beta?: boolean;
-            database: components["schemas"]["AdminConfigDatabaseBackupDto"];
-        };
-        AdminConfigDatabaseBackupDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /** @description Cron expression */
-            cronExpression: string;
-            /** @description Keep last amount */
-            keepLastAmount: number;
-        };
-        AdminConfigFFmpegDto: {
-            /** @description CRF */
-            crf: number;
-            /** @description Threads */
-            threads: number;
-            /** @description Preset */
-            preset: string;
-            targetVideoCodec: components["schemas"]["VideoCodec"];
-            /** @description Accepted video codecs */
-            acceptedVideoCodecs: components["schemas"]["VideoCodec"][];
-            targetAudioCodec: components["schemas"]["AudioCodec"];
-            /** @description Accepted audio codecs */
-            acceptedAudioCodecs: components["schemas"]["AudioCodec"][];
-            /** @description Accepted containers */
-            acceptedContainers: components["schemas"]["VideoContainer"][];
-            /** @description Target resolution */
-            targetResolution: string;
-            /** @description Max bitrate */
-            maxBitrate: string;
-            /** @description B-frames */
-            bframes: number;
-            /** @description References */
-            refs: number;
-            /** @description GOP size */
-            gopSize: number;
-            /** @description Temporal AQ */
-            temporalAQ: boolean;
-            cqMode: components["schemas"]["CQMode"];
-            /** @description Two pass */
-            twoPass: boolean;
-            /** @description Preferred hardware device */
-            preferredHwDevice: string;
-            transcode: components["schemas"]["TranscodePolicy"];
-            accel: components["schemas"]["TranscodeHWAccel"];
-            /** @description Accelerated decode */
-            accelDecode: boolean;
-            tonemap: components["schemas"]["ToneMapping"];
-            realtime: components["schemas"]["AdminConfigFFmpegRealtimeDto"];
-        };
-        /**
-         * @description Target audio codec
-         * @enum {string}
-         */
-        AudioCodec: "mp3" | "aac" | "opus" | "pcm_s16le";
-        /**
-         * @description Accepted video containers
-         * @enum {string}
-         */
-        VideoContainer: "mov" | "mp4" | "ogg" | "webm";
-        /**
-         * @description CQ mode
-         * @enum {string}
-         */
-        CQMode: "auto" | "cqp" | "icq";
-        /**
-         * @description Transcode policy
-         * @enum {string}
-         */
-        TranscodePolicy: "all" | "optimal" | "bitrate" | "required" | "disabled";
-        /**
-         * @description Transcode hardware acceleration
-         * @enum {string}
-         */
-        TranscodeHWAccel: "nvenc" | "qsv" | "vaapi" | "rkmpp" | "disabled";
-        /**
-         * @description Tone mapping
-         * @enum {string}
-         */
-        ToneMapping: "hable" | "mobius" | "reinhard" | "disabled";
-        AdminConfigFFmpegRealtimeDto: {
-            /** @description Enable real-time HLS transcoding (alpha) */
-            enabled: boolean;
-            /** @description Video codecs to use for real-time HLS transcoding */
-            videoCodecs: components["schemas"]["VideoCodec"][];
-            /** @description Resolutions to use for real-time HLS transcoding */
-            resolutions: components["schemas"]["HlsVideoResolution"][];
-        };
-        /** @description Integrity checks config */
-        AdminConfigIntegrityChecksDto: {
-            missingFiles: components["schemas"]["AdminConfigIntegrityJobDto"];
-            untrackedFiles: components["schemas"]["AdminConfigIntegrityJobDto"];
-            checksumFiles: components["schemas"]["AdminConfigIntegrityChecksumJobDto"];
-        };
-        /** @description Integrity job config */
-        AdminConfigIntegrityJobDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /** @description Cron expression for when the integrity check should run */
-            cronExpression: string;
-        };
-        /** @description Integrity checksum job config */
-        AdminConfigIntegrityChecksumJobDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /** @description Cron expression for when the integrity check should run */
-            cronExpression: string;
-            /** @description How long the integrity checksum job may run for */
-            timeLimit: number;
+            id: string;
             /**
-             * Format: double
-             * @description Percentage limit of the integrity checksum job
+             * Format: uuid
+             * @description User the request was created for
              */
-            percentageLimit: number;
-        };
-        AdminConfigJobDto: {
-            thumbnailGeneration: components["schemas"]["AdminConfigJobSettingsDto"];
-            metadataExtraction: components["schemas"]["AdminConfigJobSettingsDto"];
-            videoConversion: components["schemas"]["AdminConfigJobSettingsDto"];
-            faceDetection: components["schemas"]["AdminConfigJobSettingsDto"];
-            smartSearch: components["schemas"]["AdminConfigJobSettingsDto"];
-            backgroundTask: components["schemas"]["AdminConfigJobSettingsDto"];
-            migration: components["schemas"]["AdminConfigJobSettingsDto"];
-            search: components["schemas"]["AdminConfigJobSettingsDto"];
-            sidecar: components["schemas"]["AdminConfigJobSettingsDto"];
-            library: components["schemas"]["AdminConfigJobSettingsDto"];
-            notifications: components["schemas"]["AdminConfigJobSettingsDto"];
-            ocr: components["schemas"]["AdminConfigJobSettingsDto"];
-            workflow: components["schemas"]["AdminConfigJobSettingsDto"];
-            editor: components["schemas"]["AdminConfigJobSettingsDto"];
-            integrityCheck: components["schemas"]["AdminConfigJobSettingsDto"];
-        };
-        AdminConfigJobSettingsDto: {
-            /** @description Concurrency */
-            concurrency: number;
-        };
-        AdminConfigLoggingDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            level: components["schemas"]["LogLevel"];
-        };
-        /**
-         * @description Log level
-         * @enum {string}
-         */
-        LogLevel: "verbose" | "debug" | "log" | "warn" | "error" | "fatal";
-        AdminConfigMachineLearningDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /** @description ML service URLs */
-            urls: string[];
-            availabilityChecks: components["schemas"]["AdminConfigMachineLearningAvailabilityChecksDto"];
-            clip: components["schemas"]["AdminConfigClipDto"];
-            duplicateDetection: components["schemas"]["AdminConfigDuplicateDetectionDto"];
-            facialRecognition: components["schemas"]["AdminConfigFacialRecognitionDto"];
-            ocr: components["schemas"]["AdminConfigOcrDto"];
-        };
-        AdminConfigMachineLearningAvailabilityChecksDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            timeout: number;
-            interval: number;
-        };
-        AdminConfigClipDto: {
-            /** @description Whether the task is enabled */
-            enabled: boolean;
-            /** @description Name of the model to use */
-            modelName: string;
-        };
-        AdminConfigDuplicateDetectionDto: {
-            /** @description Whether the task is enabled */
-            enabled: boolean;
-            /**
-             * Format: double
-             * @description Maximum distance threshold for duplicate detection
-             */
-            maxDistance: number;
-        };
-        AdminConfigFacialRecognitionDto: {
-            /** @description Whether the task is enabled */
-            enabled: boolean;
-            /** @description Name of the model to use */
-            modelName: string;
-            /**
-             * Format: double
-             * @description Minimum confidence score for face detection
-             */
-            minScore: number;
-            /**
-             * Format: double
-             * @description Maximum distance threshold for face recognition
-             */
-            maxDistance: number;
-            /** @description Minimum number of faces required for recognition */
-            minFaces: number;
-        };
-        AdminConfigOcrDto: {
-            /** @description Whether the task is enabled */
-            enabled: boolean;
-            /** @description Name of the model to use */
-            modelName: string;
-            /** @description Maximum resolution for OCR processing */
-            maxResolution: number;
-            /**
-             * Format: double
-             * @description Minimum confidence score for text detection
-             */
-            minDetectionScore: number;
-            /**
-             * Format: double
-             * @description Minimum confidence score for text recognition
-             */
-            minRecognitionScore: number;
-        };
-        AdminConfigMapDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /**
-             * Format: uri
-             * @description Light map style URL
-             */
-            lightStyle: string;
-            /**
-             * Format: uri
-             * @description Dark map style URL
-             */
-            darkStyle: string;
-        };
-        AdminConfigReverseGeocodingDto: {
-            /** @description Enabled */
-            enabled: boolean;
-        };
-        AdminConfigMetadataDto: {
-            faces: components["schemas"]["AdminConfigFacesDto"];
-        };
-        AdminConfigFacesDto: {
-            /** @description Import */
-            import: boolean;
-        };
-        AdminConfigOAuthDto: {
-            /** @description Auto launch */
-            autoLaunch: boolean;
-            /** @description Auto register */
-            autoRegister: boolean;
-            /** @description Button text */
-            buttonText: string;
-            /** @description Client ID */
-            clientId: string;
-            /** @description Client secret */
-            clientSecret: string;
-            tokenEndpointAuthMethod: components["schemas"]["OAuthTokenEndpointAuthMethod"];
-            /** @description Timeout */
-            timeout: number;
-            /** @description Allow insecure requests */
-            allowInsecureRequests: boolean;
-            /** @description Default storage quota */
-            defaultStorageQuota: number | null;
-            /** @description Enabled */
-            enabled: boolean;
-            /** @description Issuer URL */
-            issuerUrl: string;
-            /**
-             * @description Account management URL
-             * @default
-             */
-            accountManagementUrl: string;
-            /** @description Scope */
-            scope: string;
-            /** @description OAuth prompt parameter (e.g. select_account, login, consent) */
-            prompt: string;
-            /** @description End session endpoint */
-            endSessionEndpoint: string;
-            /** @description Signing algorithm */
-            signingAlgorithm: string;
-            /** @description Profile signing algorithm */
-            profileSigningAlgorithm: string;
-            /** @description Storage label claim */
-            storageLabelClaim: string;
-            /** @description Storage quota claim */
-            storageQuotaClaim: string;
-            /** @description Role claim */
-            roleClaim: string;
-            /** @description Mobile override enabled */
-            mobileOverrideEnabled: boolean;
-            /** @description Mobile redirect URI (set to empty string to disable) */
-            mobileRedirectUri: string;
-        };
-        /**
-         * @description OAuth token endpoint auth method
-         * @enum {string}
-         */
-        OAuthTokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic";
-        AdminConfigPasskeyDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /**
-             * Format: uri
-             * @description Passkey domain
-             */
-            domain: string | null;
-            /** @description Additional domains */
-            additionalDomains: string[];
-        };
-        AdminConfigPasswordLoginDto: {
-            /** @description Enabled */
-            enabled: boolean;
-        };
-        AdminConfigStorageTemplateDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /** @description Hash verification enabled */
-            hashVerificationEnabled: boolean;
-            /** @description Template */
-            template: string;
-        };
-        AdminConfigImageDto: {
-            thumbnail: components["schemas"]["AdminConfigGeneratedImageDto"];
-            preview: components["schemas"]["AdminConfigGeneratedImageDto"];
-            fullsize: components["schemas"]["AdminConfigGeneratedFullsizeImageDto"];
-            colorspace: components["schemas"]["Colorspace"];
-            /** @description Extract embedded */
-            extractEmbedded: boolean;
-        };
-        AdminConfigGeneratedImageDto: {
-            format: components["schemas"]["ImageFormat"];
-            /** @description Quality */
-            quality: number;
-            /** @description Size */
-            size: number;
-            /** @description Progressive */
-            progressive?: boolean;
-        };
-        /**
-         * @description Image format
-         * @enum {string}
-         */
-        ImageFormat: "jpeg" | "jxl" | "webp";
-        AdminConfigGeneratedFullsizeImageDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            format: components["schemas"]["ImageFormat"];
-            /** @description Quality */
-            quality: number;
-            /** @description Progressive */
-            progressive?: boolean;
+            userId: string;
         };
         /**
          * @description Colorspace
          * @enum {string}
          */
         Colorspace: "srgb" | "p3";
-        AdminConfigNewVersionCheckDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            channel: components["schemas"]["ReleaseChannel"];
-        };
         /**
-         * @description Release channel
+         * @description Where a configuration value comes from
          * @enum {string}
          */
-        ReleaseChannel: "stable" | "releaseCandidate";
-        AdminConfigNightlyTasksDto: {
-            /** @description Start time (HH:MM) */
-            startTime: string;
-            /** @description Database cleanup */
-            databaseCleanup: boolean;
-            /** @description Missing thumbnails */
-            missingThumbnails: boolean;
-            /** @description Cluster new faces */
-            clusterNewFaces: boolean;
-            /** @description Generate memories */
-            generateMemories: boolean;
-            /** @description Sync quota usage */
-            syncQuotaUsage: boolean;
-        };
-        AdminConfigTrashDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /** @description Days */
-            days: number;
-        };
-        AdminConfigThemeDto: {
-            /** @description Custom CSS for theming */
-            customCss: string;
-        };
-        AdminConfigLibraryDto: {
-            scan: components["schemas"]["AdminConfigLibraryScanDto"];
-            watch: components["schemas"]["AdminConfigLibraryWatchDto"];
-        };
-        AdminConfigLibraryScanDto: {
-            /** @description Enabled */
-            enabled: boolean;
-            /** @description Cron expression */
-            cronExpression: string;
-        };
-        AdminConfigLibraryWatchDto: {
-            /** @description Enabled */
-            enabled: boolean;
-        };
-        AdminConfigNotificationsDto: {
-            smtp: components["schemas"]["AdminConfigSmtpDto"];
-        };
-        AdminConfigSmtpDto: {
-            /** @description Whether SMTP email notifications are enabled */
-            enabled: boolean;
-            /** @description Email address to send from */
-            from: string;
-            /** @description Email address for replies */
-            replyTo: string;
-            transport: components["schemas"]["AdminConfigSmtpTransportDto"];
-        };
-        AdminConfigSmtpTransportDto: {
-            /** @description Whether to ignore SSL certificate errors */
-            ignoreCert: boolean;
-            /** @description SMTP server hostname */
-            host: string;
-            /** @description SMTP server port */
-            port: number;
-            /** @description Whether to use secure connection (TLS/SSL) */
-            secure: boolean;
-            /** @description SMTP username */
-            username: string;
-            /** @description SMTP password */
-            password: string;
-        };
-        AdminConfigTemplatesDto: {
-            email: components["schemas"]["AdminConfigTemplateEmailsDto"];
-        };
-        AdminConfigTemplateEmailsDto: {
-            /** @description Welcome template */
-            welcomeTemplate: string;
-            /** @description Album invite template */
-            albumInviteTemplate: string;
-            /** @description Album update template */
-            albumUpdateTemplate: string;
-        };
-        AdminConfigServerDto: {
-            /** @description External domain */
-            externalDomain: string;
-            /** @description Login page message */
-            loginPageMessage: string;
-            /** @description Public users */
-            publicUsers: boolean;
-        };
-        AdminConfigUserDto: {
-            /** @description Delete delay */
-            deleteDelay: number;
-        };
-        /** @description Configuration properties that are visible to the admin */
-        AdminConfigDto: {
-            backup: components["schemas"]["AdminConfigBackupsDto"];
-            ffmpeg: components["schemas"]["AdminConfigFFmpegDto"];
-            integrityChecks: components["schemas"]["AdminConfigIntegrityChecksDto"];
-            job: components["schemas"]["AdminConfigJobDto"];
-            logging: components["schemas"]["AdminConfigLoggingDto"];
-            machineLearning: components["schemas"]["AdminConfigMachineLearningDto"];
-            map: components["schemas"]["AdminConfigMapDto"];
-            reverseGeocoding: components["schemas"]["AdminConfigReverseGeocodingDto"];
-            metadata: components["schemas"]["AdminConfigMetadataDto"];
-            oauth: components["schemas"]["AdminConfigOAuthDto"];
-            passkey: components["schemas"]["AdminConfigPasskeyDto"];
-            passwordLogin: components["schemas"]["AdminConfigPasswordLoginDto"];
-            storageTemplate: components["schemas"]["AdminConfigStorageTemplateDto"];
-            image: components["schemas"]["AdminConfigImageDto"];
-            newVersionCheck: components["schemas"]["AdminConfigNewVersionCheckDto"];
-            nightlyTasks: components["schemas"]["AdminConfigNightlyTasksDto"];
-            trash: components["schemas"]["AdminConfigTrashDto"];
-            theme: components["schemas"]["AdminConfigThemeDto"];
-            library: components["schemas"]["AdminConfigLibraryDto"];
-            notifications: components["schemas"]["AdminConfigNotificationsDto"];
-            templates: components["schemas"]["AdminConfigTemplatesDto"];
-            server: components["schemas"]["AdminConfigServerDto"];
-            user: components["schemas"]["AdminConfigUserDto"];
-        };
-        PublicConfigFFmpegDto: {
-            realtime: components["schemas"]["PublicConfigFFmpegRealtimeDto"];
-        };
-        PublicConfigFFmpegRealtimeDto: {
-            /** @description Enable real-time HLS transcoding (alpha) */
-            enabled: boolean;
-        };
-        PublicConfigMapDto: {
-            /** @description Enabled */
-            enabled: boolean;
+        ConfigSource: "default" | "database" | "file" | "env";
+        ContributorCountResponseDto: {
+            /** @description Number of assets contributed */
+            assetCount: number;
             /**
-             * Format: uri
-             * @description Light map style URL
+             * Format: uuid
+             * @description User ID
              */
-            lightStyle: string;
+            userId: string;
+        };
+        CreateAlbumDto: {
+            /** @description Album name */
+            albumName: string;
+            /** @description Album users */
+            albumUsers?: components["schemas"]["AlbumUserCreateDto"][];
+            /** @description Initial asset IDs */
+            assetIds?: string[];
+            /** @description Album description */
+            description?: string | null;
+        };
+        CreateLibraryDto: {
+            /** @description Exclusion patterns (max 128) */
+            exclusionPatterns?: string[];
+            /** @description Import paths (max 128) */
+            importPaths?: string[];
+            /** @description Library name */
+            name?: string;
             /**
-             * Format: uri
-             * @description Dark map style URL
+             * Format: uuid
+             * @description Owner user ID
              */
-            darkStyle: string;
+            ownerId: string;
         };
-        PublicConfigOAuthDto: {
-            /** @description Auto launch */
-            autoLaunch: boolean;
-            /** @description Button text */
-            buttonText: string;
-            /** @description Enabled */
-            enabled: boolean;
+        CreateProfileImageDto: {
+            /**
+             * Format: binary
+             * @description Profile image file
+             */
+            file: string;
         };
-        PublicConfigPasskeyDto: {
-            /** @description Enabled */
-            enabled: boolean;
+        CreateProfileImageResponseDto: {
+            /**
+             * Format: date-time
+             * @description Profile image change date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            profileChangedAt: string;
+            /** @description Profile image file path */
+            profileImagePath: string;
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            userId: string;
         };
-        PublicConfigPasswordLoginDto: {
-            /** @description Enabled */
-            enabled: boolean;
+        CropParameters: {
+            /** @description Height of the crop */
+            height: number;
+            /** @description Width of the crop */
+            width: number;
+            /** @description Top-Left X coordinate of crop */
+            x: number;
+            /** @description Top-Left Y coordinate of crop */
+            y: number;
         };
-        PublicConfigServerDto: {
-            /** @description Login page message */
-            loginPageMessage: string;
-        };
-        /** @description Configuration properties that are visible to everyone */
-        PublicConfigDto: {
-            ffmpeg: components["schemas"]["PublicConfigFFmpegDto"];
-            map: components["schemas"]["PublicConfigMapDto"];
-            oauth: components["schemas"]["PublicConfigOAuthDto"];
-            passkey: components["schemas"]["PublicConfigPasskeyDto"];
-            passwordLogin: components["schemas"]["PublicConfigPasswordLoginDto"];
-            server: components["schemas"]["PublicConfigServerDto"];
+        DatabaseBackupDeleteDto: {
+            /** @description Backup filenames to delete */
+            backups: string[];
         };
         DatabaseBackupDto: {
             /** @description Backup filename */
@@ -6350,10 +6196,6 @@ export interface components {
             /** @description List of backups */
             backups: components["schemas"]["DatabaseBackupDto"][];
         };
-        DatabaseBackupDeleteDto: {
-            /** @description Backup filenames to delete */
-            backups: string[];
-        };
         DatabaseBackupUploadDto: {
             /**
              * Format: binary
@@ -6361,52 +6203,121 @@ export interface components {
              */
             file?: string;
         };
+        DateFilter: {
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            eq?: string;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            gt?: string;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            gte?: string;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            lt?: string;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            lte?: string;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            ne?: string;
+        };
+        DateFilterNullable: {
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            eq?: string | null;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            gt?: string;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            gte?: string;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            lt?: string;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            lte?: string;
+            /**
+             * Format: date-time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            ne?: string | null;
+        };
+        DownloadArchiveDto: {
+            /** @description The name of the archive to download, without extension */
+            archiveName?: string;
+            /** @description Asset IDs */
+            assetIds: string[];
+            /** @description Download edited asset if available */
+            edited?: boolean;
+        };
+        DownloadArchiveInfo: {
+            /** @description Asset IDs in this archive */
+            assetIds: string[];
+            /** @description Archive size in bytes */
+            size: number;
+        };
         DownloadInfoDto: {
-            /** @description Asset IDs to download */
-            assetIds?: string[];
             /**
              * Format: uuid
              * @description Album ID to download
              */
             albumId?: string;
+            /** @description Archive size limit in bytes */
+            archiveSize?: number;
+            /** @description Asset IDs to download */
+            assetIds?: string[];
             /**
              * Format: uuid
              * @description User ID to download assets from
              */
             userId?: string;
-            /** @description Archive size limit in bytes */
-            archiveSize?: number;
         };
-        DownloadArchiveInfo: {
-            /** @description Archive size in bytes */
-            size: number;
-            /** @description Asset IDs in this archive */
-            assetIds: string[];
+        DownloadResponse: {
+            /** @description Maximum archive size in bytes */
+            archiveSize: number;
+            /** @description Whether to include embedded videos in downloads */
+            includeEmbeddedVideos: boolean;
         };
         DownloadResponseDto: {
-            /** @description Total size in bytes */
-            totalSize: number;
             /** @description Archive information */
             archives: components["schemas"]["DownloadArchiveInfo"][];
+            /** @description Total size in bytes */
+            totalSize: number;
         };
-        DownloadArchiveDto: {
-            /** @description Asset IDs */
-            assetIds: string[];
-            /** @description Download edited asset if available */
-            edited?: boolean;
-            /** @description The name of the archive to download, without extension */
-            archiveName?: string;
+        DownloadUpdate: {
+            /** @description Maximum archive size in bytes */
+            archiveSize?: number;
+            /** @description Whether to include embedded videos in downloads */
+            includeEmbeddedVideos?: boolean;
         };
-        DuplicateResponseDto: {
-            /**
-             * Format: uuid
-             * @description Duplicate group ID
-             */
-            duplicateId: string;
-            /** @description Duplicate assets */
-            assets: components["schemas"]["AssetResponseDto"][];
-            /** @description Suggested asset IDs to keep based on file size and EXIF data */
-            suggestedKeepAssetIds: string[];
+        DuplicateResolveDto: {
+            /** @description List of duplicate groups to resolve */
+            groups: components["schemas"]["DuplicateResolveGroupDto"][];
         };
         DuplicateResolveGroupDto: {
             /** Format: uuid */
@@ -6416,65 +6327,168 @@ export interface components {
             /** @description Asset IDs to trash or delete */
             trashAssetIds: string[];
         };
-        DuplicateResolveDto: {
-            /** @description List of duplicate groups to resolve */
-            groups: components["schemas"]["DuplicateResolveGroupDto"][];
+        DuplicateResponseDto: {
+            /** @description Duplicate assets */
+            assets: components["schemas"]["AssetResponseDto"][];
+            /**
+             * Format: uuid
+             * @description Duplicate group ID
+             */
+            duplicateId: string;
+            /** @description Suggested asset IDs to keep based on file size and EXIF data */
+            suggestedKeepAssetIds: string[];
         };
-        AssetFaceCreateDto: {
-            /**
-             * Format: uuid
-             * @description Person ID
-             */
-            personId: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            userId?: string;
-            /** @description Image width in pixels */
-            imageWidth: number;
-            /** @description Image height in pixels */
-            imageHeight: number;
-            /** @description Face bounding box X coordinate */
-            x: number;
-            /** @description Face bounding box Y coordinate */
-            y: number;
-            /** @description Face bounding box width */
-            width: number;
-            /** @description Face bounding box height */
-            height: number;
+        EmailNotificationsResponse: {
+            /** @description Whether to receive email notifications for album invites */
+            albumInvite: boolean;
+            /** @description Whether to receive email notifications for album updates */
+            albumUpdate: boolean;
+            /** @description Whether email notifications are enabled */
+            enabled: boolean;
+        };
+        EmailNotificationsUpdate: {
+            /** @description Whether to receive email notifications for album invites */
+            albumInvite?: boolean;
+            /** @description Whether to receive email notifications for album updates */
+            albumUpdate?: boolean;
+            /** @description Whether email notifications are enabled */
+            enabled?: boolean;
         };
         /**
-         * @description Face detection source type
+         * @description Email template name
          * @enum {string}
          */
-        SourceType: "machine-learning" | "exif" | "manual";
-        /** @description Asset face with person */
-        AssetFaceResponseDto: {
+        EmailTemplate: "test" | "welcome" | "reset-password" | "album-invite" | "album-update";
+        EnumFilterAssetType: {
+            eq?: components["schemas"]["AssetTypeEnum"];
+            in?: components["schemas"]["AssetTypeEnum"][];
+            ne?: components["schemas"]["AssetTypeEnum"];
+            notIn?: components["schemas"]["AssetTypeEnum"][];
+        };
+        EnumFilterAssetVisibility: {
+            eq?: components["schemas"]["AssetVisibility"];
+            in?: components["schemas"]["AssetVisibility"][];
+            ne?: components["schemas"]["AssetVisibility"];
+            notIn?: components["schemas"]["AssetVisibility"][];
+        };
+        /** @description EXIF response */
+        ExifResponseDto: {
             /**
-             * Format: uuid
-             * @description Face ID
+             * @description City name
+             * @default null
              */
-            id: string;
-            /** @description Image height in pixels */
-            imageHeight: number;
-            /** @description Image width in pixels */
-            imageWidth: number;
-            /** @description Bounding box X1 coordinate */
-            boundingBoxX1: number;
-            /** @description Bounding box X2 coordinate */
-            boundingBoxX2: number;
-            /** @description Bounding box Y1 coordinate */
-            boundingBoxY1: number;
-            /** @description Bounding box Y2 coordinate */
-            boundingBoxY2: number;
-            sourceType?: components["schemas"]["SourceType"];
-            person: components["schemas"]["PersonResponseDto"] | null;
+            city: string | null;
+            /**
+             * @description Country name
+             * @default null
+             */
+            country: string | null;
+            /**
+             * Format: date-time
+             * @description Original date/time
+             * @default null
+             */
+            dateTimeOriginal: string | null;
+            /**
+             * @description Image description
+             * @default null
+             */
+            description: string | null;
+            /**
+             * @description Image height in pixels
+             * @default null
+             */
+            exifImageHeight: number | null;
+            /**
+             * @description Image width in pixels
+             * @default null
+             */
+            exifImageWidth: number | null;
+            /**
+             * @description Exposure time
+             * @default null
+             */
+            exposureTime: string | null;
+            /**
+             * Format: double
+             * @description F-number (aperture)
+             * @default null
+             */
+            fNumber: number | null;
+            /**
+             * @description File size in bytes
+             * @default null
+             */
+            fileSizeInByte: number | null;
+            /**
+             * Format: double
+             * @description Focal length in mm
+             * @default null
+             */
+            focalLength: number | null;
+            /**
+             * @description ISO sensitivity
+             * @default null
+             */
+            iso: number | null;
+            /**
+             * Format: double
+             * @description GPS latitude
+             * @default null
+             */
+            latitude: number | null;
+            /**
+             * @description Lens model
+             * @default null
+             */
+            lensModel: string | null;
+            /**
+             * Format: double
+             * @description GPS longitude
+             * @default null
+             */
+            longitude: number | null;
+            /**
+             * @description Camera make
+             * @default null
+             */
+            make: string | null;
+            /**
+             * @description Camera model
+             * @default null
+             */
+            model: string | null;
+            /**
+             * Format: date-time
+             * @description Modification date/time
+             * @default null
+             */
+            modifyDate: string | null;
+            /**
+             * @description Image orientation
+             * @default null
+             */
+            orientation: string | null;
+            /**
+             * @description Projection type
+             * @default null
+             */
+            projectionType: string | null;
+            /**
+             * @description Rating
+             * @default null
+             */
+            rating: number | null;
+            /**
+             * @description State/province name
+             * @default null
+             */
+            state: string | null;
+            /**
+             * @description Time zone
+             * @default null
+             */
+            timeZone: string | null;
         };
         FaceDto: {
             /**
@@ -6483,15 +6497,50 @@ export interface components {
              */
             id: string;
         };
-        AssetFaceDeleteDto: {
-            /** @description Force delete even if person has other faces */
-            force: boolean;
+        FoldersResponse: {
+            /** @description Whether folders are enabled */
+            enabled: boolean;
+            /** @description Whether folders appear in web sidebar */
+            sidebarWeb: boolean;
         };
-        IntegrityReportSummaryResponseDto: {
-            checksum_mismatch: number;
-            missing_file: number;
-            untracked_file: number;
+        FoldersUpdate: {
+            /** @description Whether folders are enabled */
+            enabled?: boolean;
+            /** @description Whether folders appear in web sidebar */
+            sidebarWeb?: boolean;
         };
+        /**
+         * @description HLS video resolution
+         * @enum {integer}
+         */
+        HlsVideoResolution: 480 | 720 | 1080 | 1440 | 2160;
+        IdFilter: {
+            /** Format: uuid */
+            eq?: string;
+            /** Format: uuid */
+            ne?: string;
+        };
+        IdFilterNullable: {
+            /** Format: uuid */
+            eq?: string | null;
+            /** Format: uuid */
+            ne?: string | null;
+        };
+        IdsFilter: {
+            all?: string[];
+            any?: string[];
+            none?: string[];
+        };
+        /**
+         * @description Image effort
+         * @enum {string}
+         */
+        ImageEffort: "low" | "medium" | "high" | "max";
+        /**
+         * @description Image format
+         * @enum {string}
+         */
+        ImageFormat: "jpeg" | "jxl" | "webp";
         /**
          * @description Integrity report type
          * @enum {string}
@@ -6504,226 +6553,243 @@ export interface components {
                  * @description Integrity report item id
                  */
                 id: string;
-                type: components["schemas"]["IntegrityReport"];
                 /** @description Integrity report item path */
                 path: string;
+                type: components["schemas"]["IntegrityReport"];
             }[];
             nextCursor?: string;
         };
-        QueueResponseLegacyDto: {
-            queueStatus: components["schemas"]["QueueStatusLegacyDto"];
-            jobCounts: components["schemas"]["QueueStatisticsDto"];
+        IntegrityReportSummaryResponseDto: {
+            checksum_mismatch: number;
+            missing_file: number;
+            untracked_file: number;
         };
-        QueueStatusLegacyDto: {
-            /** @description Whether the queue is currently active (has running jobs) */
-            isActive: boolean;
-            /** @description Whether the queue is paused */
-            isPaused: boolean;
-        };
-        QueueStatisticsDto: {
-            /** @description Number of active jobs */
-            active: number;
-            /** @description Number of completed jobs */
-            completed: number;
-            /** @description Number of failed jobs */
-            failed: number;
-            /** @description Number of delayed jobs */
-            delayed: number;
-            /** @description Number of waiting jobs */
-            waiting: number;
-            /** @description Number of paused jobs */
-            paused: number;
-        };
-        QueuesResponseLegacyDto: {
-            thumbnailGeneration: components["schemas"]["QueueResponseLegacyDto"];
-            metadataExtraction: components["schemas"]["QueueResponseLegacyDto"];
-            videoConversion: components["schemas"]["QueueResponseLegacyDto"];
-            smartSearch: components["schemas"]["QueueResponseLegacyDto"];
-            storageTemplateMigration: components["schemas"]["QueueResponseLegacyDto"];
-            migration: components["schemas"]["QueueResponseLegacyDto"];
-            backgroundTask: components["schemas"]["QueueResponseLegacyDto"];
-            search: components["schemas"]["QueueResponseLegacyDto"];
-            duplicateDetection: components["schemas"]["QueueResponseLegacyDto"];
-            faceDetection: components["schemas"]["QueueResponseLegacyDto"];
-            facialRecognition: components["schemas"]["QueueResponseLegacyDto"];
-            sidecar: components["schemas"]["QueueResponseLegacyDto"];
-            library: components["schemas"]["QueueResponseLegacyDto"];
-            notifications: components["schemas"]["QueueResponseLegacyDto"];
-            backupDatabase: components["schemas"]["QueueResponseLegacyDto"];
-            ocr: components["schemas"]["QueueResponseLegacyDto"];
-            workflow: components["schemas"]["QueueResponseLegacyDto"];
-            editor: components["schemas"]["QueueResponseLegacyDto"];
-            integrityCheck: components["schemas"]["QueueResponseLegacyDto"];
-        };
-        /**
-         * @description Manual job name
-         * @enum {string}
-         */
-        ManualJobName: "person-cleanup" | "tag-cleanup" | "user-cleanup" | "memory-cleanup" | "memory-create" | "backup-database" | "integrity-missing-files" | "integrity-untracked-files" | "integrity-checksum-mismatch" | "integrity-missing-files-refresh" | "integrity-untracked-files-refresh" | "integrity-checksum-mismatch-refresh" | "integrity-missing-files-delete-all" | "integrity-untracked-files-delete-all" | "integrity-checksum-mismatch-delete-all";
         JobCreateDto: {
             name: components["schemas"]["ManualJobName"];
         };
         /**
-         * @description Queue command to execute
+         * @description Job name
          * @enum {string}
          */
-        QueueCommand: "start" | "pause" | "resume" | "empty" | "clear-failed";
-        QueueCommandDto: {
-            command: components["schemas"]["QueueCommand"];
-            /** @description Force the command execution (if applicable) */
-            force?: boolean;
-        };
+        JobName: "AssetDelete" | "AssetDeleteCheck" | "AssetDetectFacesQueueAll" | "AssetDetectFaces" | "AssetDetectDuplicatesQueueAll" | "AssetDetectDuplicates" | "AssetEditThumbnailGeneration" | "AssetEncodeVideoQueueAll" | "AssetEncodeVideo" | "AssetEmptyTrash" | "AssetExtractMetadataQueueAll" | "AssetExtractMetadata" | "AssetFileMigration" | "AssetGenerateThumbnailsQueueAll" | "AssetGenerateThumbnails" | "AssetUploadCleanup" | "AssetUploadCleanupQueueAll" | "AuditTableCleanup" | "AuthChallengeCleanup" | "DatabaseBackup" | "FacialRecognitionQueueAll" | "FacialRecognition" | "FileDelete" | "FileMigrationQueueAll" | "LibraryDeleteCheck" | "LibraryDelete" | "LibraryRemoveAsset" | "LibrarySyncFilesQueueAll" | "LibrarySyncFiles" | "LibraryScanQueueAll" | "HlsSessionCleanup" | "MemoryCleanup" | "MemoryGenerate" | "NotificationsCleanup" | "NotifyUserSignup" | "NotifyAlbumInvite" | "NotifyAlbumUpdate" | "UserDelete" | "UserDeleteCheck" | "UserSyncUsage" | "PersonCleanup" | "PersonFileMigration" | "PersonGenerateThumbnail" | "SessionCleanup" | "SendMail" | "SendApprise" | "SidecarQueueAll" | "SidecarCheck" | "SidecarWrite" | "SmartSearchQueueAll" | "SmartSearch" | "StorageTemplateMigration" | "StorageTemplateMigrationSingle" | "TagCleanup" | "VersionCheck" | "OcrQueueAll" | "Ocr" | "WorkflowAssetTrigger" | "IntegrityUntrackedFilesQueueAll" | "IntegrityUntrackedFiles" | "IntegrityUntrackedRefresh" | "IntegrityMissingFilesQueueAll" | "IntegrityMissingFiles" | "IntegrityMissingFilesRefresh" | "IntegrityChecksumFiles" | "IntegrityChecksumFilesRefresh" | "IntegrityDeleteReportType" | "IntegrityDeleteReports";
         LibraryResponseDto: {
-            /**
-             * Format: uuid
-             * @description Library ID
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Owner user ID
-             */
-            ownerId: string;
-            /** @description Library name */
-            name: string;
             /** @description Number of assets */
             assetCount: number;
-            /** @description Import paths */
-            importPaths: string[];
-            /** @description Exclusion patterns */
-            exclusionPatterns: string[];
             /**
              * Format: date-time
              * @description Creation date
              * @example 2024-01-01T00:00:00.000Z
              */
             createdAt: string;
+            /** @description Exclusion patterns */
+            exclusionPatterns: string[];
             /**
-             * Format: date-time
-             * @description Last update date
-             * @example 2024-01-01T00:00:00.000Z
+             * Format: uuid
+             * @description Library ID
              */
-            updatedAt: string;
+            id: string;
+            /** @description Import paths */
+            importPaths: string[];
+            /** @description Library name */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Owner user ID
+             */
+            ownerId: string;
             /**
              * Format: date-time
              * @description Last refresh date
              * @example 2024-01-01T00:00:00.000Z
              */
             refreshedAt: string | null;
-        };
-        CreateLibraryDto: {
             /**
-             * Format: uuid
-             * @description Owner user ID
+             * Format: date-time
+             * @description Last update date
+             * @example 2024-01-01T00:00:00.000Z
              */
-            ownerId: string;
-            /** @description Library name */
-            name?: string;
-            /** @description Import paths (max 128) */
-            importPaths?: string[];
-            /** @description Exclusion patterns (max 128) */
-            exclusionPatterns?: string[];
-        };
-        UpdateLibraryDto: {
-            /** @description Library name */
-            name?: string;
-            /** @description Import paths (max 128) */
-            importPaths?: string[];
-            /** @description Exclusion patterns (max 128) */
-            exclusionPatterns?: string[];
-        };
-        ValidateLibraryDto: {
-            /** @description Import paths to validate (max 128) */
-            importPaths?: string[];
-            /** @description Exclusion patterns (max 128) */
-            exclusionPatterns?: string[];
-        };
-        ValidateLibraryImportPathResponseDto: {
-            /** @description Import path */
-            importPath: string;
-            /** @description Is valid */
-            isValid: boolean;
-            /** @description Validation message */
-            message?: string;
-        };
-        ValidateLibraryResponseDto: {
-            /** @description Validation results for import paths */
-            importPaths?: components["schemas"]["ValidateLibraryImportPathResponseDto"][];
+            updatedAt: string;
         };
         LibraryStatsResponseDto: {
             /** @description Number of photos */
             photos: number;
-            /** @description Number of videos */
-            videos: number;
             /** @description Total number of assets */
             total: number;
             /** @description Storage usage in bytes */
             usage: number;
+            /** @description Number of videos */
+            videos: number;
+        };
+        LicenseKeyDto: {
+            /** @description Activation key */
+            activationKey: string;
+            /** @description License key (format: /^IM(SV|CL)(-[\dA-Za-z]{4}){8}$/) */
+            licenseKey: string;
+        };
+        LicenseResponseDto: components["schemas"]["UserLicense"];
+        /**
+         * @description Log level
+         * @enum {string}
+         */
+        LogLevel: "verbose" | "debug" | "log" | "warn" | "error" | "fatal";
+        LoginCredentialDto: {
+            /**
+             * @description User email
+             * @example testuser@email.com
+             */
+            email: string;
+            /**
+             * @description User password
+             * @example password
+             */
+            password: string;
+        };
+        LoginResponseDto: {
+            /** @description Access token */
+            accessToken: string;
+            /** @description Is admin user */
+            isAdmin: boolean;
+            /** @description Is onboarded */
+            isOnboarded: boolean;
+            /** @description User name */
+            name: string | null;
+            /** @description Profile image path */
+            profileImagePath: string | null;
+            /** @description Should change password */
+            shouldChangePassword: boolean;
+            /** @description User email */
+            userEmail: string;
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            userId: string;
+        };
+        LogoutResponseDto: {
+            /** @description Redirect URI */
+            redirectUri: string;
+            /** @description Logout successful */
+            successful: boolean;
         };
         /**
          * @description Maintenance action
          * @enum {string}
          */
         MaintenanceAction: "start" | "end" | "select_database_restore" | "restore_database" | "rollback";
-        MaintenanceStatusResponseDto: {
-            active: boolean;
-            action: components["schemas"]["MaintenanceAction"];
-            progress?: number;
-            task?: string;
-            error?: string;
-            /** @description FUTO Backups job ID */
-            futoBackupsJobId?: string;
+        MaintenanceAuthDto: {
+            /** @description Maintenance username */
+            username: string;
+        };
+        MaintenanceDetectInstallResponseDto: {
+            storage: components["schemas"]["MaintenanceDetectInstallStorageFolderDto"][];
         };
         MaintenanceDetectInstallStorageFolderDto: {
+            /** @description Number of files in the folder */
+            files: number;
             folder: components["schemas"]["StorageFolder"];
             /** @description Whether the folder is readable */
             readable: boolean;
             /** @description Whether the folder is writable */
             writable: boolean;
-            /** @description Number of files in the folder */
-            files: number;
-        };
-        /**
-         * @description Storage folder
-         * @enum {string}
-         */
-        StorageFolder: "encoded-video" | "library" | "upload" | "profile" | "thumbs" | "backups";
-        MaintenanceDetectInstallResponseDto: {
-            storage: components["schemas"]["MaintenanceDetectInstallStorageFolderDto"][];
         };
         MaintenanceLoginDto: {
             /** @description Maintenance token */
             token?: string;
         };
-        MaintenanceAuthDto: {
-            /** @description Maintenance username */
-            username: string;
-        };
-        SetMaintenanceModeDto: {
+        MaintenanceStatusResponseDto: {
             action: components["schemas"]["MaintenanceAction"];
-            /** @description Restore backup filename */
-            restoreBackupFilename?: string;
-            /** @description Rollback repository ID */
-            rollbackRepositoryId?: string;
-            /** @description Rollback snapshot ID */
-            rollbackSnapshotId?: string;
+            active: boolean;
+            error?: string;
+            /** @description FUTO Backups job ID */
+            futoBackupsJobId?: string;
+            progress?: number;
+            task?: string;
+        };
+        /**
+         * @description Manual job name
+         * @enum {string}
+         */
+        ManualJobName: "person-cleanup" | "tag-cleanup" | "user-cleanup" | "memory-cleanup" | "memory-create" | "backup-database" | "integrity-missing-files" | "integrity-untracked-files" | "integrity-checksum-mismatch" | "integrity-missing-files-refresh" | "integrity-untracked-files-refresh" | "integrity-checksum-mismatch-refresh" | "integrity-missing-files-delete-all" | "integrity-untracked-files-delete-all" | "integrity-checksum-mismatch-delete-all";
+        MapMarkerResponseDto: {
+            /** @description City name */
+            city: string | null;
+            /** @description Country name */
+            country: string | null;
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            id: string;
+            /**
+             * Format: double
+             * @description Latitude
+             */
+            lat: number;
+            /**
+             * Format: double
+             * @description Longitude
+             */
+            lon: number;
+            /** @description State/Province name */
+            state: string | null;
         };
         MapReverseGeocodeResponseDto: {
             /** @description City name */
             city: string | null;
-            /** @description State/Province name */
-            state: string | null;
             /** @description Country name */
             country: string | null;
+            /** @description State/Province name */
+            state: string | null;
         };
-        /**
-         * @description Memory type
-         * @enum {string}
-         */
-        MemoryType: "on_this_day" | "birthday";
+        MemoriesResponse: {
+            /** @description Memory duration in seconds */
+            duration: number;
+            /** @description Whether memories are enabled */
+            enabled: boolean;
+            /** @description Whether memories appear in web sidebar */
+            sidebarWeb: boolean;
+        };
+        MemoriesUpdate: {
+            /** @description Memory duration in seconds */
+            duration?: number;
+            /** @description Whether memories are enabled */
+            enabled?: boolean;
+            /** @description Whether memories appear in web sidebar */
+            sidebarWeb?: boolean;
+        };
+        MemoryCreateDto: {
+            /** @description Asset IDs to associate with memory */
+            assetIds?: string[];
+            data: components["schemas"]["MemoryDataDto"];
+            /**
+             * Format: date-time
+             * @description Date when memory should be hidden
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            hideAt?: string;
+            /** @description Is memory saved */
+            isSaved?: boolean;
+            /**
+             * Format: date-time
+             * @description Memory date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            memoryAt: string;
+            /**
+             * Format: date-time
+             * @description Date when memory was seen
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            seenAt?: string;
+            /**
+             * Format: date-time
+             * @description Date when memory should be shown
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            showAt?: string;
+            type: components["schemas"]["MemoryType"];
+        };
         MemoryDataDto: {
-            /** @description Year of the memory */
-            year: number;
             /**
              * Format: uuid
              * @description Person ID (birthday memories)
@@ -6731,25 +6797,18 @@ export interface components {
             personId?: string;
             /** @description Name of the person when the memory was created (birthday memories) */
             personName?: string;
+            /** @description Year of the memory */
+            year: number;
         };
         MemoryResponseDto: {
-            /**
-             * Format: uuid
-             * @description Memory ID
-             */
-            id: string;
+            assets: components["schemas"]["AssetResponseDto"][];
             /**
              * Format: date-time
              * @description Creation date
              * @example 2024-01-01T00:00:00.000Z
              */
             createdAt: string;
-            /**
-             * Format: date-time
-             * @description Last update date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAt: string;
+            data: components["schemas"]["MemoryDataDto"];
             /**
              * Format: date-time
              * @description Deletion date
@@ -6758,52 +6817,28 @@ export interface components {
             deletedAt?: string;
             /**
              * Format: date-time
-             * @description Memory date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            memoryAt: string;
-            /**
-             * Format: date-time
-             * @description Date when memory was seen
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            seenAt?: string;
-            /**
-             * Format: date-time
-             * @description Date when memory should be shown
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            showAt?: string;
-            /**
-             * Format: date-time
              * @description Date when memory should be hidden
              * @example 2024-01-01T00:00:00.000Z
              */
             hideAt?: string;
             /**
              * Format: uuid
-             * @description Owner user ID
+             * @description Memory ID
              */
-            ownerId: string;
-            type: components["schemas"]["MemoryType"];
-            data: components["schemas"]["MemoryDataDto"];
+            id: string;
             /** @description Is memory saved */
             isSaved: boolean;
-            assets: components["schemas"]["AssetResponseDto"][];
-        };
-        MemoryCreateDto: {
-            type: components["schemas"]["MemoryType"];
-            data: components["schemas"]["MemoryDataDto"];
             /**
              * Format: date-time
              * @description Memory date
              * @example 2024-01-01T00:00:00.000Z
              */
             memoryAt: string;
-            /** @description Asset IDs to associate with memory */
-            assetIds?: string[];
-            /** @description Is memory saved */
-            isSaved?: boolean;
+            /**
+             * Format: uuid
+             * @description Owner user ID
+             */
+            ownerId: string;
             /**
              * Format: date-time
              * @description Date when memory was seen
@@ -6816,32 +6851,332 @@ export interface components {
              * @example 2024-01-01T00:00:00.000Z
              */
             showAt?: string;
+            type: components["schemas"]["MemoryType"];
             /**
              * Format: date-time
-             * @description Date when memory should be hidden
+             * @description Last update date
              * @example 2024-01-01T00:00:00.000Z
              */
-            hideAt?: string;
+            updatedAt: string;
         };
+        /**
+         * @description Sort order
+         * @enum {string}
+         */
+        MemorySearchOrder: "asc" | "desc" | "random";
         MemoryStatisticsResponseDto: {
             /** @description Total number of memories */
             total: number;
         };
+        /**
+         * @description Memory type
+         * @enum {string}
+         */
+        MemoryType: "on_this_day" | "birthday";
+        /** @enum {string} */
+        MemoryTypeV1: "on_this_day";
         MemoryUpdateDto: {
             /** @description Is memory saved */
             isSaved?: boolean;
-            /**
-             * Format: date-time
-             * @description Date when memory was seen
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            seenAt?: string;
             /**
              * Format: date-time
              * @description Memory date
              * @example 2024-01-01T00:00:00.000Z
              */
             memoryAt?: string;
+            /**
+             * Format: date-time
+             * @description Date when memory was seen
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            seenAt?: string;
+        };
+        MergePersonDto: {
+            /** @description Person IDs to merge */
+            ids: string[];
+        };
+        MetadataSearchDto: {
+            /**
+             * @deprecated
+             * @description Filter by album IDs
+             */
+            albumIds?: string[];
+            /**
+             * @deprecated
+             * @description Filter by file checksum
+             */
+            checksum?: string;
+            /**
+             * @deprecated
+             * @description Filter by city name
+             */
+            city?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by country name
+             */
+            country?: string | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by creation date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by creation date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdBefore?: string;
+            /** @description Cursor for the next page of results */
+            cursor?: string;
+            /**
+             * @deprecated
+             * @description Filter by description text
+             */
+            description?: string;
+            /**
+             * @deprecated
+             * @description Filter by encoded video file path
+             */
+            encodedVideoPath?: string;
+            filter?: components["schemas"]["SearchFilter"];
+            /**
+             * Format: uuid
+             * @deprecated
+             * @description Filter by asset ID
+             */
+            id?: string;
+            /**
+             * @deprecated
+             * @description Filter by encoded status
+             */
+            isEncoded?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by favorite status
+             */
+            isFavorite?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by motion photo status
+             */
+            isMotion?: boolean;
+            /**
+             * @deprecated
+             * @description Filter assets not in any album
+             */
+            isNotInAlbum?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by offline status
+             */
+            isOffline?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by lens model
+             */
+            lensModel?: string | null;
+            /**
+             * Format: uuid
+             * @deprecated
+             * @description Library ID to filter by
+             */
+            libraryId?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by camera make
+             */
+            make?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by camera model
+             */
+            model?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by OCR text content
+             */
+            ocr?: string;
+            /**
+             * @deprecated
+             * @description Sort order
+             */
+            order?: components["schemas"]["AssetOrder"];
+            orderBy?: components["schemas"]["SearchOrder"];
+            /**
+             * @deprecated
+             * @description Filter by original file name
+             */
+            originalFileName?: string;
+            /**
+             * @deprecated
+             * @description Filter by original file path
+             */
+            originalPath?: string;
+            /**
+             * @deprecated
+             * @description Page number
+             */
+            page?: number;
+            /**
+             * @deprecated
+             * @description Filter by person IDs
+             */
+            personIds?: string[];
+            /**
+             * @deprecated
+             * @description Filter by preview file path
+             */
+            previewPath?: string;
+            /**
+             * @deprecated
+             * @description Filter by rating [1-5], or null for unrated
+             */
+            rating?: number | null;
+            /**
+             * @description Number of results to return
+             * @default 250
+             */
+            size: number;
+            /**
+             * @deprecated
+             * @description Filter by state/province name
+             */
+            state?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by tag IDs
+             */
+            tagIds?: string[] | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by taken date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            takenAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by taken date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            takenBefore?: string;
+            /**
+             * @deprecated
+             * @description Filter by thumbnail file path
+             */
+            thumbnailPath?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by trash date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            trashedAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by trash date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            trashedBefore?: string;
+            /** @deprecated */
+            type?: components["schemas"]["AssetTypeEnum"];
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by update date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by update date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedBefore?: string;
+            /** @deprecated */
+            visibility?: components["schemas"]["AssetVisibility"];
+            /**
+             * @deprecated
+             * @description Include deleted assets
+             */
+            withDeleted?: boolean;
+            /** @description Include EXIF data in response */
+            withExif?: boolean;
+            /** @description Include people data in response */
+            withPeople?: boolean;
+            /** @description Include stacked assets */
+            withStacked?: boolean;
+        };
+        /**
+         * @description Axis to mirror along
+         * @enum {string}
+         */
+        MirrorAxis: "horizontal" | "vertical";
+        MirrorParameters: {
+            axis: components["schemas"]["MirrorAxis"];
+        };
+        NotificationCreateDto: {
+            /** @description Additional notification data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /** @description Notification description */
+            description?: string | null;
+            level?: components["schemas"]["NotificationLevel"];
+            /**
+             * Format: date-time
+             * @description Date when notification was read
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            readAt?: string | null;
+            /** @description Notification title */
+            title: string;
+            type?: components["schemas"]["NotificationType"];
+            /**
+             * Format: uuid
+             * @description User ID to send notification to
+             */
+            userId: string;
+        };
+        NotificationDeleteAllDto: {
+            /** @description Notification IDs to delete */
+            ids: string[];
+        };
+        NotificationDto: {
+            /**
+             * Format: date-time
+             * @description Creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /** @description Additional notification data */
+            data?: {
+                [key: string]: unknown;
+            };
+            /** @description Notification description */
+            description?: string;
+            /**
+             * Format: uuid
+             * @description Notification ID
+             */
+            id: string;
+            level: components["schemas"]["NotificationLevel"];
+            /**
+             * Format: date-time
+             * @description Date when notification was read
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            readAt?: string;
+            /** @description Notification title */
+            title: string;
+            type: components["schemas"]["NotificationType"];
         };
         /**
          * @description Notification level
@@ -6853,35 +7188,6 @@ export interface components {
          * @enum {string}
          */
         NotificationType: "JobFailed" | "BackupFailed" | "SystemMessage" | "AlbumInvite" | "AlbumUpdate" | "ClusterGroupRequest" | "Custom";
-        NotificationDto: {
-            /**
-             * Format: uuid
-             * @description Notification ID
-             */
-            id: string;
-            /**
-             * Format: date-time
-             * @description Creation date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string;
-            level: components["schemas"]["NotificationLevel"];
-            type: components["schemas"]["NotificationType"];
-            /** @description Notification title */
-            title: string;
-            /** @description Notification description */
-            description?: string;
-            /** @description Additional notification data */
-            data?: {
-                [key: string]: unknown;
-            };
-            /**
-             * Format: date-time
-             * @description Date when notification was read
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            readAt?: string;
-        };
         NotificationUpdateAllDto: {
             /** @description Notification IDs to update */
             ids: string[];
@@ -6892,10 +7198,6 @@ export interface components {
              */
             readAt?: string | null;
         };
-        NotificationDeleteAllDto: {
-            /** @description Notification IDs to delete */
-            ids: string[];
-        };
         NotificationUpdateDto: {
             /**
              * Format: date-time
@@ -6904,91 +7206,74 @@ export interface components {
              */
             readAt?: string | null;
         };
-        NotificationCreateDto: {
-            level?: components["schemas"]["NotificationLevel"];
-            type?: components["schemas"]["NotificationType"];
-            /** @description Notification title */
-            title: string;
-            /** @description Notification description */
-            description?: string | null;
-            /** @description Additional notification data */
-            data?: {
-                [key: string]: unknown;
-            };
-            /**
-             * Format: date-time
-             * @description Date when notification was read
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            readAt?: string | null;
-            /**
-             * Format: uuid
-             * @description User ID to send notification to
-             */
-            userId: string;
+        NumberFilter: {
+            /** Format: double */
+            eq?: number;
+            /** Format: double */
+            gt?: number;
+            /** Format: double */
+            gte?: number;
+            in?: number[];
+            /** Format: double */
+            lt?: number;
+            /** Format: double */
+            lte?: number;
+            /** Format: double */
+            ne?: number;
+            notIn?: number[];
         };
-        TestEmailResponseDto: {
-            /** @description Email message ID */
-            messageId: string;
-        };
-        TemplateDto: {
-            /** @description Template name */
-            template: string;
-        };
-        TemplateResponseDto: {
-            /** @description Template name */
-            name: string;
-            /** @description Template HTML content */
-            html: string;
-        };
-        OAuthConfigDto: {
-            /** @description OAuth redirect URI */
-            redirectUri: string;
-            /** @description OAuth state parameter */
-            state?: string;
-            /** @description OAuth code challenge (PKCE) */
-            codeChallenge?: string;
+        NumberFilterNullable: {
+            /** Format: double */
+            eq?: number | null;
+            /** Format: double */
+            gt?: number;
+            /** Format: double */
+            gte?: number;
+            in?: number[];
+            /** Format: double */
+            lt?: number;
+            /** Format: double */
+            lte?: number;
+            /** Format: double */
+            ne?: number | null;
+            notIn?: number[];
         };
         OAuthAuthorizeResponseDto: {
             /** @description OAuth authorization URL */
             url: string;
         };
-        OAuthCallbackDto: {
-            /** @description OAuth callback URL */
-            url: string;
-            /** @description OAuth state parameter */
-            state?: string;
-            /** @description OAuth code verifier (PKCE) */
-            codeVerifier?: string;
-        };
         OAuthBackchannelLogoutDto: {
             /** @description OAuth logout token */
             logout_token: string;
         };
-        /** @description Partner response */
-        PartnerResponseDto: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            id: string;
-            /** @description User name */
-            name: string;
-            /**
-             * Format: email
-             * @description User email
-             */
-            email: string;
-            /** @description Profile image path */
-            profileImagePath: string;
-            avatarColor: components["schemas"]["UserAvatarColor"];
-            /**
-             * Format: date-time
-             * @description Profile change date
-             */
-            profileChangedAt: string;
-            /** @description Show in timeline */
-            inTimeline?: boolean;
+        OAuthCallbackDto: {
+            /** @description OAuth code verifier (PKCE) */
+            codeVerifier?: string;
+            /** @description OAuth state parameter */
+            state?: string;
+            /** @description OAuth callback URL */
+            url: string;
+        };
+        OAuthConfigDto: {
+            /** @description OAuth code challenge (PKCE) */
+            codeChallenge?: string;
+            /** @description OAuth redirect URI */
+            redirectUri: string;
+            /** @description OAuth state parameter */
+            state?: string;
+        };
+        /**
+         * @description OAuth token endpoint auth method
+         * @enum {string}
+         */
+        OAuthTokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic";
+        OnboardingDto: {
+            /** @description Is user onboarded */
+            isOnboarded: boolean;
+        };
+        OnboardingResponseDto: {
+            /** @description Is user onboarded */
+            isOnboarded: boolean;
         };
         PartnerCreateDto: {
             /**
@@ -6997,50 +7282,36 @@ export interface components {
              */
             sharedWithId: string;
         };
-        PartnerUpdateDto: {
-            /** @description Show partner assets in timeline */
-            inTimeline: boolean;
-        };
-        /** @description Response returned by @simplewebauthn/server's `generateRegistrationOptions` */
-        PasskeyRegistrationOptionsDto: {
-            [key: string]: unknown;
-        };
-        PasskeyRegistrationFinishDto: {
-            /** @description Passkey name */
-            name?: string;
-            /** @description Response returned by @simplewebauthn/browser's `startAuthentication()` */
-            response: unknown;
-        };
-        PasskeyResponseDto: {
+        /**
+         * @description Partner direction
+         * @enum {string}
+         */
+        PartnerDirection: "shared-by" | "shared-with";
+        /** @description Partner response */
+        PartnerResponseDto: {
+            avatarColor: components["schemas"]["UserAvatarColor"];
+            /** @description User email */
+            email: string;
             /**
              * Format: uuid
-             * @description Passkey ID
+             * @description User ID
              */
             id: string;
-            /** @description Passkey name */
+            /** @description Show in timeline */
+            inTimeline?: boolean;
+            /** @description User name */
             name: string | null;
             /**
              * Format: date-time
-             * @description Creation date
-             * @example 2024-01-01T00:00:00.000Z
+             * @description Profile change date
              */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description Last update date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAt: string;
-            /**
-             * Format: date-time
-             * @description Last used date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            usedAt: string | null;
+            profileChangedAt: string;
+            /** @description Profile image path */
+            profileImagePath: string | null;
         };
-        /** @description Response returned by @simplewebauthn/server's `generateAuthenticationOptions` */
-        PasskeyAuthenticationOptionsDto: {
-            [key: string]: unknown;
+        PartnerUpdateDto: {
+            /** @description Show partner assets in timeline */
+            inTimeline: boolean;
         };
         PasskeyAuthenticationFinishDto: {
             /** @description Response returned by @simplewebauthn/browser's `startAuthentication()` */
@@ -7063,86 +7334,94 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** @description Response returned by @simplewebauthn/server's `generateAuthenticationOptions` */
+        PasskeyAuthenticationOptionsDto: {
+            [key: string]: unknown;
+        };
+        PasskeyRegistrationFinishDto: {
+            /** @description Passkey name */
+            name?: string;
+            /** @description Response returned by @simplewebauthn/browser's `startAuthentication()` */
+            response: unknown;
+        };
+        /** @description Response returned by @simplewebauthn/server's `generateRegistrationOptions` */
+        PasskeyRegistrationOptionsDto: {
+            [key: string]: unknown;
+        };
+        PasskeyResponseDto: {
+            /**
+             * Format: date-time
+             * @description Creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description Passkey ID
+             */
+            id: string;
+            /** @description Passkey name */
+            name: string | null;
+            /**
+             * Format: date-time
+             * @description Last update date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Last used date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            usedAt: string | null;
+        };
         PasskeyUpdateDto: {
             /** @description Passkey name */
             name: string | null;
-        };
-        /** @description People response */
-        PeopleResponseDto: {
-            /** @description Total number of people */
-            total: number;
-            /** @description Number of hidden people */
-            hidden: number;
-            people: components["schemas"]["PersonResponseDto"][];
-            /** @description Whether there are more pages */
-            hasNextPage?: boolean;
-        };
-        PersonCreateDto: {
-            /** @description Person name */
-            name?: string;
-            /**
-             * Format: date
-             * @description Person date of birth
-             */
-            birthDate?: string | null;
-            /** @description Person visibility (hidden) */
-            isHidden?: boolean;
-            /** @description Mark as favorite */
-            isFavorite?: boolean;
-            /** @description Person color (hex) */
-            color?: string | null;
-        };
-        PeopleUpdateItem: {
-            /** @description Person name */
-            name?: string;
-            /**
-             * Format: date
-             * @description Person date of birth
-             */
-            birthDate?: string | null;
-            /** @description Person visibility (hidden) */
-            isHidden?: boolean;
-            /** @description Mark as favorite */
-            isFavorite?: boolean;
-            /** @description Person color (hex) */
-            color?: string | null;
-            /**
-             * Format: uuid
-             * @description Asset ID used for feature face thumbnail
-             */
-            featureFaceAssetId?: string;
-            /**
-             * Format: uuid
-             * @description Restrict the update to the person record of this User ID
-             */
-            userId?: string;
-            /**
-             * Format: uuid
-             * @description Person ID
-             */
-            id: string;
-        };
-        PeopleUpdateDto: {
-            /** @description People to update */
-            people: components["schemas"]["PeopleUpdateItem"][];
         };
         PeopleDeleteDto: {
             /** @description IDs to process */
             ids: string[];
             userId?: string;
         };
-        PersonUpdateDto: {
-            /** @description Person name */
-            name?: string;
+        PeopleResponse: {
+            /** @description Whether people are enabled */
+            enabled: boolean;
+            /** @description People face threshold */
+            minimumFaces?: number;
+            /** @description Whether people appear in web sidebar */
+            sidebarWeb: boolean;
+            updateStrategy: components["schemas"]["PersonUpdateStrategy"];
+        };
+        /** @description People response */
+        PeopleResponseDto: {
+            /** @description Whether there are more pages */
+            hasNextPage?: boolean;
+            /** @description Number of hidden people */
+            hidden: number;
+            people: components["schemas"]["PersonResponseDto"][];
+            /** @description Total number of people */
+            total: number;
+        };
+        PeopleUpdate: {
+            /** @description Whether people are enabled */
+            enabled?: boolean;
+            /** @description People face threshold */
+            minimumFaces?: number;
+            /** @description Whether people appear in web sidebar */
+            sidebarWeb?: boolean;
+            updateStrategy?: components["schemas"]["PersonUpdateStrategy"];
+        };
+        PeopleUpdateDto: {
+            /** @description People to update */
+            people: components["schemas"]["PeopleUpdateItem"][];
+        };
+        PeopleUpdateItem: {
             /**
              * Format: date
              * @description Person date of birth
              */
             birthDate?: string | null;
-            /** @description Person visibility (hidden) */
-            isHidden?: boolean;
-            /** @description Mark as favorite */
-            isFavorite?: boolean;
             /** @description Person color (hex) */
             color?: string | null;
             /**
@@ -7152,80 +7431,158 @@ export interface components {
             featureFaceAssetId?: string;
             /**
              * Format: uuid
+             * @description Person ID
+             */
+            id: string;
+            /** @description Mark as favorite */
+            isFavorite?: boolean;
+            /** @description Person visibility (hidden) */
+            isHidden?: boolean;
+            /** @description Person name */
+            name?: string | null;
+            /**
+             * Format: uuid
              * @description Restrict the update to the person record of this User ID
              */
             userId?: string;
         };
-        /** @default {} */
-        PersonDeleteDto: {
-            userId?: string;
-        };
-        PersonStatisticsResponseDto: {
-            /** @description Number of assets */
-            assets: number;
-        };
-        AssetFaceUpdateItem: {
-            /**
-             * Format: uuid
-             * @description Person ID
-             */
-            personId: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
+        PeopleUserResponseDto: {
+            avatarColor: components["schemas"]["UserAvatarColor"];
+            /** @description User email */
+            email: string;
             /**
              * Format: uuid
              * @description User ID
              */
-            userId?: string;
-        };
-        AssetFaceUpdateDto: {
-            /** @description Face update items */
-            data: components["schemas"]["AssetFaceUpdateItem"][];
-        };
-        MergePersonDto: {
-            /** @description Person IDs to merge */
-            ids: string[];
-        };
-        PersonUsersResponseDto: {
+            id: string;
+            /** @description User name */
+            name: string | null;
             /**
-             * Format: uuid
-             * @description Person ID
+             * Format: date-time
+             * @description Profile change date
              */
-            personId: string;
-            /**
-             * Format: uuid
-             * @description User ID of the user that gave access to this person
-             */
-            sharedById: string;
-            /**
-             * Format: uuid
-             * @description User ID of the user that was given access to this person
-             */
-            sharedWithId: string;
-            /** @description The user that gave access to this person */
-            sharedBy: components["schemas"]["UserResponseDto"];
-            /** @description The user that was given access to this person */
-            sharedWith: components["schemas"]["UserResponseDto"];
+            profileChangedAt: string;
+            /** @description Profile image path */
+            profileImagePath: string | null;
             /** @description Access role */
             role: components["schemas"]["PersonUserRole"];
-        }[];
+        };
+        PeopleUsersUpsertDto: {
+            /** @description Person IDs, required when type is omitted */
+            personIds?: string[];
+            /** @description Role that should be applied */
+            role: components["schemas"]["PersonUserRole"];
+            /** @description User IDs that should be given access to the person */
+            sharedWithIds: string[];
+            type?: components["schemas"]["PeopleUsersUpsertType"];
+        };
         /**
          * @description Which people to update when personIds is omitted
          * @enum {string}
          */
         PeopleUsersUpsertType: "everyone";
-        PeopleUsersUpsertDto: {
-            /** @description Person IDs, required when type is omitted */
-            personIds?: string[];
-            type?: components["schemas"]["PeopleUsersUpsertType"];
-            /** @description User IDs that should be given access to the person */
-            sharedWithIds: string[];
-            /** @description Role that should be applied */
-            role: components["schemas"]["PersonUserRole"];
+        /**
+         * @description List of permissions
+         * @enum {string}
+         */
+        Permission: "all" | "activity.create" | "activity.read" | "activity.update" | "activity.delete" | "activity.statistics" | "apiKey.create" | "apiKey.read" | "apiKey.update" | "apiKey.delete" | "apiKey.rotate" | "asset.read" | "asset.update" | "asset.delete" | "asset.statistics" | "asset.share" | "asset.view" | "asset.download" | "asset.upload" | "asset.copy" | "asset.derive" | "assetFile.read" | "assetFile.delete" | "assetFile.download" | "asset.edit.get" | "asset.edit.create" | "asset.edit.delete" | "album.create" | "album.read" | "album.update" | "album.delete" | "album.statistics" | "album.share" | "album.download" | "albumAsset.create" | "albumAsset.delete" | "albumUser.create" | "albumUser.update" | "albumUser.delete" | "auth.changePassword" | "authDevice.delete" | "archive.read" | "backup.list" | "backup.download" | "backup.upload" | "backup.delete" | "clusterGroup.read" | "clusterGroup.leave" | "clusterGroup.admin" | "clusterGroupRequest.create" | "clusterGroupRequest.read" | "clusterGroupRequest.delete" | "adminConfig.read" | "adminConfig.update" | "userConfig.read" | "duplicate.read" | "duplicate.delete" | "face.create" | "face.read" | "face.update" | "face.delete" | "folder.read" | "job.create" | "job.read" | "library.create" | "library.read" | "library.update" | "library.delete" | "library.statistics" | "timeline.read" | "timeline.download" | "maintenance" | "map.read" | "map.search" | "memory.create" | "memory.read" | "memory.update" | "memory.delete" | "memory.statistics" | "memoryAsset.create" | "memoryAsset.delete" | "notification.create" | "notification.read" | "notification.update" | "notification.delete" | "partner.create" | "partner.read" | "partner.update" | "partner.delete" | "passkey.read" | "passkey.update" | "passkey.delete" | "person.create" | "person.read" | "person.update" | "person.delete" | "person.statistics" | "person.merge" | "person.reassign" | "pinCode.create" | "pinCode.update" | "pinCode.delete" | "plugin.create" | "plugin.read" | "plugin.update" | "plugin.delete" | "server.about" | "server.apkLinks" | "server.storage" | "server.statistics" | "server.versionCheck" | "serverLicense.read" | "serverLicense.update" | "serverLicense.delete" | "session.create" | "session.read" | "session.update" | "session.delete" | "session.lock" | "sharedLink.create" | "sharedLink.read" | "sharedLink.update" | "sharedLink.delete" | "stack.create" | "stack.read" | "stack.update" | "stack.delete" | "sync.stream" | "syncCheckpoint.read" | "syncCheckpoint.update" | "syncCheckpoint.delete" | "systemConfig.read" | "systemConfig.update" | "systemMetadata.read" | "systemMetadata.update" | "tag.create" | "tag.read" | "tag.update" | "tag.delete" | "tag.asset" | "user.read" | "user.update" | "userLicense.create" | "userLicense.read" | "userLicense.update" | "userLicense.delete" | "userOnboarding.read" | "userOnboarding.update" | "userOnboarding.delete" | "userPreference.read" | "userPreference.update" | "userProfileImage.create" | "userProfileImage.read" | "userProfileImage.update" | "userProfileImage.delete" | "queue.read" | "queue.update" | "queueJob.create" | "queueJob.read" | "queueJob.update" | "queueJob.delete" | "workflow.create" | "workflow.read" | "workflow.update" | "workflow.delete" | "workflow.logs" | "adminUser.create" | "adminUser.read" | "adminUser.update" | "adminUser.delete" | "adminSession.read" | "adminAuth.unlinkAll";
+        PersonCreateDto: {
+            /**
+             * Format: date
+             * @description Person date of birth
+             */
+            birthDate?: string | null;
+            /** @description Person color (hex) */
+            color?: string | null;
+            /** @description Mark as favorite */
+            isFavorite?: boolean;
+            /** @description Person visibility (hidden) */
+            isHidden?: boolean;
+            /** @description Person name */
+            name?: string | null;
         };
+        /** @default {} */
+        PersonDeleteDto: {
+            userId?: string;
+        };
+        PersonOtherResponseDto: {
+            birthDate: string | null;
+            name: string | null;
+            role: components["schemas"]["PersonUserRole"];
+            /** Format: uuid */
+            sharedById: string;
+        };
+        PersonResponseDto: {
+            /**
+             * Format: date
+             * @description Person date of birth
+             */
+            birthDate: string | null;
+            /** @description Person color (hex) */
+            color?: string;
+            /**
+             * Format: uuid
+             * @description Person ID
+             */
+            id: string;
+            /** @description Is favorite */
+            isFavorite?: boolean;
+            /** @description Is hidden */
+            isHidden: boolean;
+            /** @description Person name */
+            name: string | null;
+            otherPeople: components["schemas"]["PersonOtherResponseDto"][];
+            /** @description Users that gave the current user access to this person */
+            sharedBy: components["schemas"]["PeopleUserResponseDto"][];
+            /** @description Users the current user gave access to this person */
+            sharedWith: components["schemas"]["PeopleUserResponseDto"][];
+            /** @description Thumbnail path */
+            thumbnailPath: string | null;
+            /**
+             * Format: date-time
+             * @description Last update date
+             */
+            updatedAt?: string;
+        };
+        PersonStatisticsResponseDto: {
+            /** @description Number of assets */
+            assets: number;
+        };
+        PersonUpdateDto: {
+            /**
+             * Format: date
+             * @description Person date of birth
+             */
+            birthDate?: string | null;
+            /** @description Person color (hex) */
+            color?: string | null;
+            /**
+             * Format: uuid
+             * @description Asset ID used for feature face thumbnail
+             */
+            featureFaceAssetId?: string;
+            /** @description Mark as favorite */
+            isFavorite?: boolean;
+            /** @description Person visibility (hidden) */
+            isHidden?: boolean;
+            /** @description Person name */
+            name?: string | null;
+            /**
+             * Format: uuid
+             * @description Restrict the update to the person record of this User ID
+             */
+            userId?: string;
+        };
+        /**
+         * @description Which person records to update when editing a person
+         * @enum {string}
+         */
+        PersonUpdateStrategy: "self" | "everyone";
+        /**
+         * @description Levels of access for managing people resources on behalf of another user.
+         * @enum {string}
+         */
+        PersonUserRole: "read" | "write" | "admin";
         PersonUsersDeleteDto: {
             /**
              * Format: uuid
@@ -7234,1121 +7591,79 @@ export interface components {
             personId: string;
             /**
              * Format: uuid
-             * @description User ID of the user that was given access to the person
-             */
-            sharedWithId: string;
-            /**
-             * Format: uuid
              * @description User ID of the user that gave access to the person
              */
             sharedById?: string;
+            /**
+             * Format: uuid
+             * @description User ID of the user that was given access to the person
+             */
+            sharedWithId: string;
         }[];
-        PluginMethodResponseDto: {
-            /** @description Key */
-            key: string;
-            /** @description Name */
-            name: string;
-            /** @description Title */
-            title: string;
-            /** @description Description */
-            description: string;
-            /** @description Workflow types */
-            types: components["schemas"]["WorkflowType"][];
-            /** @description Ui hints */
-            uiHints: string[];
-            schema?: Record<string, never>;
-            hostFunctions: boolean;
-        };
-        /**
-         * @description Workflow type
-         * @enum {string}
-         */
-        WorkflowType: "AssetV1";
-        PluginResponseDto: {
+        PersonUsersResponseDto: {
             /**
              * Format: uuid
-             * @description Plugin ID
+             * @description Person ID
              */
-            id: string;
-            /** @description Plugin name */
-            name: string;
-            /** @description Plugin title */
-            title: string;
-            /** @description Plugin description */
-            description: string;
-            /** @description Plugin author */
-            author: string;
-            /** @description Plugin version */
-            version: string;
-            /** @description Creation date */
-            createdAt: string;
-            /** @description Last update date */
-            updatedAt: string;
-            /** @description Plugin methods */
-            methods: components["schemas"]["PluginMethodResponseDto"][];
-        };
-        /**
-         * @description Plugin trigger type
-         * @enum {string}
-         */
-        WorkflowTrigger: "AssetCreate" | "AssetMetadataExtraction" | "AssetOcrExtraction" | "AssetTagged";
-        PluginTemplateStepResponseDto: {
-            /** @description Step plugin method */
-            method: string;
-            /** @description Step configuration */
-            config: {
-                [key: string]: unknown;
-            } | null;
-            /** @description Whether the step is enabled */
-            enabled?: boolean;
-        };
-        PluginTemplateResponseDto: {
-            /** @description Template key (unique across all templates) */
-            key: string;
-            /** @description Template title */
-            title: string;
-            /** @description Template description */
-            description: string;
-            /** @description Workflow trigger */
-            trigger: components["schemas"]["WorkflowTrigger"];
-            /** @description Workflow steps */
-            steps: components["schemas"]["PluginTemplateStepResponseDto"][];
-            /** @description Ui hints, for example "smart-album" */
-            uiHints: string[];
-        };
-        /**
-         * @description Queue name
-         * @enum {string}
-         */
-        QueueName: "thumbnailGeneration" | "metadataExtraction" | "videoConversion" | "faceDetection" | "facialRecognition" | "smartSearch" | "duplicateDetection" | "backgroundTask" | "storageTemplateMigration" | "migration" | "search" | "sidecar" | "library" | "notifications" | "backupDatabase" | "ocr" | "workflow" | "integrityCheck" | "editor";
-        QueueResponseDto: {
-            name: components["schemas"]["QueueName"];
-            /** @description Whether the queue is paused */
-            isPaused: boolean;
-            statistics: components["schemas"]["QueueStatisticsDto"];
-        };
-        QueueUpdateDto: {
-            /** @description Whether to pause the queue */
-            isPaused?: boolean;
-        };
-        /**
-         * @description Job name
-         * @enum {string}
-         */
-        JobName: "AssetDelete" | "AssetDeleteCheck" | "AssetDetectFacesQueueAll" | "AssetDetectFaces" | "AssetDetectDuplicatesQueueAll" | "AssetDetectDuplicates" | "AssetEditThumbnailGeneration" | "AssetEncodeVideoQueueAll" | "AssetEncodeVideo" | "AssetEmptyTrash" | "AssetExtractMetadataQueueAll" | "AssetExtractMetadata" | "AssetFileMigration" | "AssetGenerateThumbnailsQueueAll" | "AssetGenerateThumbnails" | "AuditTableCleanup" | "AuthChallengeCleanup" | "DatabaseBackup" | "FacialRecognitionQueueAll" | "FacialRecognition" | "FileDelete" | "FileMigrationQueueAll" | "LibraryDeleteCheck" | "LibraryDelete" | "LibraryRemoveAsset" | "LibraryScanAssetsQueueAll" | "LibrarySyncAssets" | "LibrarySyncFilesQueueAll" | "LibrarySyncFiles" | "LibraryScanQueueAll" | "HlsSessionCleanup" | "MemoryCleanup" | "MemoryGenerate" | "NotificationsCleanup" | "NotifyUserSignup" | "NotifyAlbumInvite" | "NotifyAlbumUpdate" | "UserDelete" | "UserDeleteCheck" | "UserSyncUsage" | "PersonCleanup" | "PersonFileMigration" | "PersonGenerateThumbnail" | "SessionCleanup" | "SendMail" | "SidecarQueueAll" | "SidecarCheck" | "SidecarWrite" | "SmartSearchQueueAll" | "SmartSearch" | "StorageTemplateMigration" | "StorageTemplateMigrationSingle" | "TagCleanup" | "VersionCheck" | "OcrQueueAll" | "Ocr" | "WorkflowAssetTrigger" | "IntegrityUntrackedFilesQueueAll" | "IntegrityUntrackedFiles" | "IntegrityUntrackedRefresh" | "IntegrityMissingFilesQueueAll" | "IntegrityMissingFiles" | "IntegrityMissingFilesRefresh" | "IntegrityChecksumFiles" | "IntegrityChecksumFilesRefresh" | "IntegrityDeleteReportType" | "IntegrityDeleteReports";
-        QueueJobResponseDto: {
-            /** @description Job ID */
-            id?: string;
-            name: components["schemas"]["JobName"];
-            /** @description Job data payload */
-            data: {
-                [key: string]: unknown;
-            };
-            /** @description Job creation timestamp */
-            timestamp: number;
-        };
-        QueueDeleteDto: {
-            /** @description If true, will also remove failed jobs from the queue. */
-            failed?: boolean;
-        };
-        SearchFilter: {
-            id?: components["schemas"]["IdFilter"];
-            libraryId?: components["schemas"]["IdFilterNullable"];
-            type?: components["schemas"]["EnumFilterAssetType"];
-            visibility?: components["schemas"]["EnumFilterAssetVisibility"];
-            isFavorite?: components["schemas"]["BoolFilter"];
-            isMotion?: components["schemas"]["BoolFilter"];
-            isOffline?: components["schemas"]["BoolFilter"];
-            isEncoded?: components["schemas"]["BoolFilter"];
-            hasAlbums?: components["schemas"]["BoolFilter"];
-            hasPeople?: components["schemas"]["BoolFilter"];
-            hasTags?: components["schemas"]["BoolFilter"];
-            city?: components["schemas"]["StringFilterNullable"];
-            state?: components["schemas"]["StringFilterNullable"];
-            country?: components["schemas"]["StringFilterNullable"];
-            make?: components["schemas"]["StringFilterNullable"];
-            model?: components["schemas"]["StringFilterNullable"];
-            lensModel?: components["schemas"]["StringFilterNullable"];
-            description?: components["schemas"]["StringPatternFilter"];
-            originalFileName?: components["schemas"]["StringPatternFilter"];
-            originalPath?: components["schemas"]["StringPatternFilter"];
-            ocr?: components["schemas"]["StringSimilarityFilter"];
-            rating?: components["schemas"]["NumberFilterNullable"];
-            fileSizeInBytes?: components["schemas"]["NumberFilter"];
-            takenAt?: components["schemas"]["DateFilter"];
-            createdAt?: components["schemas"]["DateFilter"];
-            updatedAt?: components["schemas"]["DateFilter"];
-            trashedAt?: components["schemas"]["DateFilterNullable"];
-            personIds?: components["schemas"]["IdsFilter"];
-            tagIds?: components["schemas"]["IdsFilter"];
-            albumIds?: components["schemas"]["IdsFilter"];
-            checksum?: components["schemas"]["StringFilter"];
-            encodedVideoPath?: components["schemas"]["StringFilter"];
-            or?: components["schemas"]["SearchFilterBranch"][];
-        };
-        IdFilter: {
-            /** Format: uuid */
-            eq?: string;
-            /** Format: uuid */
-            ne?: string;
-        };
-        IdFilterNullable: {
-            /** Format: uuid */
-            eq?: string | null;
-            /** Format: uuid */
-            ne?: string | null;
-        };
-        EnumFilterAssetType: {
-            eq?: components["schemas"]["AssetTypeEnum"];
-            ne?: components["schemas"]["AssetTypeEnum"];
-            in?: components["schemas"]["AssetTypeEnum"][];
-            notIn?: components["schemas"]["AssetTypeEnum"][];
-        };
-        EnumFilterAssetVisibility: {
-            eq?: components["schemas"]["AssetVisibility"];
-            ne?: components["schemas"]["AssetVisibility"];
-            in?: components["schemas"]["AssetVisibility"][];
-            notIn?: components["schemas"]["AssetVisibility"][];
-        };
-        BoolFilter: {
-            eq: boolean;
-        };
-        StringFilterNullable: {
-            eq?: string | null;
-            ne?: string | null;
-            in?: string[];
-            notIn?: string[];
-        };
-        StringPatternFilter: {
-            eq?: string | null;
-            ne?: string | null;
-            in?: string[];
-            notIn?: string[];
-            like?: string;
-            notLike?: string;
-            startsWith?: string;
-            endsWith?: string;
-        };
-        StringSimilarityFilter: {
-            matches: string;
-        };
-        NumberFilterNullable: {
-            /** Format: double */
-            eq?: number | null;
-            /** Format: double */
-            ne?: number | null;
-            /** Format: double */
-            lt?: number;
-            /** Format: double */
-            lte?: number;
-            /** Format: double */
-            gt?: number;
-            /** Format: double */
-            gte?: number;
-            in?: number[];
-            notIn?: number[];
-        };
-        NumberFilter: {
-            /** Format: double */
-            eq?: number;
-            /** Format: double */
-            ne?: number;
-            /** Format: double */
-            lt?: number;
-            /** Format: double */
-            lte?: number;
-            /** Format: double */
-            gt?: number;
-            /** Format: double */
-            gte?: number;
-            in?: number[];
-            notIn?: number[];
-        };
-        DateFilter: {
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            eq?: string;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            ne?: string;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            gt?: string;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            gte?: string;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            lt?: string;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            lte?: string;
-        };
-        DateFilterNullable: {
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            eq?: string | null;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            ne?: string | null;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            gt?: string;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            gte?: string;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            lt?: string;
-            /**
-             * Format: date-time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            lte?: string;
-        };
-        IdsFilter: {
-            any?: string[];
-            all?: string[];
-            none?: string[];
-        };
-        StringFilter: {
-            eq?: string;
-            ne?: string;
-            in?: string[];
-            notIn?: string[];
-        };
-        SearchFilterBranch: {
-            id?: components["schemas"]["IdFilter"];
-            libraryId?: components["schemas"]["IdFilterNullable"];
-            type?: components["schemas"]["EnumFilterAssetType"];
-            visibility?: components["schemas"]["EnumFilterAssetVisibility"];
-            isFavorite?: components["schemas"]["BoolFilter"];
-            isMotion?: components["schemas"]["BoolFilter"];
-            isOffline?: components["schemas"]["BoolFilter"];
-            isEncoded?: components["schemas"]["BoolFilter"];
-            hasAlbums?: components["schemas"]["BoolFilter"];
-            hasPeople?: components["schemas"]["BoolFilter"];
-            hasTags?: components["schemas"]["BoolFilter"];
-            city?: components["schemas"]["StringFilterNullable"];
-            state?: components["schemas"]["StringFilterNullable"];
-            country?: components["schemas"]["StringFilterNullable"];
-            make?: components["schemas"]["StringFilterNullable"];
-            model?: components["schemas"]["StringFilterNullable"];
-            lensModel?: components["schemas"]["StringFilterNullable"];
-            description?: components["schemas"]["StringPatternFilter"];
-            originalFileName?: components["schemas"]["StringPatternFilter"];
-            originalPath?: components["schemas"]["StringPatternFilter"];
-            ocr?: components["schemas"]["StringSimilarityFilter"];
-            rating?: components["schemas"]["NumberFilterNullable"];
-            fileSizeInBytes?: components["schemas"]["NumberFilter"];
-            takenAt?: components["schemas"]["DateFilter"];
-            createdAt?: components["schemas"]["DateFilter"];
-            updatedAt?: components["schemas"]["DateFilter"];
-            trashedAt?: components["schemas"]["DateFilterNullable"];
-            personIds?: components["schemas"]["IdsFilter"];
-            tagIds?: components["schemas"]["IdsFilter"];
-            albumIds?: components["schemas"]["IdsFilter"];
-            checksum?: components["schemas"]["StringFilter"];
-            encodedVideoPath?: components["schemas"]["StringFilter"];
-        };
-        SearchOrder: {
-            /** @default fileCreatedAt */
-            field: components["schemas"]["SearchOrderField"];
-            /** @default desc */
-            direction: components["schemas"]["AssetOrder"];
-        };
-        /** @enum {string} */
-        SearchOrderField: "fileCreatedAt" | "localDateTime" | "fileSizeInBytes" | "rating";
-        MetadataSearchDto: {
+            personId: string;
+            /** @description Access role */
+            role: components["schemas"]["PersonUserRole"];
+            /** @description The user that gave access to this person */
+            sharedBy: components["schemas"]["UserResponseDto"];
             /**
              * Format: uuid
-             * @deprecated
-             * @description Library ID to filter by
+             * @description User ID of the user that gave access to this person
              */
-            libraryId?: string | null;
-            /** @deprecated */
-            type?: components["schemas"]["AssetTypeEnum"];
-            /**
-             * @deprecated
-             * @description Filter by encoded status
-             */
-            isEncoded?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by favorite status
-             */
-            isFavorite?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by motion photo status
-             */
-            isMotion?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by offline status
-             */
-            isOffline?: boolean;
-            /** @deprecated */
-            visibility?: components["schemas"]["AssetVisibility"];
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by creation date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by creation date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by update date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by update date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by trash date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            trashedBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by trash date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            trashedAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by taken date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            takenBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by taken date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            takenAfter?: string;
-            /**
-             * @deprecated
-             * @description Filter by city name
-             */
-            city?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by state/province name
-             */
-            state?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by country name
-             */
-            country?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by camera make
-             */
-            make?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by camera model
-             */
-            model?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by lens model
-             */
-            lensModel?: string | null;
-            /**
-             * @deprecated
-             * @description Filter assets not in any album
-             */
-            isNotInAlbum?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by person IDs
-             */
-            personIds?: string[];
-            /**
-             * @deprecated
-             * @description Filter by tag IDs
-             */
-            tagIds?: string[] | null;
-            /**
-             * @deprecated
-             * @description Filter by album IDs
-             */
-            albumIds?: string[];
-            /**
-             * @deprecated
-             * @description Filter by rating [1-5], or null for unrated
-             */
-            rating?: number | null;
-            /**
-             * @deprecated
-             * @description Filter by OCR text content
-             */
-            ocr?: string;
-            /**
-             * @deprecated
-             * @description Include deleted assets
-             */
-            withDeleted?: boolean;
-            /** @description Include EXIF data in response */
-            withExif?: boolean;
-            /**
-             * @description Number of results to return
-             * @default 250
-             */
-            size: number;
-            /** @description Include stacked assets */
-            withStacked?: boolean;
-            /** @description Include people data in response */
-            withPeople?: boolean;
-            filter?: components["schemas"]["SearchFilter"];
+            sharedById: string;
+            /** @description The user that was given access to this person */
+            sharedWith: components["schemas"]["UserResponseDto"];
             /**
              * Format: uuid
-             * @deprecated
-             * @description Filter by asset ID
+             * @description User ID of the user that was given access to this person
              */
-            id?: string;
+            sharedWithId: string;
+        }[];
+        PinCodeChangeDto: {
             /**
-             * @deprecated
-             * @description Filter by description text
+             * @description New PIN code (6 digits)
+             * @example 123456
              */
-            description?: string;
+            newPinCode: string;
             /**
-             * @deprecated
-             * @description Filter by file checksum
+             * @description User password (required if PIN code is not provided)
+             * @example password
              */
-            checksum?: string;
+            password?: string;
             /**
-             * @deprecated
-             * @description Filter by original file name
+             * @description New PIN code (6 digits)
+             * @example 123456
              */
-            originalFileName?: string;
-            /**
-             * @deprecated
-             * @description Filter by original file path
-             */
-            originalPath?: string;
-            /**
-             * @deprecated
-             * @description Filter by preview file path
-             */
-            previewPath?: string;
-            /**
-             * @deprecated
-             * @description Filter by thumbnail file path
-             */
-            thumbnailPath?: string;
-            /**
-             * @deprecated
-             * @description Filter by encoded video file path
-             */
-            encodedVideoPath?: string;
-            /**
-             * @deprecated
-             * @description Sort order
-             */
-            order?: components["schemas"]["AssetOrder"];
-            /**
-             * @deprecated
-             * @description Page number
-             */
-            page?: number;
-            orderBy?: components["schemas"]["SearchOrder"];
-            /** @description Cursor for the next page of results */
-            cursor?: string;
+            pinCode?: string;
         };
-        SearchAlbumResponseDto: {
-            /** @description Total number of matching albums */
-            total: number;
-            /** @description Number of albums in this page */
-            count: number;
-            items: components["schemas"]["AlbumResponseDto"][];
-            facets: components["schemas"]["SearchFacetResponseDto"][];
+        PinCodeResetDto: {
+            /**
+             * @description User password (required if PIN code is not provided)
+             * @example password
+             */
+            password?: string;
+            /**
+             * @description New PIN code (6 digits)
+             * @example 123456
+             */
+            pinCode?: string;
         };
-        SearchFacetResponseDto: {
-            /** @description Facet field name */
-            fieldName: string;
-            counts: components["schemas"]["SearchFacetCountResponseDto"][];
-        };
-        SearchFacetCountResponseDto: {
-            /** @description Number of assets with this facet value */
-            count: number;
-            /** @description Facet value */
-            value: string;
-        };
-        SearchAssetResponseDto: {
-            /** @description Total number of matching assets */
-            total: number;
-            /** @description Number of assets in this page */
-            count: number;
-            items: components["schemas"]["AssetResponseDto"][];
-            facets: components["schemas"]["SearchFacetResponseDto"][];
+        PinCodeSetupDto: {
             /**
-             * @deprecated
-             * @description Next page token
+             * @description PIN code (6 digits)
+             * @example 123456
              */
-            nextPage: string | null;
-            /** @description Cursor for the next page of results */
-            nextCursor: string | null;
-        };
-        SearchResponseDto: {
-            albums: components["schemas"]["SearchAlbumResponseDto"];
-            assets: components["schemas"]["SearchAssetResponseDto"];
-        };
-        StatisticsSearchDto: {
-            /**
-             * Format: uuid
-             * @deprecated
-             * @description Library ID to filter by
-             */
-            libraryId?: string | null;
-            /** @deprecated */
-            type?: components["schemas"]["AssetTypeEnum"];
-            /**
-             * @deprecated
-             * @description Filter by encoded status
-             */
-            isEncoded?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by favorite status
-             */
-            isFavorite?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by motion photo status
-             */
-            isMotion?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by offline status
-             */
-            isOffline?: boolean;
-            /** @deprecated */
-            visibility?: components["schemas"]["AssetVisibility"];
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by creation date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by creation date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by update date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by update date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by trash date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            trashedBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by trash date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            trashedAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by taken date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            takenBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by taken date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            takenAfter?: string;
-            /**
-             * @deprecated
-             * @description Filter by city name
-             */
-            city?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by state/province name
-             */
-            state?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by country name
-             */
-            country?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by camera make
-             */
-            make?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by camera model
-             */
-            model?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by lens model
-             */
-            lensModel?: string | null;
-            /**
-             * @deprecated
-             * @description Filter assets not in any album
-             */
-            isNotInAlbum?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by person IDs
-             */
-            personIds?: string[];
-            /**
-             * @deprecated
-             * @description Filter by tag IDs
-             */
-            tagIds?: string[] | null;
-            /**
-             * @deprecated
-             * @description Filter by album IDs
-             */
-            albumIds?: string[];
-            /**
-             * @deprecated
-             * @description Filter by rating [1-5], or null for unrated
-             */
-            rating?: number | null;
-            /**
-             * @deprecated
-             * @description Filter by OCR text content
-             */
-            ocr?: string;
-            /**
-             * @deprecated
-             * @description Filter by description text
-             */
-            description?: string;
-            filter?: components["schemas"]["SearchFilter"];
-        };
-        SearchStatisticsResponseDto: {
-            /** @description Total number of matching assets */
-            total: number;
-        };
-        RandomSearchDto: {
-            /**
-             * Format: uuid
-             * @deprecated
-             * @description Library ID to filter by
-             */
-            libraryId?: string | null;
-            /** @deprecated */
-            type?: components["schemas"]["AssetTypeEnum"];
-            /**
-             * @deprecated
-             * @description Filter by encoded status
-             */
-            isEncoded?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by favorite status
-             */
-            isFavorite?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by motion photo status
-             */
-            isMotion?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by offline status
-             */
-            isOffline?: boolean;
-            /** @deprecated */
-            visibility?: components["schemas"]["AssetVisibility"];
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by creation date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by creation date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by update date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by update date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by trash date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            trashedBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by trash date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            trashedAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by taken date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            takenBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by taken date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            takenAfter?: string;
-            /**
-             * @deprecated
-             * @description Filter by city name
-             */
-            city?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by state/province name
-             */
-            state?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by country name
-             */
-            country?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by camera make
-             */
-            make?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by camera model
-             */
-            model?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by lens model
-             */
-            lensModel?: string | null;
-            /**
-             * @deprecated
-             * @description Filter assets not in any album
-             */
-            isNotInAlbum?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by person IDs
-             */
-            personIds?: string[];
-            /**
-             * @deprecated
-             * @description Filter by tag IDs
-             */
-            tagIds?: string[] | null;
-            /**
-             * @deprecated
-             * @description Filter by album IDs
-             */
-            albumIds?: string[];
-            /**
-             * @deprecated
-             * @description Filter by rating [1-5], or null for unrated
-             */
-            rating?: number | null;
-            /**
-             * @deprecated
-             * @description Filter by OCR text content
-             */
-            ocr?: string;
-            /**
-             * @deprecated
-             * @description Include deleted assets
-             */
-            withDeleted?: boolean;
-            /** @description Include EXIF data in response */
-            withExif?: boolean;
-            /**
-             * @description Number of results to return
-             * @default 250
-             */
-            size: number;
-            /** @description Include stacked assets */
-            withStacked?: boolean;
-            /** @description Include people data in response */
-            withPeople?: boolean;
-            filter?: components["schemas"]["SearchFilter"];
-        };
-        SmartSearchDto: {
-            /**
-             * Format: uuid
-             * @deprecated
-             * @description Library ID to filter by
-             */
-            libraryId?: string | null;
-            /** @deprecated */
-            type?: components["schemas"]["AssetTypeEnum"];
-            /**
-             * @deprecated
-             * @description Filter by encoded status
-             */
-            isEncoded?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by favorite status
-             */
-            isFavorite?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by motion photo status
-             */
-            isMotion?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by offline status
-             */
-            isOffline?: boolean;
-            /** @deprecated */
-            visibility?: components["schemas"]["AssetVisibility"];
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by creation date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by creation date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by update date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by update date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by trash date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            trashedBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by trash date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            trashedAfter?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by taken date (before)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            takenBefore?: string;
-            /**
-             * Format: date-time
-             * @deprecated
-             * @description Filter by taken date (after)
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            takenAfter?: string;
-            /**
-             * @deprecated
-             * @description Filter by city name
-             */
-            city?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by state/province name
-             */
-            state?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by country name
-             */
-            country?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by camera make
-             */
-            make?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by camera model
-             */
-            model?: string | null;
-            /**
-             * @deprecated
-             * @description Filter by lens model
-             */
-            lensModel?: string | null;
-            /**
-             * @deprecated
-             * @description Filter assets not in any album
-             */
-            isNotInAlbum?: boolean;
-            /**
-             * @deprecated
-             * @description Filter by person IDs
-             */
-            personIds?: string[];
-            /**
-             * @deprecated
-             * @description Filter by tag IDs
-             */
-            tagIds?: string[] | null;
-            /**
-             * @deprecated
-             * @description Filter by album IDs
-             */
-            albumIds?: string[];
-            /**
-             * @deprecated
-             * @description Filter by rating [1-5], or null for unrated
-             */
-            rating?: number | null;
-            /**
-             * @deprecated
-             * @description Filter by OCR text content
-             */
-            ocr?: string;
-            /**
-             * @deprecated
-             * @description Include deleted assets
-             */
-            withDeleted?: boolean;
-            /** @description Include EXIF data in response */
-            withExif?: boolean;
-            /**
-             * @description Number of results to return
-             * @default 100
-             */
-            size: number;
-            /** @description Natural language search query */
-            query?: string;
-            /**
-             * Format: uuid
-             * @description Asset ID to use as search reference
-             */
-            queryAssetId?: string;
-            /** @description Search language code */
-            language?: string;
-            /**
-             * @deprecated
-             * @description Page number
-             */
-            page?: number;
-            filter?: components["schemas"]["SearchFilter"];
-        };
-        SearchExploreItem: {
-            /** @description Explore value */
-            value: string;
-            data: components["schemas"]["AssetResponseDto"];
-        };
-        SearchExploreResponseDto: {
-            /** @description Explore field name */
-            fieldName: string;
-            items: components["schemas"]["SearchExploreItem"][];
+            pinCode: string;
         };
         PlacesResponseDto: {
-            /** @description Place name */
-            name: string;
+            /** @description Administrative level 1 name (state/province) */
+            admin1name?: string;
+            /** @description Administrative level 2 name (county/district) */
+            admin2name?: string;
             /**
              * Format: double
              * @description Latitude coordinate
@@ -8359,54 +7674,596 @@ export interface components {
              * @description Longitude coordinate
              */
             longitude: number;
-            /** @description Administrative level 1 name (state/province) */
-            admin1name?: string;
-            /** @description Administrative level 2 name (county/district) */
-            admin2name?: string;
+            /** @description Place name */
+            name: string;
         };
-        ServerAboutResponseDto: {
-            /** @description Server version */
+        PluginMethodResponseDto: {
+            /** @description Description */
+            description: string;
+            hostFunctions: boolean;
+            /** @description Key */
+            key: string;
+            /** @description Name */
+            name: string;
+            schema?: Record<string, never>;
+            /** @description Title */
+            title: string;
+            /** @description Workflow types */
+            types: components["schemas"]["WorkflowType"][];
+            /** @description Ui hints */
+            uiHints: string[];
+        };
+        PluginResponseDto: {
+            /** @description Plugin author */
+            author: string;
+            /** @description Creation date */
+            createdAt: string;
+            /** @description Plugin description */
+            description: string;
+            /**
+             * Format: uuid
+             * @description Plugin ID
+             */
+            id: string;
+            /** @description Plugin methods */
+            methods: components["schemas"]["PluginMethodResponseDto"][];
+            /** @description Plugin name */
+            name: string;
+            /** @description Plugin title */
+            title: string;
+            /** @description Last update date */
+            updatedAt: string;
+            /** @description Plugin version */
             version: string;
-            /** @description URL to version information */
-            versionUrl: string;
-            /** @description Repository name */
-            repository?: string;
-            /** @description Repository URL */
-            repositoryUrl?: string;
-            /** @description Source reference (branch/tag) */
-            sourceRef?: string;
-            /** @description Source commit hash */
-            sourceCommit?: string;
-            /** @description Source URL */
-            sourceUrl?: string;
+        };
+        PluginTemplateResponseDto: {
+            /** @description Template description */
+            description: string;
+            /** @description Template key (unique across all templates) */
+            key: string;
+            /** @description Workflow steps */
+            steps: components["schemas"]["PluginTemplateStepResponseDto"][];
+            /** @description Template title */
+            title: string;
+            /** @description Workflow trigger */
+            trigger: components["schemas"]["WorkflowTrigger"];
+            /** @description Ui hints, for example "smart-album" */
+            uiHints: string[];
+        };
+        PluginTemplateStepResponseDto: {
+            /** @description Step configuration */
+            config: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Whether the step is enabled */
+            enabled?: boolean;
+            /** @description Step plugin method */
+            method: string;
+        };
+        /** @description Configuration properties that are visible to everyone */
+        PublicConfigDto: {
+            ffmpeg: components["schemas"]["PublicConfigFFmpegDto"];
+            map: components["schemas"]["PublicConfigMapDto"];
+            oauth: components["schemas"]["PublicConfigOAuthDto"];
+            passkey: components["schemas"]["PublicConfigPasskeyDto"];
+            passwordLogin: components["schemas"]["PublicConfigPasswordLoginDto"];
+            server: components["schemas"]["PublicConfigServerDto"];
+        };
+        PublicConfigFFmpegDto: {
+            realtime: components["schemas"]["PublicConfigFFmpegRealtimeDto"];
+        };
+        PublicConfigFFmpegRealtimeDto: {
+            /** @description Enable real-time HLS transcoding (alpha) */
+            enabled: boolean;
+        };
+        PublicConfigMapDto: {
+            /**
+             * Format: uri
+             * @description Dark map style URL
+             */
+            darkStyle: string;
+            /** @description Enabled */
+            enabled: boolean;
+            /**
+             * Format: uri
+             * @description Light map style URL
+             */
+            lightStyle: string;
+        };
+        PublicConfigOAuthDto: {
+            /** @description Auto launch */
+            autoLaunch: boolean;
+            /** @description Button text */
+            buttonText: string;
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        PublicConfigPasskeyDto: {
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        PublicConfigPasswordLoginDto: {
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        PublicConfigServerDto: {
+            /** @description Login page message */
+            loginPageMessage: string;
+        };
+        PurchaseResponse: {
+            /** @description Date until which to hide buy button */
+            hideBuyButtonUntil: string;
+            /** @description Whether to show support badge */
+            showSupportBadge: boolean;
+        };
+        PurchaseUpdate: {
+            /** @description Date until which to hide buy button */
+            hideBuyButtonUntil?: string;
+            /** @description Whether to show support badge */
+            showSupportBadge?: boolean;
+        };
+        /**
+         * @description Queue command to execute
+         * @enum {string}
+         */
+        QueueCommand: "start" | "pause" | "resume" | "empty" | "clear-failed";
+        QueueCommandDto: {
+            command: components["schemas"]["QueueCommand"];
+            /** @description Force the command execution (if applicable) */
+            force?: boolean;
+        };
+        QueueDeleteDto: {
+            /** @description If true, will also remove failed jobs from the queue. */
+            failed?: boolean;
+        };
+        QueueJobResponseDto: {
+            /** @description Job data payload */
+            data: {
+                [key: string]: unknown;
+            };
+            /** @description Job ID */
+            id?: string;
+            name: components["schemas"]["JobName"];
+            /** @description Job creation timestamp */
+            timestamp: number;
+        };
+        /**
+         * @description Queue job status
+         * @enum {string}
+         */
+        QueueJobStatus: "active" | "failed" | "completed" | "delayed" | "waiting";
+        /**
+         * @description Queue name
+         * @enum {string}
+         */
+        QueueName: "thumbnailGeneration" | "metadataExtraction" | "videoConversion" | "faceDetection" | "facialRecognition" | "smartSearch" | "duplicateDetection" | "backgroundTask" | "storageTemplateMigration" | "migration" | "search" | "sidecar" | "library" | "notifications" | "backupDatabase" | "ocr" | "workflow" | "integrityCheck" | "editor";
+        QueueResponseDto: {
+            /** @description Whether the queue is paused */
+            isPaused: boolean;
+            name: components["schemas"]["QueueName"];
+            statistics: components["schemas"]["QueueStatisticsDto"];
+        };
+        QueueResponseLegacyDto: {
+            jobCounts: components["schemas"]["QueueStatisticsDto"];
+            queueStatus: components["schemas"]["QueueStatusLegacyDto"];
+        };
+        QueueStatisticsDto: {
+            /** @description Number of active jobs */
+            active: number;
+            /** @description Number of completed jobs */
+            completed: number;
+            /** @description Number of delayed jobs */
+            delayed: number;
+            /** @description Number of failed jobs */
+            failed: number;
+            /** @description Number of paused jobs */
+            paused: number;
+            /** @description Number of waiting jobs */
+            waiting: number;
+        };
+        QueueStatusLegacyDto: {
+            /** @description Whether the queue is currently active (has running jobs) */
+            isActive: boolean;
+            /** @description Whether the queue is paused */
+            isPaused: boolean;
+        };
+        QueueUpdateDto: {
+            /** @description Whether to pause the queue */
+            isPaused?: boolean;
+        };
+        QueuesResponseLegacyDto: {
+            backgroundTask: components["schemas"]["QueueResponseLegacyDto"];
+            backupDatabase: components["schemas"]["QueueResponseLegacyDto"];
+            duplicateDetection: components["schemas"]["QueueResponseLegacyDto"];
+            editor: components["schemas"]["QueueResponseLegacyDto"];
+            faceDetection: components["schemas"]["QueueResponseLegacyDto"];
+            facialRecognition: components["schemas"]["QueueResponseLegacyDto"];
+            integrityCheck: components["schemas"]["QueueResponseLegacyDto"];
+            library: components["schemas"]["QueueResponseLegacyDto"];
+            metadataExtraction: components["schemas"]["QueueResponseLegacyDto"];
+            migration: components["schemas"]["QueueResponseLegacyDto"];
+            notifications: components["schemas"]["QueueResponseLegacyDto"];
+            ocr: components["schemas"]["QueueResponseLegacyDto"];
+            search: components["schemas"]["QueueResponseLegacyDto"];
+            sidecar: components["schemas"]["QueueResponseLegacyDto"];
+            smartSearch: components["schemas"]["QueueResponseLegacyDto"];
+            storageTemplateMigration: components["schemas"]["QueueResponseLegacyDto"];
+            thumbnailGeneration: components["schemas"]["QueueResponseLegacyDto"];
+            videoConversion: components["schemas"]["QueueResponseLegacyDto"];
+            workflow: components["schemas"]["QueueResponseLegacyDto"];
+        };
+        RandomSearchDto: {
+            /**
+             * @deprecated
+             * @description Filter by album IDs
+             */
+            albumIds?: string[];
+            /**
+             * @deprecated
+             * @description Filter by city name
+             */
+            city?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by country name
+             */
+            country?: string | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by creation date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by creation date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdBefore?: string;
+            filter?: components["schemas"]["SearchFilter"];
+            /**
+             * @deprecated
+             * @description Filter by encoded status
+             */
+            isEncoded?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by favorite status
+             */
+            isFavorite?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by motion photo status
+             */
+            isMotion?: boolean;
+            /**
+             * @deprecated
+             * @description Filter assets not in any album
+             */
+            isNotInAlbum?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by offline status
+             */
+            isOffline?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by lens model
+             */
+            lensModel?: string | null;
+            /**
+             * Format: uuid
+             * @deprecated
+             * @description Library ID to filter by
+             */
+            libraryId?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by camera make
+             */
+            make?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by camera model
+             */
+            model?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by OCR text content
+             */
+            ocr?: string;
+            /**
+             * @deprecated
+             * @description Filter by person IDs
+             */
+            personIds?: string[];
+            /**
+             * @deprecated
+             * @description Filter by rating [1-5], or null for unrated
+             */
+            rating?: number | null;
+            /**
+             * @description Number of results to return
+             * @default 250
+             */
+            size: number;
+            /**
+             * @deprecated
+             * @description Filter by state/province name
+             */
+            state?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by tag IDs
+             */
+            tagIds?: string[] | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by taken date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            takenAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by taken date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            takenBefore?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by trash date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            trashedAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by trash date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            trashedBefore?: string;
+            /** @deprecated */
+            type?: components["schemas"]["AssetTypeEnum"];
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by update date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by update date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedBefore?: string;
+            /** @deprecated */
+            visibility?: components["schemas"]["AssetVisibility"];
+            /**
+             * @deprecated
+             * @description Include deleted assets
+             */
+            withDeleted?: boolean;
+            /** @description Include EXIF data in response */
+            withExif?: boolean;
+            /** @description Include people data in response */
+            withPeople?: boolean;
+            /** @description Include stacked assets */
+            withStacked?: boolean;
+        };
+        RatingsResponse: {
+            /** @description Whether ratings are enabled */
+            enabled: boolean;
+        };
+        RatingsUpdate: {
+            /** @description Whether ratings are enabled */
+            enabled?: boolean;
+        };
+        /**
+         * @description Reaction level
+         * @enum {string}
+         */
+        ReactionLevel: "album" | "asset";
+        /**
+         * @description Reaction type
+         * @enum {string}
+         */
+        ReactionType: "comment" | "like";
+        RecentlyAddedResponse: {
+            /** @description Whether the recently added page appears in the web sidebar */
+            sidebarWeb: boolean;
+        };
+        RecentlyAddedUpdate: {
+            /** @description Whether the recently added page appears in the web sidebar */
+            sidebarWeb?: boolean;
+        };
+        /**
+         * @description Release channel
+         * @enum {string}
+         */
+        ReleaseChannel: "stable" | "releaseCandidate";
+        ReleaseEventV1: {
+            /** @description When the server last checked for a latest version. As an ISO timestamp */
+            checkedAt: string;
+            /** @description Whether a new version is available */
+            isAvailable: boolean;
+            releaseVersion: components["schemas"]["ServerVersionResponseDto"];
+            serverVersion: components["schemas"]["ServerVersionResponseDto"];
+            /** @description Release type */
+            type: components["schemas"]["ReleaseType"] | null;
+        };
+        /** @enum {string} */
+        ReleaseType: "major" | "premajor" | "minor" | "preminor" | "patch" | "prepatch" | "prerelease";
+        ReverseGeocodingStateResponseDto: {
+            /** @description Last import file name */
+            lastImportFileName: string | null;
+            /** @description Last update timestamp */
+            lastUpdate: string | null;
+        };
+        RotateParameters: {
+            /** @description Rotation angle in degrees */
+            angle: number;
+        };
+        SearchAssetResponseDto: {
+            /** @description Number of assets in this page */
+            count: number;
+            items: components["schemas"]["AssetResponseDto"][];
+            /** @description Cursor for the next page of results */
+            nextCursor: string | null;
+            /**
+             * @deprecated
+             * @description Next page token
+             */
+            nextPage: string | null;
+        };
+        SearchExploreItem: {
+            data: components["schemas"]["AssetResponseDto"];
+            /** @description Explore value */
+            value: string;
+        };
+        SearchExploreResponseDto: {
+            /** @description Explore field name */
+            fieldName: string;
+            items: components["schemas"]["SearchExploreItem"][];
+        };
+        SearchFilter: {
+            albumIds?: components["schemas"]["IdsFilter"];
+            checksum?: components["schemas"]["StringFilter"];
+            city?: components["schemas"]["StringFilterNullable"];
+            country?: components["schemas"]["StringFilterNullable"];
+            createdAt?: components["schemas"]["DateFilter"];
+            description?: components["schemas"]["StringPatternFilter"];
+            encodedVideoPath?: components["schemas"]["StringFilter"];
+            fileSizeInBytes?: components["schemas"]["NumberFilter"];
+            hasAlbums?: components["schemas"]["BoolFilter"];
+            hasPeople?: components["schemas"]["BoolFilter"];
+            hasTags?: components["schemas"]["BoolFilter"];
+            id?: components["schemas"]["IdFilter"];
+            isEncoded?: components["schemas"]["BoolFilter"];
+            isFavorite?: components["schemas"]["BoolFilter"];
+            isMotion?: components["schemas"]["BoolFilter"];
+            isOffline?: components["schemas"]["BoolFilter"];
+            lensModel?: components["schemas"]["StringFilterNullable"];
+            libraryId?: components["schemas"]["IdFilterNullable"];
+            make?: components["schemas"]["StringFilterNullable"];
+            model?: components["schemas"]["StringFilterNullable"];
+            ocr?: components["schemas"]["StringSimilarityFilter"];
+            or?: components["schemas"]["SearchFilterBranch"][];
+            originalFileName?: components["schemas"]["StringPatternFilter"];
+            originalPath?: components["schemas"]["StringPatternFilter"];
+            personIds?: components["schemas"]["IdsFilter"];
+            rating?: components["schemas"]["NumberFilterNullable"];
+            state?: components["schemas"]["StringFilterNullable"];
+            tagIds?: components["schemas"]["IdsFilter"];
+            takenAt?: components["schemas"]["DateFilter"];
+            trashedAt?: components["schemas"]["DateFilterNullable"];
+            type?: components["schemas"]["EnumFilterAssetType"];
+            updatedAt?: components["schemas"]["DateFilter"];
+            visibility?: components["schemas"]["EnumFilterAssetVisibility"];
+        };
+        SearchFilterBranch: {
+            albumIds?: components["schemas"]["IdsFilter"];
+            checksum?: components["schemas"]["StringFilter"];
+            city?: components["schemas"]["StringFilterNullable"];
+            country?: components["schemas"]["StringFilterNullable"];
+            createdAt?: components["schemas"]["DateFilter"];
+            description?: components["schemas"]["StringPatternFilter"];
+            encodedVideoPath?: components["schemas"]["StringFilter"];
+            fileSizeInBytes?: components["schemas"]["NumberFilter"];
+            hasAlbums?: components["schemas"]["BoolFilter"];
+            hasPeople?: components["schemas"]["BoolFilter"];
+            hasTags?: components["schemas"]["BoolFilter"];
+            id?: components["schemas"]["IdFilter"];
+            isEncoded?: components["schemas"]["BoolFilter"];
+            isFavorite?: components["schemas"]["BoolFilter"];
+            isMotion?: components["schemas"]["BoolFilter"];
+            isOffline?: components["schemas"]["BoolFilter"];
+            lensModel?: components["schemas"]["StringFilterNullable"];
+            libraryId?: components["schemas"]["IdFilterNullable"];
+            make?: components["schemas"]["StringFilterNullable"];
+            model?: components["schemas"]["StringFilterNullable"];
+            ocr?: components["schemas"]["StringSimilarityFilter"];
+            originalFileName?: components["schemas"]["StringPatternFilter"];
+            originalPath?: components["schemas"]["StringPatternFilter"];
+            personIds?: components["schemas"]["IdsFilter"];
+            rating?: components["schemas"]["NumberFilterNullable"];
+            state?: components["schemas"]["StringFilterNullable"];
+            tagIds?: components["schemas"]["IdsFilter"];
+            takenAt?: components["schemas"]["DateFilter"];
+            trashedAt?: components["schemas"]["DateFilterNullable"];
+            type?: components["schemas"]["EnumFilterAssetType"];
+            updatedAt?: components["schemas"]["DateFilter"];
+            visibility?: components["schemas"]["EnumFilterAssetVisibility"];
+        };
+        SearchOrder: {
+            /** @default desc */
+            direction: components["schemas"]["AssetOrder"];
+            /** @default fileCreatedAt */
+            field: components["schemas"]["SearchOrderField"];
+        };
+        /** @enum {string} */
+        SearchOrderField: "fileCreatedAt" | "localDateTime" | "fileSizeInBytes" | "rating";
+        SearchResponseDto: {
+            assets: components["schemas"]["SearchAssetResponseDto"];
+        };
+        SearchStatisticsResponseDto: {
+            /** @description Total number of matching assets */
+            total: number;
+        };
+        /**
+         * @description Suggestion type
+         * @enum {string}
+         */
+        SearchSuggestionType: "country" | "state" | "city" | "camera-make" | "camera-model" | "camera-lens-model";
+        ServerAboutResponseDto: {
             /** @description Build identifier */
             build?: string;
-            /** @description Build URL */
-            buildUrl?: string;
             /** @description Build image name */
             buildImage?: string;
             /** @description Build image URL */
             buildImageUrl?: string;
-            /** @description Node.js version */
-            nodejs?: string;
+            /** @description Build URL */
+            buildUrl?: string;
+            /** @description ExifTool version */
+            exiftool?: string;
             /** @description FFmpeg version */
             ffmpeg?: string;
             /** @description ImageMagick version */
             imagemagick?: string;
             /** @description libvips version */
             libvips?: string;
-            /** @description ExifTool version */
-            exiftool?: string;
             /** @description Whether the server is licensed */
             licensed: boolean;
-            /** @description Third-party source URL */
-            thirdPartySourceUrl?: string;
+            /** @description Node.js version */
+            nodejs?: string;
+            /** @description Repository name */
+            repository?: string;
+            /** @description Repository URL */
+            repositoryUrl?: string;
+            /** @description Source commit hash */
+            sourceCommit?: string;
+            /** @description Source reference (branch/tag) */
+            sourceRef?: string;
+            /** @description Source URL */
+            sourceUrl?: string;
             /** @description Third-party bug/feature URL */
             thirdPartyBugFeatureUrl?: string;
             /** @description Third-party documentation URL */
             thirdPartyDocumentationUrl?: string;
+            /** @description Third-party source URL */
+            thirdPartySourceUrl?: string;
             /** @description Third-party support URL */
             thirdPartySupportUrl?: string;
+            /** @description Server version */
+            version: string;
+            /** @description URL to version information */
+            versionUrl: string;
         };
         ServerApkLinksDto: {
             /** @description APK download link for ARM64 v8a architecture */
@@ -8418,30 +8275,139 @@ export interface components {
             /** @description APK download link for x86_64 architecture */
             x86_64: string;
         };
-        ServerStorageResponseDto: {
-            /** @description Total disk size (human-readable format) */
-            diskSize: string;
-            /** @description Used disk space (human-readable format) */
-            diskUse: string;
-            /** @description Available disk space (human-readable format) */
-            diskAvailable: string;
-            /** @description Total disk size in bytes */
-            diskSizeRaw: number;
-            /** @description Used disk space in bytes */
-            diskUseRaw: number;
-            /** @description Available disk space in bytes */
-            diskAvailableRaw: number;
+        ServerConfigDto: {
+            /** @description External domain URL */
+            externalDomain: string;
+            /** @description Whether the server has been initialized */
+            isInitialized: boolean;
+            /** @description Whether the admin has completed onboarding */
+            isOnboarded: boolean;
+            /** @description Login page message */
+            loginPageMessage: string;
+            /** @description Whether maintenance mode is active */
+            maintenanceMode: boolean;
+            /** @description Map dark style URL */
+            mapDarkStyleUrl: string;
+            /** @description Map light style URL */
+            mapLightStyleUrl: string;
+            /** @description People min faces server default */
+            minFaces: number;
             /**
-             * Format: double
-             * @description Disk usage percentage (0-100)
+             * @description OAuth account management URL
+             * @default
              */
-            diskUsagePercentage: number;
+            oauthAccountManagementUrl: string;
+            /** @description OAuth button text */
+            oauthButtonText: string;
+            /** @description Whether public user registration is enabled */
+            publicUsers: boolean;
+            /** @description Number of days before trashed assets are permanently deleted */
+            trashDays: number;
+            /** @description Delay in days before deleted users are permanently removed */
+            userDeleteDelay: number;
+        };
+        /**
+         * @description Server feature level
+         * @enum {integer}
+         */
+        ServerFeatureLevel: 1 | 2 | 3 | 4 | 5;
+        ServerFeaturesDto: {
+            /** @description Whether config file is available */
+            configFile: boolean;
+            /** @description Whether duplicate detection is enabled */
+            duplicateDetection: boolean;
+            /** @description Whether email notifications are enabled */
+            email: boolean;
+            /** @description Whether facial recognition is enabled */
+            facialRecognition: boolean;
+            /** @description Whether face import is enabled */
+            importFaces: boolean;
+            /** @description Whether map feature is enabled */
+            map: boolean;
+            /** @description Whether OAuth is enabled */
+            oauth: boolean;
+            /** @description Whether OAuth auto-launch is enabled */
+            oauthAutoLaunch: boolean;
+            /** @description Whether OCR is enabled */
+            ocr: boolean;
+            /** @description Whether password login is enabled */
+            passwordLogin: boolean;
+            /** @description Whether real-time transcoding is enabled */
+            realtimeTranscoding: boolean;
+            /** @description Whether reverse geocoding is enabled */
+            reverseGeocoding: boolean;
+            /** @description Whether search is enabled */
+            search: boolean;
+            /** @description Whether sidecar files are supported */
+            sidecar: boolean;
+            /** @description Whether smart search is enabled */
+            smartSearch: boolean;
+            /** @description Whether trash feature is enabled */
+            trash: boolean;
+        };
+        ServerMediaTypesResponseDto: {
+            /** @description Supported image MIME types */
+            image: string[];
+            /** @description Supported sidecar MIME types */
+            sidecar: string[];
+            /** @description Supported video MIME types */
+            video: string[];
         };
         ServerPingResponse: {
             /** @example pong */
             res: string;
         };
+        ServerStatsResponseDto: {
+            /** @description Total number of photos */
+            photos: number;
+            /** @description Total storage usage in bytes */
+            usage: number;
+            /** @description Array of usage for each user */
+            usageByUser: components["schemas"]["UsageByUserDto"][];
+            /** @description Storage usage for photos in bytes */
+            usagePhotos: number;
+            /** @description Storage usage for videos in bytes */
+            usageVideos: number;
+            /** @description Total number of videos */
+            videos: number;
+        };
+        ServerStorageResponseDto: {
+            /** @description Available disk space (human-readable format) */
+            diskAvailable: string;
+            /** @description Available disk space in bytes */
+            diskAvailableRaw: number;
+            /** @description Total disk size (human-readable format) */
+            diskSize: string;
+            /** @description Total disk size in bytes */
+            diskSizeRaw: number;
+            /**
+             * Format: double
+             * @description Disk usage percentage (0-100)
+             */
+            diskUsagePercentage: number;
+            /** @description Used disk space (human-readable format) */
+            diskUse: string;
+            /** @description Used disk space in bytes */
+            diskUseRaw: number;
+        };
+        ServerVersionHistoryResponseDto: {
+            /**
+             * Format: date-time
+             * @description When this version was first seen
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description Version history entry ID
+             */
+            id: string;
+            /** @description Version string */
+            version: string;
+        };
         ServerVersionResponseDto: {
+            /** @description Highest feature level supported by the server, which increments independently of the release version */
+            featureLevel: number;
             /** @description Major version number */
             major: number;
             /** @description Minor version number */
@@ -8450,253 +8416,144 @@ export interface components {
             patch: number;
             /** @description Pre-release version number */
             prerelease: number | null;
-            /** @description Highest feature level supported by the server, which increments independently of the release version */
-            featureLevel: number;
-        };
-        ServerVersionHistoryResponseDto: {
-            /**
-             * Format: uuid
-             * @description Version history entry ID
-             */
-            id: string;
-            /**
-             * Format: date-time
-             * @description When this version was first seen
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string;
-            /** @description Version string */
-            version: string;
-        };
-        ServerFeaturesDto: {
-            /** @description Whether smart search is enabled */
-            smartSearch: boolean;
-            /** @description Whether duplicate detection is enabled */
-            duplicateDetection: boolean;
-            /** @description Whether config file is available */
-            configFile: boolean;
-            /** @description Whether facial recognition is enabled */
-            facialRecognition: boolean;
-            /** @description Whether map feature is enabled */
-            map: boolean;
-            /** @description Whether the backups feature is enabled */
-            backups: boolean;
-            /** @description Whether trash feature is enabled */
-            trash: boolean;
-            /** @description Whether reverse geocoding is enabled */
-            reverseGeocoding: boolean;
-            /** @description Whether face import is enabled */
-            importFaces: boolean;
-            /** @description Whether OAuth is enabled */
-            oauth: boolean;
-            /** @description Whether OAuth auto-launch is enabled */
-            oauthAutoLaunch: boolean;
-            /** @description Whether password login is enabled */
-            passwordLogin: boolean;
-            /** @description Whether sidecar files are supported */
-            sidecar: boolean;
-            /** @description Whether search is enabled */
-            search: boolean;
-            /** @description Whether email notifications are enabled */
-            email: boolean;
-            /** @description Whether OCR is enabled */
-            ocr: boolean;
-            /** @description Whether real-time transcoding is enabled */
-            realtimeTranscoding: boolean;
-        };
-        ServerConfigDto: {
-            /** @description OAuth button text */
-            oauthButtonText: string;
-            /**
-             * @description OAuth account management URL
-             * @default
-             */
-            oauthAccountManagementUrl: string;
-            /** @description Login page message */
-            loginPageMessage: string;
-            /** @description Number of days before trashed assets are permanently deleted */
-            trashDays: number;
-            /** @description Delay in days before deleted users are permanently removed */
-            userDeleteDelay: number;
-            /** @description Whether the server has been initialized */
-            isInitialized: boolean;
-            /** @description Whether the admin has completed onboarding */
-            isOnboarded: boolean;
-            /** @description External domain URL */
-            externalDomain: string;
-            /** @description Whether public user registration is enabled */
-            publicUsers: boolean;
-            /** @description Map dark style URL */
-            mapDarkStyleUrl: string;
-            /** @description Map light style URL */
-            mapLightStyleUrl: string;
-            /** @description Whether maintenance mode is active */
-            maintenanceMode: boolean;
-            /** @description People min faces server default */
-            minFaces: number;
-        };
-        UsageByUserDto: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            userId: string;
-            /** @description User name */
-            userName: string;
-            /** @description Number of photos */
-            photos: number;
-            /** @description Number of videos */
-            videos: number;
-            /** @description Total storage usage in bytes */
-            usage: number;
-            /** @description Storage usage for photos in bytes */
-            usagePhotos: number;
-            /** @description Storage usage for videos in bytes */
-            usageVideos: number;
-            /** @description User quota size in bytes (null if unlimited) */
-            quotaSizeInBytes: number | null;
-        };
-        ServerStatsResponseDto: {
-            /** @description Total number of photos */
-            photos: number;
-            /** @description Total number of videos */
-            videos: number;
-            /** @description Total storage usage in bytes */
-            usage: number;
-            /** @description Storage usage for photos in bytes */
-            usagePhotos: number;
-            /** @description Storage usage for videos in bytes */
-            usageVideos: number;
-            /** @description Array of usage for each user */
-            usageByUser: components["schemas"]["UsageByUserDto"][];
-        };
-        ServerMediaTypesResponseDto: {
-            /** @description Supported video MIME types */
-            video: string[];
-            /** @description Supported image MIME types */
-            image: string[];
-            /** @description Supported sidecar MIME types */
-            sidecar: string[];
-        };
-        LicenseResponseDto: components["schemas"]["UserLicense"];
-        LicenseKeyDto: {
-            /** @description License key (format: /^IM(SV|CL)(-[\dA-Za-z]{4}){8}$/) */
-            licenseKey: string;
-            /** @description Activation key */
-            activationKey: string;
-        };
-        VersionCheckStateResponseDto: {
-            /** @description Last check timestamp */
-            checkedAt: string | null;
-            /** @description Release version */
-            releaseVersion: string | null;
         };
         SessionCreateDto: {
+            /** @description Device OS */
+            deviceOS?: string | null;
+            /** @description Device type */
+            deviceType?: string | null;
             /** @description Session duration in seconds */
             duration?: number;
-            /** @description Device type */
-            deviceType?: string;
-            /** @description Device OS */
-            deviceOS?: string;
         };
         SessionCreateResponseDto: {
+            /** @description App version */
+            appVersion: string | null;
+            /** @description Creation date */
+            createdAt: string;
+            /** @description Is current session */
+            current: boolean;
+            /** @description Device OS */
+            deviceOS: string | null;
+            /** @description Device type */
+            deviceType: string | null;
+            /** @description Expiration date */
+            expiresAt?: string;
             /**
              * Format: uuid
              * @description Session ID
              */
             id: string;
-            /** @description Creation date */
-            createdAt: string;
-            /** @description Last update date */
-            updatedAt: string;
-            /** @description Expiration date */
-            expiresAt?: string;
-            /** @description Is current session */
-            current: boolean;
-            /** @description Device type */
-            deviceType: string;
-            /** @description Device OS */
-            deviceOS: string;
-            /** @description App version */
-            appVersion: string | null;
             /** @description Is pending sync reset */
             isPendingSyncReset: boolean;
             /** @description Session token */
             token: string;
+            /** @description Last update date */
+            updatedAt: string;
         };
         SessionResponseDto: {
+            /** @description App version */
+            appVersion: string | null;
+            /** @description Creation date */
+            createdAt: string;
+            /** @description Is current session */
+            current: boolean;
+            /** @description Device OS */
+            deviceOS: string | null;
+            /** @description Device type */
+            deviceType: string | null;
+            /** @description Expiration date */
+            expiresAt?: string;
             /**
              * Format: uuid
              * @description Session ID
              */
             id: string;
-            /** @description Creation date */
-            createdAt: string;
-            /** @description Last update date */
-            updatedAt: string;
-            /** @description Expiration date */
-            expiresAt?: string;
-            /** @description Is current session */
-            current: boolean;
-            /** @description Device type */
-            deviceType: string;
-            /** @description Device OS */
-            deviceOS: string;
-            /** @description App version */
-            appVersion: string | null;
             /** @description Is pending sync reset */
             isPendingSyncReset: boolean;
+            /** @description Last update date */
+            updatedAt: string;
+        };
+        SessionUnlockDto: {
+            /**
+             * @description User password (required if PIN code is not provided)
+             * @example password
+             */
+            password?: string;
+            /**
+             * @description New PIN code (6 digits)
+             * @example 123456
+             */
+            pinCode?: string;
         };
         SessionUpdateDto: {
             /** @description Reset pending sync state */
             isPendingSyncReset?: boolean;
         };
-        /**
-         * @description Shared link type
-         * @enum {string}
-         */
-        SharedLinkType: "ALBUM" | "INDIVIDUAL";
-        /** @description Shared link response */
-        SharedLinkResponseDto: {
+        SetMaintenanceModeDto: {
+            action: components["schemas"]["MaintenanceAction"];
+            /** @description Restore backup filename */
+            restoreBackupFilename?: string;
+            /** @description Rollback repository ID */
+            rollbackRepositoryId?: string;
+            /** @description Rollback snapshot ID */
+            rollbackSnapshotId?: string;
+        };
+        SharedLinkCreateDto: {
             /**
              * Format: uuid
-             * @description Shared link ID
+             * @description Album ID (for album sharing)
              */
-            id: string;
+            albumId?: string;
+            /**
+             * @description Allow downloads
+             * @default true
+             */
+            allowDownload: boolean;
+            /**
+             * @description Allow uploads
+             * @default false
+             */
+            allowUpload: boolean;
+            /** @description Asset IDs (for individual assets) */
+            assetIds?: string[];
             /** @description Link description */
-            description: string | null;
-            /** @description Has password */
-            password: string | null;
-            /**
-             * Format: uuid
-             * @description Owner user ID
-             */
-            userId: string;
-            /** @description Encryption key (base64url) */
-            key: string;
-            type: components["schemas"]["SharedLinkType"];
-            /**
-             * Format: date-time
-             * @description Creation date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string;
+            description?: string | null;
             /**
              * Format: date-time
              * @description Expiration date
              * @example 2024-01-01T00:00:00.000Z
              */
-            expiresAt: string | null;
-            assets: components["schemas"]["AssetResponseDto"][];
-            album?: components["schemas"]["AlbumResponseDto"];
-            /** @description Allow uploads */
-            allowUpload: boolean;
-            /** @description Allow downloads */
-            allowDownload: boolean;
-            /** @description Show metadata */
+            expiresAt?: string | null;
+            /** @description Link password */
+            password?: string | null;
+            /**
+             * @description Show metadata
+             * @default true
+             */
             showMetadata: boolean;
             /** @description Custom URL slug */
-            slug: string | null;
+            slug?: string | null;
+            type: components["schemas"]["SharedLinkType"];
+        };
+        SharedLinkEditDto: {
+            /** @description Allow downloads */
+            allowDownload?: boolean;
+            /** @description Allow uploads */
+            allowUpload?: boolean;
+            /** @description Link description */
+            description?: string | null;
+            /**
+             * Format: date-time
+             * @description Expiration date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            expiresAt?: string | null;
+            /** @description Link password */
+            password?: string | null;
+            /** @description Show metadata */
+            showMetadata?: boolean;
+            /** @description Custom URL slug */
+            slug?: string | null;
         };
         SharedLinkLoginDto: {
             /**
@@ -8705,81 +8562,276 @@ export interface components {
              */
             password: string;
         };
-        SharedLinkCreateDto: {
-            type: components["schemas"]["SharedLinkType"];
-            /** @description Asset IDs (for individual assets) */
-            assetIds?: string[];
+        /** @description Shared link response */
+        SharedLinkResponseDto: {
+            album?: components["schemas"]["AlbumResponseDto"];
+            /** @description Allow downloads */
+            allowDownload: boolean;
+            /** @description Allow uploads */
+            allowUpload: boolean;
+            assets: components["schemas"]["AssetResponseDto"][];
+            /**
+             * Format: date-time
+             * @description Creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /** @description Link description */
+            description: string | null;
+            /**
+             * Format: date-time
+             * @description Expiration date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            expiresAt: string | null;
             /**
              * Format: uuid
-             * @description Album ID (for album sharing)
+             * @description Shared link ID
              */
-            albumId?: string;
-            /** @description Link description */
-            description?: string | null;
-            /** @description Link password */
-            password?: string | null;
-            /** @description Custom URL slug */
-            slug?: string | null;
-            /**
-             * Format: date-time
-             * @description Expiration date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            expiresAt?: string | null;
-            /** @description Allow uploads */
-            allowUpload?: boolean;
-            /**
-             * @description Allow downloads
-             * @default true
-             */
-            allowDownload: boolean;
-            /**
-             * @description Show metadata
-             * @default true
-             */
-            showMetadata: boolean;
-        };
-        SharedLinkEditDto: {
-            /** @description Link description */
-            description?: string | null;
-            /** @description Link password */
-            password?: string | null;
-            /** @description Custom URL slug */
-            slug?: string | null;
-            /**
-             * Format: date-time
-             * @description Expiration date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            expiresAt?: string | null;
-            /** @description Allow uploads */
-            allowUpload?: boolean;
-            /** @description Allow downloads */
-            allowDownload?: boolean;
+            id: string;
+            /** @description Encryption key (base64url) */
+            key: string;
+            /** @description Has password */
+            password: string | null;
             /** @description Show metadata */
-            showMetadata?: boolean;
-        };
-        AssetIdsDto: {
-            /** @description Asset IDs */
-            assetIds: string[];
+            showMetadata: boolean;
+            /** @description Custom URL slug */
+            slug: string | null;
+            type: components["schemas"]["SharedLinkType"];
+            /**
+             * Format: uuid
+             * @description Owner user ID
+             */
+            userId: string;
         };
         /**
-         * @description Error reason if failed
+         * @description Shared link type
          * @enum {string}
          */
-        AssetIdErrorReason: "duplicate" | "no_permission" | "not_found";
-        AssetIdsResponseDto: {
+        SharedLinkType: "ALBUM" | "INDIVIDUAL";
+        SharedLinksResponse: {
+            /** @description Whether shared links are enabled */
+            enabled: boolean;
+            /** @description Whether shared links appear in web sidebar */
+            sidebarWeb: boolean;
+        };
+        SharedLinksUpdate: {
+            /** @description Whether shared links are enabled */
+            enabled?: boolean;
+            /** @description Whether shared links appear in web sidebar */
+            sidebarWeb?: boolean;
+        };
+        /**
+         * @description Sharing direction
+         * @enum {string}
+         */
+        SharingDirection: "shared-by" | "shared-with";
+        SignUpDto: {
+            /**
+             * @description User email
+             * @example testuser@email.com
+             */
+            email: string;
+            /**
+             * @description User name
+             * @example Admin
+             */
+            name: string | null;
+            /**
+             * @description User password
+             * @example password
+             */
+            password: string;
+        };
+        SmartSearchDto: {
+            /**
+             * @deprecated
+             * @description Filter by album IDs
+             */
+            albumIds?: string[];
+            /**
+             * @deprecated
+             * @description Filter by city name
+             */
+            city?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by country name
+             */
+            country?: string | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by creation date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by creation date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdBefore?: string;
+            /** @description Cursor for the next page of results */
+            cursor?: string;
+            filter?: components["schemas"]["SearchFilter"];
+            /**
+             * @deprecated
+             * @description Filter by encoded status
+             */
+            isEncoded?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by favorite status
+             */
+            isFavorite?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by motion photo status
+             */
+            isMotion?: boolean;
+            /**
+             * @deprecated
+             * @description Filter assets not in any album
+             */
+            isNotInAlbum?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by offline status
+             */
+            isOffline?: boolean;
+            /** @description Search language code */
+            language?: string;
+            /**
+             * @deprecated
+             * @description Filter by lens model
+             */
+            lensModel?: string | null;
             /**
              * Format: uuid
-             * @description Asset ID
+             * @deprecated
+             * @description Library ID to filter by
              */
-            assetId: string;
-            /** @description Whether operation succeeded */
-            success: boolean;
-            error?: components["schemas"]["AssetIdErrorReason"];
+            libraryId?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by camera make
+             */
+            make?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by camera model
+             */
+            model?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by OCR text content
+             */
+            ocr?: string;
+            /**
+             * @deprecated
+             * @description Page number
+             */
+            page?: number;
+            /**
+             * @deprecated
+             * @description Filter by person IDs
+             */
+            personIds?: string[];
+            /** @description Natural language search query */
+            query?: string;
+            /**
+             * Format: uuid
+             * @description Asset ID to use as search reference
+             */
+            queryAssetId?: string;
+            /**
+             * @deprecated
+             * @description Filter by rating [1-5], or null for unrated
+             */
+            rating?: number | null;
+            /**
+             * @description Number of results to return
+             * @default 100
+             */
+            size: number;
+            /**
+             * @deprecated
+             * @description Filter by state/province name
+             */
+            state?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by tag IDs
+             */
+            tagIds?: string[] | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by taken date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            takenAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by taken date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            takenBefore?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by trash date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            trashedAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by trash date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            trashedBefore?: string;
+            /** @deprecated */
+            type?: components["schemas"]["AssetTypeEnum"];
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by update date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by update date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedBefore?: string;
+            /** @deprecated */
+            visibility?: components["schemas"]["AssetVisibility"];
+            /**
+             * @deprecated
+             * @description Include deleted assets
+             */
+            withDeleted?: boolean;
+            /** @description Include EXIF data in response */
+            withExif?: boolean;
+        };
+        /**
+         * @description Face detection source type
+         * @enum {string}
+         */
+        SourceType: "machine-learning" | "exif" | "manual";
+        StackCreateDto: {
+            /** @description Asset IDs (first becomes primary, min 2) */
+            assetIds: string[];
         };
         /** @description Stack response */
         StackResponseDto: {
+            assets: components["schemas"]["AssetResponseDto"][];
             /**
              * Format: uuid
              * @description Stack ID
@@ -8790,11 +8842,6 @@ export interface components {
              * @description Primary asset ID
              */
             primaryAssetId: string;
-            assets: components["schemas"]["AssetResponseDto"][];
-        };
-        StackCreateDto: {
-            /** @description Asset IDs (first becomes primary, min 2) */
-            assetIds: string[];
         };
         StackUpdateDto: {
             /**
@@ -8803,991 +8850,266 @@ export interface components {
              */
             primaryAssetId?: string;
         };
-        /**
-         * @description Sync request type
-         * @enum {string}
-         */
-        SyncRequestType: "AlbumsV1" | "AlbumsV2" | "AlbumUsersV1" | "AlbumToAssetsV1" | "AlbumAssetsV1" | "AlbumAssetsV2" | "AlbumAssetExifsV1" | "AssetsV1" | "AssetsV2" | "AssetExifsV1" | "AssetEditsV1" | "AssetMetadataV1" | "AssetOcrV1" | "AuthUsersV1" | "AuthUsersV2" | "MemoriesV1" | "MemoriesV2" | "MemoryToAssetsV1" | "MemoryToAssetsV2" | "PartnersV1" | "PartnerAssetsV1" | "PartnerAssetsV2" | "PartnerAssetExifsV1" | "PartnerStacksV1" | "StacksV1" | "UsersV1" | "PeopleV1" | "AssetFacesV1" | "AssetFacesV2" | "AssetFacesV3" | "UserMetadataV1";
-        SyncStreamDto: {
-            /** @description Sync request types */
-            types: components["schemas"]["SyncRequestType"][];
-            /** @description Reset sync state */
-            reset?: boolean;
+        StatisticsSearchDto: {
+            /**
+             * @deprecated
+             * @description Filter by album IDs
+             */
+            albumIds?: string[];
+            /**
+             * @deprecated
+             * @description Filter by city name
+             */
+            city?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by country name
+             */
+            country?: string | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by creation date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by creation date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdBefore?: string;
+            /**
+             * @deprecated
+             * @description Filter by description text
+             */
+            description?: string;
+            filter?: components["schemas"]["SearchFilter"];
+            /**
+             * @deprecated
+             * @description Filter by encoded status
+             */
+            isEncoded?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by favorite status
+             */
+            isFavorite?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by motion photo status
+             */
+            isMotion?: boolean;
+            /**
+             * @deprecated
+             * @description Filter assets not in any album
+             */
+            isNotInAlbum?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by offline status
+             */
+            isOffline?: boolean;
+            /**
+             * @deprecated
+             * @description Filter by lens model
+             */
+            lensModel?: string | null;
+            /**
+             * Format: uuid
+             * @deprecated
+             * @description Library ID to filter by
+             */
+            libraryId?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by camera make
+             */
+            make?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by camera model
+             */
+            model?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by OCR text content
+             */
+            ocr?: string;
+            /**
+             * @deprecated
+             * @description Filter by person IDs
+             */
+            personIds?: string[];
+            /**
+             * @deprecated
+             * @description Filter by rating [1-5], or null for unrated
+             */
+            rating?: number | null;
+            /**
+             * @deprecated
+             * @description Filter by state/province name
+             */
+            state?: string | null;
+            /**
+             * @deprecated
+             * @description Filter by tag IDs
+             */
+            tagIds?: string[] | null;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by taken date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            takenAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by taken date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            takenBefore?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by trash date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            trashedAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by trash date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            trashedBefore?: string;
+            /** @deprecated */
+            type?: components["schemas"]["AssetTypeEnum"];
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by update date (after)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAfter?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Filter by update date (before)
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedBefore?: string;
+            /** @deprecated */
+            visibility?: components["schemas"]["AssetVisibility"];
         };
         /**
-         * @description Sync entity type
+         * @description Storage folder
          * @enum {string}
          */
-        SyncEntityType: "AuthUserV1" | "AuthUserV2" | "UserV1" | "UserDeleteV1" | "AssetV1" | "AssetV2" | "AssetDeleteV1" | "AssetExifV1" | "AssetEditV1" | "AssetEditDeleteV1" | "AssetMetadataV1" | "AssetMetadataDeleteV1" | "AssetOcrV1" | "AssetOcrDeleteV1" | "PartnerV1" | "PartnerDeleteV1" | "PartnerAssetV1" | "PartnerAssetV2" | "PartnerAssetBackfillV1" | "PartnerAssetBackfillV2" | "PartnerAssetDeleteV1" | "PartnerAssetExifV1" | "PartnerAssetExifBackfillV1" | "PartnerStackBackfillV1" | "PartnerStackDeleteV1" | "PartnerStackV1" | "AlbumV1" | "AlbumV2" | "AlbumDeleteV1" | "AlbumUserV1" | "AlbumUserBackfillV1" | "AlbumUserDeleteV1" | "AlbumAssetCreateV1" | "AlbumAssetCreateV2" | "AlbumAssetUpdateV1" | "AlbumAssetUpdateV2" | "AlbumAssetBackfillV1" | "AlbumAssetBackfillV2" | "AlbumAssetExifCreateV1" | "AlbumAssetExifUpdateV1" | "AlbumAssetExifBackfillV1" | "AlbumToAssetV1" | "AlbumToAssetDeleteV1" | "AlbumToAssetBackfillV1" | "MemoryV1" | "MemoryV2" | "MemoryDeleteV1" | "MemoryToAssetV1" | "MemoryToAssetV2" | "MemoryToAssetDeleteV1" | "StackV1" | "StackDeleteV1" | "PersonV1" | "PersonDeleteV1" | "AssetFaceV1" | "AssetFaceV2" | "AssetFaceV3" | "AssetFaceDeleteV1" | "UserMetadataV1" | "UserMetadataDeleteV1" | "SyncAckV1" | "SyncResetV1" | "SyncCompleteV1";
-        SyncAckDto: {
-            type: components["schemas"]["SyncEntityType"];
-            /** @description Acknowledgment ID */
-            ack: string;
-        };
-        SyncAckSetDto: {
-            /** @description Acknowledgment IDs (max 1000) */
-            acks: string[];
-        };
-        SyncAckDeleteDto: {
-            /** @description Sync entity types to delete acks for */
-            types?: components["schemas"]["SyncEntityType"][];
-        };
-        SystemConfigTemplateStorageOptionDto: {
-            /** @description Available year format options for storage template */
-            yearOptions: string[];
-            /** @description Available month format options for storage template */
-            monthOptions: string[];
-            /** @description Available week format options for storage template */
-            weekOptions: string[];
+        StorageFolder: "encoded-video" | "library" | "upload" | "profile" | "thumbs" | "backups";
+        StorageTemplateOptionsResponseDto: {
             /** @description Available day format options for storage template */
             dayOptions: string[];
             /** @description Available hour format options for storage template */
             hourOptions: string[];
             /** @description Available minute format options for storage template */
             minuteOptions: string[];
+            /** @description Available month format options for storage template */
+            monthOptions: string[];
+            /** @description Preset storage templates with an example path */
+            presets: components["schemas"]["StorageTemplatePresetDto"][];
             /** @description Available second format options for storage template */
             secondOptions: string[];
-            /** @description Available preset template options */
-            presetOptions: string[];
-        };
-        AdminOnboardingUpdateDto: {
-            /** @description Is admin onboarded */
-            isOnboarded: boolean;
-        };
-        ReverseGeocodingStateResponseDto: {
-            /** @description Last update timestamp */
-            lastUpdate: string | null;
-            /** @description Last import file name */
-            lastImportFileName: string | null;
-        };
-        TagCreateDto: {
-            /** @description Tag name */
-            name: string;
-            /**
-             * Format: uuid
-             * @description Parent tag ID
-             */
-            parentId?: string | null;
-            /** @description Tag color (hex) */
-            color?: string | null;
-        };
-        TagUpsertDto: {
-            /** @description Tag names to upsert */
-            tags: string[];
-        };
-        TagBulkAssetsDto: {
-            /** @description Tag IDs */
-            tagIds: string[];
-            /** @description Asset IDs */
-            assetIds: string[];
-        };
-        TagBulkAssetsResponseDto: {
-            /** @description Number of assets tagged */
-            count: number;
-        };
-        TagUpdateDto: {
-            /** @description Tag name */
-            name?: string;
-            /** @description Tag color (hex) */
-            color?: string | null;
-        };
-        TimeBucketsResponseDto: {
-            /**
-             * @description Time bucket identifier in YYYY-MM-DD format representing the start of the time period
-             * @example 2024-01-01
-             */
-            timeBucket: string;
-            /**
-             * @description Number of assets in this time bucket
-             * @example 42
-             */
-            count: number;
-        };
-        TimeBucketAssetResponseDto: {
-            /** @description Array of asset IDs in the time bucket */
-            id: string[];
-            /** @description Array of owner IDs for each asset */
-            ownerId: string[];
-            /** @description Array of aspect ratios (width/height) for each asset */
-            ratio: number[];
-            /** @description Array indicating whether each asset is favorited */
-            isFavorite: boolean[];
-            /** @description Array of visibility statuses for each asset (e.g., ARCHIVE, TIMELINE, HIDDEN, LOCKED) */
-            visibility: components["schemas"]["AssetVisibility"][];
-            /** @description Array indicating whether each asset is in the trash */
-            isTrashed: boolean[];
-            /** @description Array indicating whether each asset is an image (false for videos) */
-            isImage: boolean[];
-            /** @description Array of BlurHash strings for generating asset previews (base64 encoded) */
-            thumbhash: (string | null)[];
-            /** @description Array of UTC timestamps when each asset was originally uploaded to Immich */
-            createdAt: string[];
-            /** @description Array of file creation timestamps in UTC */
-            fileCreatedAt: string[];
-            /** @description Array of UTC offset hours at the time each photo was taken. Positive values are east of UTC, negative values are west of UTC. Values may be fractional (e.g., 5.5 for +05:30, -9.75 for -09:45). Applying this offset to 'fileCreatedAt' will give you the time the photo was taken from the photographer's perspective. */
-            localOffsetHours: number[];
-            /** @description Array of video/gif durations in milliseconds (null for static images) */
-            duration: (number | null)[];
-            /** @description Array of stack information as [stackId, assetCount] tuples (null for non-stacked assets) */
-            stack?: (string[] | null)[];
-            /** @description Array of projection types for 360° content (e.g., "EQUIRECTANGULAR", "CUBEFACE", "CYLINDRICAL") */
-            projectionType: (string | null)[];
-            /** @description Array of live photo video asset IDs (null for non-live photos) */
-            livePhotoVideoId: (string | null)[];
-            /** @description Array of city names extracted from EXIF GPS data */
-            city?: (string | null)[];
-            /** @description Array of country names extracted from EXIF GPS data */
-            country?: (string | null)[];
-            /** @description Array of latitude coordinates extracted from EXIF GPS data */
-            latitude?: (number | null)[];
-            /** @description Array of longitude coordinates extracted from EXIF GPS data */
-            longitude?: (number | null)[];
-        };
-        TrashResponseDto: {
-            /** @description Number of items in trash */
-            count: number;
-        };
-        UserAdminCreateDto: {
-            /**
-             * Format: email
-             * @description User email
-             */
-            email: string;
-            /** @description User password */
-            password: string;
-            /** @description User name */
-            name: string;
-            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
-            /**
-             * @description PIN code
-             * @example 123456
-             */
-            pinCode?: string | null;
-            /** @description Storage label */
-            storageLabel?: string | null;
-            /** @description Storage quota in bytes */
-            quotaSizeInBytes?: number | null;
-            /** @description Require password change on next login */
-            shouldChangePassword?: boolean;
-            /** @description Send notification email */
-            notify?: boolean;
-            /** @description Grant admin privileges */
-            isAdmin?: boolean;
-        };
-        UserAdminUpdateDto: {
-            /**
-             * Format: email
-             * @description User email
-             */
-            email?: string;
-            /** @description User password */
-            password?: string;
-            /**
-             * @description PIN code
-             * @example 123456
-             */
-            pinCode?: string | null;
-            /** @description User name */
-            name?: string;
-            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
-            /** @description Storage label */
-            storageLabel?: string | null;
-            /** @description Require password change on next login */
-            shouldChangePassword?: boolean;
-            /** @description Storage quota in bytes */
-            quotaSizeInBytes?: number | null;
-            /** @description Grant admin privileges */
-            isAdmin?: boolean;
-        };
-        UserAdminDeleteDto: {
-            /** @description Force delete even if user has assets */
-            force?: boolean;
-        };
-        CalendarHeatmapResponseDto: {
-            /**
-             * @description Start date in UTC
-             * @example 2024-01-01
-             */
-            from: string;
-            /**
-             * @description End date in UTC
-             * @example 2024-12-31
-             */
-            to: string;
-            series: {
-                /**
-                 * @description Date in UTC
-                 * @example 2024-01-01
-                 */
-                date: string;
-                /** @description Activity count */
-                count: number;
-            }[];
-            /** @description Total activity count over the period */
-            totalCount: number;
-        };
-        AlbumsResponse: {
-            defaultAssetOrder: components["schemas"]["AssetOrder"];
-        };
-        FoldersResponse: {
-            /** @description Whether folders are enabled */
-            enabled: boolean;
-            /** @description Whether folders appear in web sidebar */
-            sidebarWeb: boolean;
-        };
-        MemoriesResponse: {
-            /** @description Whether memories are enabled */
-            enabled: boolean;
-            /** @description Memory duration in seconds */
-            duration: number;
-            /** @description Whether memories appear in web sidebar */
-            sidebarWeb: boolean;
-        };
-        PeopleResponse: {
-            /** @description Whether people are enabled */
-            enabled: boolean;
-            /** @description Whether people appear in web sidebar */
-            sidebarWeb: boolean;
-            /** @description People face threshold */
-            minimumFaces?: number;
-            updateStrategy: components["schemas"]["PersonUpdateStrategy"];
-        };
-        /**
-         * @description Which person records to update when editing a person
-         * @enum {string}
-         */
-        PersonUpdateStrategy: "self" | "everyone";
-        RatingsResponse: {
-            /** @description Whether ratings are enabled */
-            enabled: boolean;
-        };
-        SharedLinksResponse: {
-            /** @description Whether shared links are enabled */
-            enabled: boolean;
-            /** @description Whether shared links appear in web sidebar */
-            sidebarWeb: boolean;
-        };
-        TagsResponse: {
-            /** @description Whether tags are enabled */
-            enabled: boolean;
-            /** @description Whether tags appear in web sidebar */
-            sidebarWeb: boolean;
-        };
-        EmailNotificationsResponse: {
-            /** @description Whether email notifications are enabled */
-            enabled: boolean;
-            /** @description Whether to receive email notifications for album invites */
-            albumInvite: boolean;
-            /** @description Whether to receive email notifications for album updates */
-            albumUpdate: boolean;
-        };
-        DownloadResponse: {
-            /** @description Maximum archive size in bytes */
-            archiveSize: number;
-            /** @description Whether to include embedded videos in downloads */
-            includeEmbeddedVideos: boolean;
-        };
-        PurchaseResponse: {
-            /** @description Whether to show support badge */
-            showSupportBadge: boolean;
-            /** @description Date until which to hide buy button */
-            hideBuyButtonUntil: string;
-        };
-        CastResponse: {
-            /** @description Whether Google Cast is enabled */
-            gCastEnabled: boolean;
-        };
-        RecentlyAddedResponse: {
-            /** @description Whether the recently added page appears in the web sidebar */
-            sidebarWeb: boolean;
-        };
-        UserPreferencesResponseDto: {
-            albums: components["schemas"]["AlbumsResponse"];
-            folders: components["schemas"]["FoldersResponse"];
-            memories: components["schemas"]["MemoriesResponse"];
-            people: components["schemas"]["PeopleResponse"];
-            ratings: components["schemas"]["RatingsResponse"];
-            sharedLinks: components["schemas"]["SharedLinksResponse"];
-            tags: components["schemas"]["TagsResponse"];
-            emailNotifications: components["schemas"]["EmailNotificationsResponse"];
-            download: components["schemas"]["DownloadResponse"];
-            purchase: components["schemas"]["PurchaseResponse"];
-            cast: components["schemas"]["CastResponse"];
-            recentlyAdded: components["schemas"]["RecentlyAddedResponse"];
-        };
-        /** @description Album preferences */
-        AlbumsUpdate: {
-            defaultAssetOrder?: components["schemas"]["AssetOrder"];
-        };
-        AvatarUpdate: {
-            color?: components["schemas"]["UserAvatarColor"];
-        };
-        CastUpdate: {
-            /** @description Whether Google Cast is enabled */
-            gCastEnabled?: boolean;
-        };
-        DownloadUpdate: {
-            /** @description Maximum archive size in bytes */
-            archiveSize?: number;
-            /** @description Whether to include embedded videos in downloads */
-            includeEmbeddedVideos?: boolean;
-        };
-        EmailNotificationsUpdate: {
-            /** @description Whether email notifications are enabled */
-            enabled?: boolean;
-            /** @description Whether to receive email notifications for album invites */
-            albumInvite?: boolean;
-            /** @description Whether to receive email notifications for album updates */
-            albumUpdate?: boolean;
-        };
-        FoldersUpdate: {
-            /** @description Whether folders are enabled */
-            enabled?: boolean;
-            /** @description Whether folders appear in web sidebar */
-            sidebarWeb?: boolean;
-        };
-        MemoriesUpdate: {
-            /** @description Whether memories are enabled */
-            enabled?: boolean;
-            /** @description Memory duration in seconds */
-            duration?: number;
-            /** @description Whether memories appear in web sidebar */
-            sidebarWeb?: boolean;
-        };
-        PeopleUpdate: {
-            /** @description Whether people are enabled */
-            enabled?: boolean;
-            /** @description Whether people appear in web sidebar */
-            sidebarWeb?: boolean;
-            /** @description People face threshold */
-            minimumFaces?: number;
-            updateStrategy?: components["schemas"]["PersonUpdateStrategy"];
-        };
-        PurchaseUpdate: {
-            /** @description Whether to show support badge */
-            showSupportBadge?: boolean;
-            /** @description Date until which to hide buy button */
-            hideBuyButtonUntil?: string;
-        };
-        RatingsUpdate: {
-            /** @description Whether ratings are enabled */
-            enabled?: boolean;
-        };
-        SharedLinksUpdate: {
-            /** @description Whether shared links are enabled */
-            enabled?: boolean;
-            /** @description Whether shared links appear in web sidebar */
-            sidebarWeb?: boolean;
-        };
-        TagsUpdate: {
-            /** @description Whether tags are enabled */
-            enabled?: boolean;
-            /** @description Whether tags appear in web sidebar */
-            sidebarWeb?: boolean;
-        };
-        RecentlyAddedUpdate: {
-            /** @description Whether the recently added page appears in the web sidebar */
-            sidebarWeb?: boolean;
-        };
-        UserPreferencesUpdateDto: {
-            albums?: components["schemas"]["AlbumsUpdate"];
-            avatar?: components["schemas"]["AvatarUpdate"];
-            cast?: components["schemas"]["CastUpdate"];
-            download?: components["schemas"]["DownloadUpdate"];
-            emailNotifications?: components["schemas"]["EmailNotificationsUpdate"];
-            folders?: components["schemas"]["FoldersUpdate"];
-            memories?: components["schemas"]["MemoriesUpdate"];
-            people?: components["schemas"]["PeopleUpdate"];
-            purchase?: components["schemas"]["PurchaseUpdate"];
-            ratings?: components["schemas"]["RatingsUpdate"];
-            sharedLinks?: components["schemas"]["SharedLinksUpdate"];
-            tags?: components["schemas"]["TagsUpdate"];
-            recentlyAdded?: components["schemas"]["RecentlyAddedUpdate"];
-        };
-        UserUpdateMeDto: {
-            /**
-             * Format: email
-             * @description User email
-             */
-            email?: string;
-            /**
-             * @deprecated
-             * @description User password (deprecated, use change password endpoint)
-             */
-            password?: string;
-            /** @description User name */
-            name?: string;
-            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
-        };
-        OnboardingResponseDto: {
-            /** @description Is user onboarded */
-            isOnboarded: boolean;
-        };
-        OnboardingDto: {
-            /** @description Is user onboarded */
-            isOnboarded: boolean;
-        };
-        CreateProfileImageDto: {
-            /**
-             * Format: binary
-             * @description Profile image file
-             */
-            file: string;
-        };
-        CreateProfileImageResponseDto: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            userId: string;
-            /**
-             * Format: date-time
-             * @description Profile image change date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            profileChangedAt: string;
-            /** @description Profile image file path */
-            profileImagePath: string;
-        };
-        WorkflowStepDto: {
-            /** @description Step plugin method */
-            method: string;
-            /** @description Step configuration */
-            config: {
-                [key: string]: unknown;
-            } | null;
-            /** @description Step is enabled */
-            enabled?: boolean;
-        };
-        WorkflowCreateDto: {
-            /** @description Workflow trigger type */
-            trigger: components["schemas"]["WorkflowTrigger"];
-            /** @description Workflow name */
-            name?: string | null;
-            /** @description Workflow description */
-            description?: string | null;
-            /** @description Workflow enabled */
-            enabled?: boolean;
-            /** @description Workflow logs run results */
-            logging?: boolean;
-            steps?: components["schemas"]["WorkflowStepDto"][];
-        };
-        WorkflowResponseDto: {
-            /**
-             * Format: uuid
-             * @description Workflow ID
-             */
-            id: string;
-            /** @description Workflow trigger type */
-            trigger: components["schemas"]["WorkflowTrigger"];
-            /** @description Workflow name */
-            name: string | null;
-            /** @description Workflow description */
-            description: string | null;
-            /** @description Creation date */
-            createdAt: string;
-            /** @description Update date */
-            updatedAt: string;
-            /** @description Workflow enabled */
-            enabled: boolean;
-            /** @description Workflow logs run results */
-            logging: boolean;
-            /** @description Workflow steps */
-            steps: components["schemas"]["WorkflowStepDto"][];
-        };
-        WorkflowTriggerResponseDto: {
-            /** @description Trigger type */
-            trigger: components["schemas"]["WorkflowTrigger"];
-            /** @description Workflow types */
-            types: components["schemas"]["WorkflowType"][];
-        };
-        WorkflowShareStepDto: {
-            /** @description Step plugin method */
-            method: string;
-            /** @description Step configuration */
-            config: {
-                [key: string]: unknown;
-            } | null;
-            /** @description Step is enabled */
-            enabled?: boolean;
-        };
-        WorkflowShareResponseDto: {
-            /** @description Workflow trigger type */
-            trigger: components["schemas"]["WorkflowTrigger"];
-            /** @description Workflow name */
-            name: string | null;
-            /** @description Workflow description */
-            description: string | null;
-            /** @description Workflow steps */
-            steps: components["schemas"]["WorkflowShareStepDto"][];
-        };
-        WorkflowUpdateDto: {
-            /** @description Workflow trigger type */
-            trigger?: components["schemas"]["WorkflowTrigger"];
-            /** @description Workflow name */
-            name?: string | null;
-            /** @description Workflow description */
-            description?: string | null;
-            /** @description Workflow enabled */
-            enabled?: boolean;
-            /** @description Workflow logs run results */
-            logging?: boolean;
-            steps?: components["schemas"]["WorkflowStepDto"][];
-        };
-        /**
-         * @description Workflow run result
-         * @enum {string}
-         */
-        WorkflowResult: "completed" | "halted" | "error";
-        WorkflowLogEntryDto: {
-            /**
-             * Format: uuid
-             * @description Workflow log entry ID
-             */
-            id: string;
-            /**
-             * Format: date-time
-             * @description Workflow run date/time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            at: string;
-            result: components["schemas"]["WorkflowResult"];
-            /**
-             * Format: uuid
-             * @description Workflow trigger data ID
-             */
-            triggerDataId?: string;
-            /** @description Last step ran, if the workflow ended early */
-            lastStep?: {
-                /** @description Method of the step */
-                method: string;
-                /** @description Index of the step in the workflow */
-                index: number;
-            };
-        };
-        /** @enum {string} */
-        ReleaseType: "major" | "premajor" | "minor" | "preminor" | "patch" | "prepatch" | "prerelease";
-        ReleaseEventV1: {
-            /** @description Whether a new version is available */
-            isAvailable: boolean;
-            /** @description When the server last checked for a latest version. As an ISO timestamp */
-            checkedAt: string;
-            serverVersion: components["schemas"]["ServerVersionResponseDto"];
-            releaseVersion: components["schemas"]["ServerVersionResponseDto"];
-            /** @description Release type */
-            type: components["schemas"]["ReleaseType"];
-        };
-        /**
-         * @description Server feature level
-         * @enum {integer}
-         */
-        ServerFeatureLevel: 1 | 2;
-        SyncUserV1: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            id: string;
-            /** @description User name */
-            name: string;
-            /** @description User email */
-            email: string;
-            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
-            /**
-             * Format: date-time
-             * @description User deleted at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            deletedAt: string | null;
-            /** @description User has profile image */
-            hasProfileImage: boolean;
-            /**
-             * Format: date-time
-             * @description User profile changed at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            profileChangedAt: string;
-        };
-        SyncAuthUserV1: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            id: string;
-            /** @description User name */
-            name: string;
-            /** @description User email */
-            email: string;
-            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
-            /**
-             * Format: date-time
-             * @description User deleted at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            deletedAt: string | null;
-            /** @description User has profile image */
-            hasProfileImage: boolean;
-            /**
-             * Format: date-time
-             * @description User profile changed at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            profileChangedAt: string;
-            /** @description User is admin */
-            isAdmin: boolean;
-            /** @description User pin code */
-            pinCode: string | null;
-            /** @description User OAuth ID */
-            oauthId: string;
-            /** @description User storage label */
-            storageLabel: string | null;
-            /** @description Quota size in bytes */
-            quotaSizeInBytes: number | null;
-            /** @description Quota usage in bytes */
-            quotaUsageInBytes: number;
-        };
-        SyncAuthUserV2: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            id: string;
-            /** @description User name */
-            name: string;
-            /** @description User email */
-            email: string;
-            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
-            /**
-             * Format: date-time
-             * @description User deleted at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            deletedAt: string | null;
-            /** @description User has profile image */
-            hasProfileImage: boolean;
-            /**
-             * Format: date-time
-             * @description User profile changed at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            profileChangedAt: string;
-            /** @description User is admin */
-            isAdmin: boolean;
-            /** @description User pin code */
-            pinCode: string | null;
-            /** @description User OAuth ID */
-            oauthId: string | null;
-            /** @description User storage label */
-            storageLabel: string | null;
-            /** @description Quota size in bytes */
-            quotaSizeInBytes: number | null;
-            /** @description Quota usage in bytes */
-            quotaUsageInBytes: number;
-        };
-        SyncUserDeleteV1: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            userId: string;
-        };
-        SyncPartnerV1: {
-            /**
-             * Format: uuid
-             * @description Shared by ID
-             */
-            sharedById: string;
-            /**
-             * Format: uuid
-             * @description Shared with ID
-             */
-            sharedWithId: string;
-            /** @description In timeline */
-            inTimeline: boolean;
-        };
-        SyncPartnerDeleteV1: {
-            /**
-             * Format: uuid
-             * @description Shared by ID
-             */
-            sharedById: string;
-            /**
-             * Format: uuid
-             * @description Shared with ID
-             */
-            sharedWithId: string;
-        };
-        SyncAssetV1: {
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Owner ID
-             */
-            ownerId: string;
-            /** @description Original file name */
-            originalFileName: string;
-            /** @description Thumbhash */
-            thumbhash: string | null;
-            /** @description Checksum */
-            checksum: string;
-            /**
-             * Format: date-time
-             * @description File created at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            fileCreatedAt: string | null;
-            /**
-             * Format: date-time
-             * @description File modified at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            fileModifiedAt: string | null;
-            /**
-             * Format: date-time
-             * @description Uploaded to Immich at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string | null;
-            /**
-             * Format: date-time
-             * @description Local date time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            localDateTime: string | null;
-            /** @description Duration */
-            duration: string | null;
-            type: components["schemas"]["AssetTypeEnum"];
-            /**
-             * Format: date-time
-             * @description Deleted at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            deletedAt: string | null;
-            /** @description Is favorite */
-            isFavorite: boolean;
-            visibility: components["schemas"]["AssetVisibility"];
-            /** @description Live photo video ID */
-            livePhotoVideoId: string | null;
-            /** @description Stack ID */
-            stackId: string | null;
-            /** @description Library ID */
-            libraryId: string | null;
-            /** @description Asset width */
-            width: number | null;
-            /** @description Asset height */
-            height: number | null;
-            /** @description Is edited */
-            isEdited: boolean;
-        };
-        SyncAssetV2: {
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Owner ID
-             */
-            ownerId: string;
-            /** @description Original file name */
-            originalFileName: string;
-            /** @description Thumbhash */
-            thumbhash: string | null;
-            /** @description Checksum */
-            checksum: string;
-            /**
-             * Format: date-time
-             * @description File created at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            fileCreatedAt: string | null;
-            /**
-             * Format: date-time
-             * @description File modified at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            fileModifiedAt: string | null;
-            /**
-             * Format: date-time
-             * @description Uploaded to Immich at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string | null;
-            /**
-             * Format: date-time
-             * @description Local date time
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            localDateTime: string | null;
-            /** @description Duration */
-            duration: number | null;
-            type: components["schemas"]["AssetTypeEnum"];
-            /**
-             * Format: date-time
-             * @description Deleted at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            deletedAt: string | null;
-            /** @description Is favorite */
-            isFavorite: boolean;
-            visibility: components["schemas"]["AssetVisibility"];
-            /** @description Live photo video ID */
-            livePhotoVideoId: string | null;
-            /** @description Stack ID */
-            stackId: string | null;
-            /** @description Library ID */
-            libraryId: string | null;
-            /** @description Asset width */
-            width: number | null;
-            /** @description Asset height */
-            height: number | null;
-            /** @description Is edited */
-            isEdited: boolean;
-        };
-        SyncAssetDeleteV1: {
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-        };
-        SyncAssetExifV1: {
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-            /** @description Description */
-            description: string | null;
-            /** @description Exif image width */
-            exifImageWidth: number | null;
-            /** @description Exif image height */
-            exifImageHeight: number | null;
-            /** @description File size in byte */
-            fileSizeInByte: number | null;
-            /** @description Orientation */
-            orientation: string | null;
-            /**
-             * Format: date-time
-             * @description Date time original
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            dateTimeOriginal: string | null;
-            /**
-             * Format: date-time
-             * @description Modify date
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            modifyDate: string | null;
-            /** @description Time zone */
-            timeZone: string | null;
-            /**
-             * Format: double
-             * @description Latitude
-             */
-            latitude: number | null;
-            /**
-             * Format: double
-             * @description Longitude
-             */
-            longitude: number | null;
-            /** @description Projection type */
-            projectionType: string | null;
-            /** @description City */
-            city: string | null;
-            /** @description State */
-            state: string | null;
-            /** @description Country */
-            country: string | null;
-            /** @description Make */
-            make: string | null;
-            /** @description Model */
-            model: string | null;
-            /** @description Lens model */
-            lensModel: string | null;
-            /**
-             * Format: double
-             * @description F number
-             */
-            fNumber: number | null;
-            /**
-             * Format: double
-             * @description Focal length
-             */
-            focalLength: number | null;
-            /** @description ISO */
-            iso: number | null;
-            /** @description Exposure time */
-            exposureTime: string | null;
-            /** @description Profile description */
-            profileDescription: string | null;
-            /** @description Rating */
-            rating: number | null;
-            /**
-             * Format: double
-             * @description FPS
-             */
-            fps: number | null;
-        };
-        SyncAssetMetadataV1: {
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-            /** @description Key */
-            key: string;
-            /** @description Value */
-            value: {
-                [key: string]: unknown;
-            };
-        };
-        SyncAssetMetadataDeleteV1: {
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-            /** @description Key */
-            key: string;
-        };
-        SyncAssetEditV1: {
-            /**
-             * Format: uuid
-             * @description Edit ID
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-            action: components["schemas"]["AssetEditAction"];
-            /** @description Edit parameters */
-            parameters: {
-                [key: string]: unknown;
-            };
-            /** @description Edit sequence */
-            sequence: number;
-        };
-        SyncAssetEditDeleteV1: {
-            /**
-             * Format: uuid
-             * @description Edit ID
-             */
-            editId: string;
-        };
+            /** @description Available week format options for storage template */
+            weekOptions: string[];
+            /** @description Available year format options for storage template */
+            yearOptions: string[];
+        };
+        StorageTemplatePresetDto: {
+            /** @description Example path rendered from the preset */
+            preview: string;
+            /** @description Preset storage template */
+            template: string;
+        };
+        StorageTemplatePreviewDto: {
+            /** @description Storage template */
+            template: string;
+        };
+        StorageTemplatePreviewResponseDto: {
+            /** @description Example path rendered from the template */
+            preview: string;
+        };
+        StringFilter: {
+            eq?: string;
+            in?: string[];
+            ne?: string;
+            notIn?: string[];
+        };
+        StringFilterNullable: {
+            eq?: string | null;
+            in?: string[];
+            ne?: string | null;
+            notIn?: string[];
+        };
+        StringPatternFilter: {
+            endsWith?: string;
+            eq?: string | null;
+            in?: string[];
+            like?: string;
+            ne?: string | null;
+            notIn?: string[];
+            notLike?: string;
+            startsWith?: string;
+        };
+        StringSimilarityFilter: {
+            matches: string;
+        };
+        SyncAckDeleteDto: {
+            /** @description Sync entity types to delete acks for */
+            types?: components["schemas"]["SyncEntityType"][];
+        };
+        SyncAckDto: {
+            /** @description Acknowledgment ID */
+            ack: string;
+            type: components["schemas"]["SyncEntityType"];
+        };
+        SyncAckSetDto: {
+            /** @description Acknowledgment IDs (max 1000) */
+            acks: string[];
+        };
+        SyncAckV1: Record<string, never>;
         SyncAlbumDeleteV1: {
             /**
              * Format: uuid
              * @description Album ID
              */
             albumId: string;
+        };
+        SyncAlbumToAssetDeleteV1: {
+            /**
+             * Format: uuid
+             * @description Album ID
+             */
+            albumId: string;
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+        };
+        SyncAlbumToAssetV1: {
+            /**
+             * Format: uuid
+             * @description Album ID
+             */
+            albumId: string;
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
         };
         SyncAlbumUserDeleteV1: {
             /**
@@ -9807,223 +9129,606 @@ export interface components {
              * @description Album ID
              */
             albumId: string;
+            role: components["schemas"]["AlbumUserRole"];
             /**
              * Format: uuid
              * @description User ID
              */
             userId: string;
-            role: components["schemas"]["AlbumUserRole"];
         };
         SyncAlbumV1: {
             /**
-             * Format: uuid
-             * @description Album ID
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Owner ID
-             */
-            ownerId: string;
-            /** @description Album name */
-            name: string;
-            /** @description Album description */
-            description: string;
-            /**
              * Format: date-time
              * @description Created at
              * @example 2024-01-01T00:00:00.000Z
              */
             createdAt: string;
+            /** @description Album description */
+            description: string;
+            /**
+             * Format: uuid
+             * @description Album ID
+             */
+            id: string;
+            /** @description Is activity enabled */
+            isActivityEnabled: boolean;
+            /** @description Album name */
+            name: string;
+            order: components["schemas"]["AssetOrder"];
+            /**
+             * Format: uuid
+             * @description Owner ID
+             */
+            ownerId: string;
+            /** @description Thumbnail asset ID */
+            thumbnailAssetId: string | null;
             /**
              * Format: date-time
              * @description Updated at
              * @example 2024-01-01T00:00:00.000Z
              */
             updatedAt: string;
-            /** @description Thumbnail asset ID */
-            thumbnailAssetId: string | null;
-            /** @description Is activity enabled */
-            isActivityEnabled: boolean;
-            order: components["schemas"]["AssetOrder"];
         };
         SyncAlbumV2: {
             /**
-             * Format: uuid
-             * @description Album ID
+             * Format: date-time
+             * @description Created at
+             * @example 2024-01-01T00:00:00.000Z
              */
-            id: string;
-            /** @description Album name */
-            name: string;
+            createdAt: string;
             /** @description Album description */
             description: string;
             /**
-             * Format: date-time
-             * @description Created at
-             * @example 2024-01-01T00:00:00.000Z
+             * Format: uuid
+             * @description Album ID
              */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description Updated at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            updatedAt: string;
-            /** @description Thumbnail asset ID */
-            thumbnailAssetId: string | null;
+            id: string;
             /** @description Is activity enabled */
             isActivityEnabled: boolean;
+            /** @description Album name */
+            name: string;
             order: components["schemas"]["AssetOrder"];
-        };
-        SyncAlbumToAssetV1: {
-            /**
-             * Format: uuid
-             * @description Album ID
-             */
-            albumId: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-        };
-        SyncAlbumToAssetDeleteV1: {
-            /**
-             * Format: uuid
-             * @description Album ID
-             */
-            albumId: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-        };
-        /** @enum {string} */
-        MemoryTypeV1: "on_this_day";
-        SyncMemoryV1: {
-            /**
-             * Format: uuid
-             * @description Memory ID
-             */
-            id: string;
-            /**
-             * Format: date-time
-             * @description Created at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            createdAt: string;
+            /** @description Thumbnail asset ID */
+            thumbnailAssetId: string | null;
             /**
              * Format: date-time
              * @description Updated at
              * @example 2024-01-01T00:00:00.000Z
              */
             updatedAt: string;
-            /**
-             * Format: date-time
-             * @description Deleted at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            deletedAt: string | null;
-            /**
-             * Format: uuid
-             * @description Owner ID
-             */
-            ownerId: string;
-            type: components["schemas"]["MemoryTypeV1"];
-            /** @description Data */
-            data: {
-                [key: string]: unknown;
-            };
-            /** @description Is saved */
-            isSaved: boolean;
-            /**
-             * Format: date-time
-             * @description Memory at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            memoryAt: string;
-            /**
-             * Format: date-time
-             * @description Seen at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            seenAt: string | null;
-            /**
-             * Format: date-time
-             * @description Show at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            showAt: string | null;
-            /**
-             * Format: date-time
-             * @description Hide at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            hideAt: string | null;
         };
-        SyncMemoryV2: {
-            /**
-             * Format: uuid
-             * @description Memory ID
-             */
-            id: string;
+        SyncAlbumV3: {
             /**
              * Format: date-time
              * @description Created at
              * @example 2024-01-01T00:00:00.000Z
              */
             createdAt: string;
+            /** @description Album description */
+            description: string;
+            /**
+             * Format: uuid
+             * @description Album ID
+             */
+            id: string;
+            /** @description Is activity enabled */
+            isActivityEnabled: boolean;
+            /** @description Is album pinned */
+            isPinned: boolean;
+            /** @description Album name */
+            name: string;
+            order: components["schemas"]["AssetOrder"];
+            /** @description Thumbnail asset ID */
+            thumbnailAssetId: string | null;
             /**
              * Format: date-time
              * @description Updated at
              * @example 2024-01-01T00:00:00.000Z
              */
             updatedAt: string;
+        };
+        SyncAssetDeleteV1: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+        };
+        SyncAssetEditDeleteV1: {
+            /**
+             * Format: uuid
+             * @description Edit ID
+             */
+            editId: string;
+        };
+        SyncAssetEditV1: {
+            action: components["schemas"]["AssetEditAction"];
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /**
+             * Format: uuid
+             * @description Edit ID
+             */
+            id: string;
+            /** @description Edit parameters */
+            parameters: {
+                [key: string]: unknown;
+            };
+            /** @description Edit sequence */
+            sequence: number;
+        };
+        SyncAssetExifV1: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /** @description City */
+            city: string | null;
+            /** @description Country */
+            country: string | null;
+            /**
+             * Format: date-time
+             * @description Date time original
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            dateTimeOriginal: string | null;
+            /** @description Description */
+            description: string | null;
+            /** @description Exif image height */
+            exifImageHeight: number | null;
+            /** @description Exif image width */
+            exifImageWidth: number | null;
+            /** @description Exposure time */
+            exposureTime: string | null;
+            /**
+             * Format: double
+             * @description F number
+             */
+            fNumber: number | null;
+            /** @description File size in byte */
+            fileSizeInByte: number | null;
+            /**
+             * Format: double
+             * @description Focal length
+             */
+            focalLength: number | null;
+            /**
+             * Format: double
+             * @description FPS
+             */
+            fps: number | null;
+            /** @description ISO */
+            iso: number | null;
+            /**
+             * Format: double
+             * @description Latitude
+             */
+            latitude: number | null;
+            /** @description Lens model */
+            lensModel: string | null;
+            /**
+             * Format: double
+             * @description Longitude
+             */
+            longitude: number | null;
+            /** @description Make */
+            make: string | null;
+            /** @description Model */
+            model: string | null;
+            /**
+             * Format: date-time
+             * @description Modify date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            modifyDate: string | null;
+            /** @description Orientation */
+            orientation: string | null;
+            /** @description Profile description */
+            profileDescription: string | null;
+            /** @description Projection type */
+            projectionType: string | null;
+            /** @description Rating */
+            rating: number | null;
+            /** @description State */
+            state: string | null;
+            /** @description Time zone */
+            timeZone: string | null;
+        };
+        SyncAssetFaceDeleteV1: {
+            /**
+             * Format: uuid
+             * @description Asset face ID
+             */
+            assetFaceId: string;
+        };
+        SyncAssetFaceV1: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /** @description Bounding box X1 */
+            boundingBoxX1: number;
+            /** @description Bounding box X2 */
+            boundingBoxX2: number;
+            /** @description Bounding box Y1 */
+            boundingBoxY1: number;
+            /** @description Bounding box Y2 */
+            boundingBoxY2: number;
+            /**
+             * Format: uuid
+             * @description Asset face ID
+             */
+            id: string;
+            /** @description Image height */
+            imageHeight: number;
+            /** @description Image width */
+            imageWidth: number;
+            /** @description Person ID */
+            personId: string | null;
+            /** @description Source type */
+            sourceType: string;
+        };
+        SyncAssetFaceV3: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /** @description Bounding box X1 */
+            boundingBoxX1: number;
+            /** @description Bounding box X2 */
+            boundingBoxX2: number;
+            /** @description Bounding box Y1 */
+            boundingBoxY1: number;
+            /** @description Bounding box Y2 */
+            boundingBoxY2: number;
+            /**
+             * Format: date-time
+             * @description Face deleted at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            deletedAt: string | null;
+            /**
+             * Format: uuid
+             * @description Asset face ID
+             */
+            id: string;
+            /** @description Image height */
+            imageHeight: number;
+            /** @description Image width */
+            imageWidth: number;
+            /** @description Is the face visible in the asset */
+            isVisible: boolean;
+            /** @description Person ID */
+            personId: string | null;
+            /** @description Source type */
+            sourceType: string;
+        };
+        SyncAssetMetadataDeleteV1: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /** @description Key */
+            key: string;
+        };
+        SyncAssetMetadataV1: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /** @description Key */
+            key: string;
+            /** @description Value */
+            value: {
+                [key: string]: unknown;
+            };
+        };
+        SyncAssetOcrDeleteV1: {
+            /** @description Original asset ID of the deleted OCR entry */
+            assetId: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when the OCR entry was deleted
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            deletedAt: string;
+            /** @description Audit row ID of the deleted OCR entry */
+            id: string;
+        };
+        SyncAssetOcrV1: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
+            /**
+             * Format: double
+             * @description Confidence score of the bounding box
+             */
+            boxScore: number;
+            /**
+             * Format: uuid
+             * @description OCR entry ID
+             */
+            id: string;
+            /** @description Whether the OCR entry is visible */
+            isVisible: boolean;
+            /** @description Recognized text content */
+            text: string;
+            /**
+             * Format: double
+             * @description Confidence score of the recognized text
+             */
+            textScore: number;
+            /**
+             * Format: double
+             * @description Top-left X coordinate (normalized 0–1)
+             */
+            x1: number;
+            /**
+             * Format: double
+             * @description Top-right X coordinate (normalized 0–1)
+             */
+            x2: number;
+            /**
+             * Format: double
+             * @description Bottom-right X coordinate (normalized 0–1)
+             */
+            x3: number;
+            /**
+             * Format: double
+             * @description Bottom-left X coordinate (normalized 0–1)
+             */
+            x4: number;
+            /**
+             * Format: double
+             * @description Top-left Y coordinate (normalized 0–1)
+             */
+            y1: number;
+            /**
+             * Format: double
+             * @description Top-right Y coordinate (normalized 0–1)
+             */
+            y2: number;
+            /**
+             * Format: double
+             * @description Bottom-right Y coordinate (normalized 0–1)
+             */
+            y3: number;
+            /**
+             * Format: double
+             * @description Bottom-left Y coordinate (normalized 0–1)
+             */
+            y4: number;
+        };
+        SyncAssetV1: {
+            /** @description Checksum */
+            checksum: string;
+            /**
+             * Format: date-time
+             * @description Uploaded to Immich at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string | null;
             /**
              * Format: date-time
              * @description Deleted at
              * @example 2024-01-01T00:00:00.000Z
              */
             deletedAt: string | null;
+            /** @description Duration */
+            duration: string | null;
+            /**
+             * Format: date-time
+             * @description File created at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            fileCreatedAt: string | null;
+            /**
+             * Format: date-time
+             * @description File modified at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            fileModifiedAt: string | null;
+            /** @description Asset height */
+            height: number | null;
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            id: string;
+            /** @description Is edited */
+            isEdited: boolean;
+            /** @description Is favorite */
+            isFavorite: boolean;
+            /** @description Library ID */
+            libraryId: string | null;
+            /** @description Live photo video ID */
+            livePhotoVideoId: string | null;
+            /**
+             * Format: date-time
+             * @description Local date time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            localDateTime: string | null;
+            /** @description Original file name */
+            originalFileName: string;
             /**
              * Format: uuid
              * @description Owner ID
              */
             ownerId: string;
-            type: components["schemas"]["MemoryType"];
-            /** @description Data */
-            data: {
-                [key: string]: unknown;
-            };
-            /** @description Is saved */
-            isSaved: boolean;
-            /**
-             * Format: date-time
-             * @description Memory at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            memoryAt: string;
-            /**
-             * Format: date-time
-             * @description Seen at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            seenAt: string | null;
-            /**
-             * Format: date-time
-             * @description Show at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            showAt: string | null;
-            /**
-             * Format: date-time
-             * @description Hide at
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            hideAt: string | null;
+            /** @description Stack ID */
+            stackId: string | null;
+            /** @description Thumbhash */
+            thumbhash: string | null;
+            type: components["schemas"]["AssetTypeEnum"];
+            visibility: components["schemas"]["AssetVisibility"];
+            /** @description Asset width */
+            width: number | null;
         };
-        SyncMemoryDeleteV1: {
+        SyncAssetV2: {
+            /** @description Checksum */
+            checksum: string;
+            /**
+             * Format: date-time
+             * @description Uploaded to Immich at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string | null;
+            /**
+             * Format: date-time
+             * @description Deleted at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            deletedAt: string | null;
+            /** @description Duration */
+            duration: number | null;
+            /**
+             * Format: date-time
+             * @description File created at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            fileCreatedAt: string | null;
+            /**
+             * Format: date-time
+             * @description File modified at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            fileModifiedAt: string | null;
+            /** @description Asset height */
+            height: number | null;
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            id: string;
+            /** @description Is edited */
+            isEdited: boolean;
+            /** @description Is favorite */
+            isFavorite: boolean;
+            /** @description Library ID */
+            libraryId: string | null;
+            /** @description Live photo video ID */
+            livePhotoVideoId: string | null;
+            /**
+             * Format: date-time
+             * @description Local date time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            localDateTime: string | null;
+            /** @description Original file name */
+            originalFileName: string;
+            /**
+             * Format: uuid
+             * @description Owner ID
+             */
+            ownerId: string;
+            /** @description Stack ID */
+            stackId: string | null;
+            /** @description Thumbhash */
+            thumbhash: string | null;
+            type: components["schemas"]["AssetTypeEnum"];
+            visibility: components["schemas"]["AssetVisibility"];
+            /** @description Asset width */
+            width: number | null;
+        };
+        SyncAuthUserV1: {
+            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
+            /**
+             * Format: date-time
+             * @description User deleted at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            deletedAt: string | null;
+            /** @description User email */
+            email: string;
+            /** @description User has profile image */
+            hasProfileImage: boolean;
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            id: string;
+            /** @description User is admin */
+            isAdmin: boolean;
+            /** @description User name */
+            name: string;
+            /** @description User OAuth ID */
+            oauthId: string;
+            /** @description User pin code */
+            pinCode: string | null;
+            /**
+             * Format: date-time
+             * @description User profile changed at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            profileChangedAt: string;
+            /** @description Quota size in bytes */
+            quotaSizeInBytes: number | null;
+            /** @description Quota usage in bytes */
+            quotaUsageInBytes: number;
+            /** @description User storage label */
+            storageLabel: string | null;
+        };
+        SyncAuthUserV2: {
+            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
+            /**
+             * Format: date-time
+             * @description User deleted at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            deletedAt: string | null;
+            /** @description User email */
+            email: string;
+            /** @description User has profile image */
+            hasProfileImage: boolean;
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            id: string;
+            /** @description User is admin */
+            isAdmin: boolean;
+            /** @description User name */
+            name: string;
+            /** @description User OAuth ID */
+            oauthId: string | null;
+            /** @description User pin code */
+            pinCode: string | null;
+            /**
+             * Format: date-time
+             * @description User profile changed at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            profileChangedAt: string;
+            /** @description Quota size in bytes */
+            quotaSizeInBytes: number | null;
+            /** @description Quota usage in bytes */
+            quotaUsageInBytes: number;
+            /** @description User storage label */
+            storageLabel: string | null;
+        };
+        SyncCompleteV1: Record<string, never>;
+        /**
+         * @description Sync entity type
+         * @enum {string}
+         */
+        SyncEntityType: "AuthUserV1" | "AuthUserV2" | "UserV1" | "UserDeleteV1" | "AssetV1" | "AssetV2" | "AssetDeleteV1" | "AssetExifV1" | "AssetEditV1" | "AssetEditDeleteV1" | "AssetMetadataV1" | "AssetMetadataDeleteV1" | "AssetOcrV1" | "AssetOcrDeleteV1" | "PartnerV1" | "PartnerDeleteV1" | "PartnerAssetV1" | "PartnerAssetV2" | "PartnerAssetBackfillV1" | "PartnerAssetBackfillV2" | "PartnerAssetDeleteV1" | "PartnerAssetExifV1" | "PartnerAssetExifBackfillV1" | "PartnerStackBackfillV1" | "PartnerStackDeleteV1" | "PartnerStackV1" | "AlbumV1" | "AlbumV2" | "AlbumV3" | "AlbumDeleteV1" | "AlbumUserV1" | "AlbumUserBackfillV1" | "AlbumUserDeleteV1" | "AlbumAssetCreateV1" | "AlbumAssetCreateV2" | "AlbumAssetUpdateV1" | "AlbumAssetUpdateV2" | "AlbumAssetBackfillV1" | "AlbumAssetBackfillV2" | "AlbumAssetExifCreateV1" | "AlbumAssetExifUpdateV1" | "AlbumAssetExifBackfillV1" | "AlbumToAssetV1" | "AlbumToAssetDeleteV1" | "AlbumToAssetBackfillV1" | "MemoryV1" | "MemoryV2" | "MemoryDeleteV1" | "MemoryToAssetV1" | "MemoryToAssetV2" | "MemoryToAssetDeleteV1" | "StackV1" | "StackDeleteV1" | "PersonV1" | "PersonDeleteV1" | "AssetFaceV1" | "AssetFaceV2" | "AssetFaceV3" | "AssetFaceDeleteV1" | "UserMetadataV1" | "UserMetadataDeleteV1" | "SyncAckV1" | "SyncResetV1" | "SyncCompleteV1" | "SyncPendingResetV1";
+        SyncMemoryAssetDeleteV1: {
+            /**
+             * Format: uuid
+             * @description Asset ID
+             */
+            assetId: string;
             /**
              * Format: uuid
              * @description Memory ID
@@ -10033,180 +9738,173 @@ export interface components {
         SyncMemoryAssetV1: {
             /**
              * Format: uuid
-             * @description Memory ID
-             */
-            memoryId: string;
-            /**
-             * Format: uuid
              * @description Asset ID
              */
             assetId: string;
-        };
-        SyncMemoryAssetDeleteV1: {
             /**
              * Format: uuid
              * @description Memory ID
              */
             memoryId: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
         };
-        SyncAssetOcrV1: {
+        SyncMemoryDeleteV1: {
             /**
              * Format: uuid
-             * @description OCR entry ID
+             * @description Memory ID
              */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-            /**
-             * Format: double
-             * @description Top-left X coordinate (normalized 0–1)
-             */
-            x1: number;
-            /**
-             * Format: double
-             * @description Top-left Y coordinate (normalized 0–1)
-             */
-            y1: number;
-            /**
-             * Format: double
-             * @description Top-right X coordinate (normalized 0–1)
-             */
-            x2: number;
-            /**
-             * Format: double
-             * @description Top-right Y coordinate (normalized 0–1)
-             */
-            y2: number;
-            /**
-             * Format: double
-             * @description Bottom-right X coordinate (normalized 0–1)
-             */
-            x3: number;
-            /**
-             * Format: double
-             * @description Bottom-right Y coordinate (normalized 0–1)
-             */
-            y3: number;
-            /**
-             * Format: double
-             * @description Bottom-left X coordinate (normalized 0–1)
-             */
-            x4: number;
-            /**
-             * Format: double
-             * @description Bottom-left Y coordinate (normalized 0–1)
-             */
-            y4: number;
-            /**
-             * Format: double
-             * @description Confidence score of the bounding box
-             */
-            boxScore: number;
-            /**
-             * Format: double
-             * @description Confidence score of the recognized text
-             */
-            textScore: number;
-            /** @description Recognized text content */
-            text: string;
-            /** @description Whether the OCR entry is visible */
-            isVisible: boolean;
+            memoryId: string;
         };
-        SyncAssetOcrDeleteV1: {
-            /** @description Audit row ID of the deleted OCR entry */
-            id: string;
-            /** @description Original asset ID of the deleted OCR entry */
-            assetId: string;
-            /**
-             * Format: date-time
-             * @description Timestamp when the OCR entry was deleted
-             * @example 2024-01-01T00:00:00.000Z
-             */
-            deletedAt: string;
-        };
-        SyncStackV1: {
-            /**
-             * Format: uuid
-             * @description Stack ID
-             */
-            id: string;
+        SyncMemoryV1: {
             /**
              * Format: date-time
              * @description Created at
              * @example 2024-01-01T00:00:00.000Z
              */
             createdAt: string;
+            /** @description Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: date-time
+             * @description Deleted at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            deletedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Hide at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            hideAt: string | null;
+            /**
+             * Format: uuid
+             * @description Memory ID
+             */
+            id: string;
+            /** @description Is saved */
+            isSaved: boolean;
+            /**
+             * Format: date-time
+             * @description Memory at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            memoryAt: string;
+            /**
+             * Format: uuid
+             * @description Owner ID
+             */
+            ownerId: string;
+            /**
+             * Format: date-time
+             * @description Seen at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            seenAt: string | null;
+            /**
+             * Format: date-time
+             * @description Show at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            showAt: string | null;
+            type: components["schemas"]["MemoryTypeV1"];
             /**
              * Format: date-time
              * @description Updated at
              * @example 2024-01-01T00:00:00.000Z
              */
             updatedAt: string;
-            /**
-             * Format: uuid
-             * @description Primary asset ID
-             */
-            primaryAssetId: string;
-            /**
-             * Format: uuid
-             * @description Owner ID
-             */
-            ownerId: string;
         };
-        SyncStackDeleteV1: {
-            /**
-             * Format: uuid
-             * @description Stack ID
-             */
-            stackId: string;
-        };
-        SyncPersonV1: {
-            /**
-             * Format: uuid
-             * @description Person ID
-             */
-            id: string;
+        SyncMemoryV2: {
             /**
              * Format: date-time
              * @description Created at
              * @example 2024-01-01T00:00:00.000Z
              */
             createdAt: string;
+            /** @description Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: date-time
+             * @description Deleted at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            deletedAt: string | null;
+            /**
+             * Format: date-time
+             * @description Hide at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            hideAt: string | null;
+            /**
+             * Format: uuid
+             * @description Memory ID
+             */
+            id: string;
+            /** @description Is saved */
+            isSaved: boolean;
+            /**
+             * Format: date-time
+             * @description Memory at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            memoryAt: string;
+            /**
+             * Format: uuid
+             * @description Owner ID
+             */
+            ownerId: string;
+            /**
+             * Format: date-time
+             * @description Seen at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            seenAt: string | null;
+            /**
+             * Format: date-time
+             * @description Show at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            showAt: string | null;
+            type: components["schemas"]["MemoryType"];
             /**
              * Format: date-time
              * @description Updated at
              * @example 2024-01-01T00:00:00.000Z
              */
             updatedAt: string;
+        };
+        SyncPartnerDeleteV1: {
             /**
              * Format: uuid
-             * @description Owner ID
+             * @description Shared by ID
              */
-            ownerId: string;
-            /** @description Person name */
-            name: string;
+            sharedById: string;
             /**
-             * Format: date-time
-             * @description Birth date
-             * @example 2024-01-01T00:00:00.000Z
+             * Format: uuid
+             * @description Shared with ID
              */
-            birthDate: string | null;
-            /** @description Is hidden */
-            isHidden: boolean;
-            /** @description Is favorite */
-            isFavorite: boolean;
-            /** @description Color */
-            color: string | null;
-            /** @description Face asset ID */
-            faceAssetId: string | null;
+            sharedWithId: string;
+        };
+        SyncPartnerV1: {
+            /** @description In timeline */
+            inTimeline: boolean;
+            /**
+             * Format: uuid
+             * @description Shared by ID
+             */
+            sharedById: string;
+            /**
+             * Format: uuid
+             * @description Shared with ID
+             */
+            sharedWithId: string;
+        };
+        SyncPendingResetV1: {
+            /** @description Sync request type to reset */
+            type: components["schemas"]["SyncRequestType"];
         };
         SyncPersonDeleteV1: {
             /**
@@ -10215,152 +9913,969 @@ export interface components {
              */
             personId: string;
         };
-        SyncAssetFaceV1: {
-            /**
-             * Format: uuid
-             * @description Asset face ID
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-            /** @description Person ID */
-            personId: string | null;
-            /** @description Image width */
-            imageWidth: number;
-            /** @description Image height */
-            imageHeight: number;
-            /** @description Bounding box X1 */
-            boundingBoxX1: number;
-            /** @description Bounding box Y1 */
-            boundingBoxY1: number;
-            /** @description Bounding box X2 */
-            boundingBoxX2: number;
-            /** @description Bounding box Y2 */
-            boundingBoxY2: number;
-            /** @description Source type */
-            sourceType: string;
-        };
-        SyncAssetFaceV3: {
-            /**
-             * Format: uuid
-             * @description Asset face ID
-             */
-            id: string;
-            /**
-             * Format: uuid
-             * @description Asset ID
-             */
-            assetId: string;
-            /** @description Person ID */
-            personId: string | null;
-            /** @description Image width */
-            imageWidth: number;
-            /** @description Image height */
-            imageHeight: number;
-            /** @description Bounding box X1 */
-            boundingBoxX1: number;
-            /** @description Bounding box Y1 */
-            boundingBoxY1: number;
-            /** @description Bounding box X2 */
-            boundingBoxX2: number;
-            /** @description Bounding box Y2 */
-            boundingBoxY2: number;
-            /** @description Source type */
-            sourceType: string;
+        SyncPersonV1: {
             /**
              * Format: date-time
-             * @description Face deleted at
+             * @description Birth date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            birthDate: string | null;
+            /** @description Color */
+            color: string | null;
+            /**
+             * Format: date-time
+             * @description Created at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /** @description Face asset ID */
+            faceAssetId: string | null;
+            /**
+             * Format: uuid
+             * @description Person ID
+             */
+            id: string;
+            /** @description Is favorite */
+            isFavorite: boolean;
+            /** @description Is hidden */
+            isHidden: boolean;
+            /** @description Person name */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Owner ID
+             */
+            ownerId: string;
+            /**
+             * Format: date-time
+             * @description Updated at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAt: string;
+        };
+        /**
+         * @description Sync request type
+         * @enum {string}
+         */
+        SyncRequestType: "AlbumsV2" | "AlbumsV3" | "AlbumUsersV1" | "AlbumToAssetsV1" | "AlbumAssetsV2" | "AlbumAssetExifsV1" | "AssetsV2" | "AssetExifsV1" | "AssetEditsV1" | "AssetMetadataV1" | "AssetOcrV1" | "AuthUsersV1" | "AuthUsersV2" | "MemoriesV1" | "MemoriesV2" | "MemoryToAssetsV1" | "MemoryToAssetsV2" | "PartnersV1" | "PartnerAssetsV2" | "PartnerAssetExifsV1" | "PartnerStacksV1" | "StacksV1" | "UsersV1" | "PeopleV1" | "AssetFacesV2" | "AssetFacesV3" | "UserMetadataV1" | "PendingResetV1";
+        SyncResetV1: Record<string, never>;
+        SyncStackDeleteV1: {
+            /**
+             * Format: uuid
+             * @description Stack ID
+             */
+            stackId: string;
+        };
+        SyncStackV1: {
+            /**
+             * Format: date-time
+             * @description Created at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description Stack ID
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Owner ID
+             */
+            ownerId: string;
+            /**
+             * Format: uuid
+             * @description Primary asset ID
+             */
+            primaryAssetId: string;
+            /**
+             * Format: date-time
+             * @description Updated at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAt: string;
+        };
+        SyncStreamDto: {
+            /** @description Reset sync state */
+            reset?: boolean;
+            /** @description Sync request types */
+            types: components["schemas"]["SyncRequestType"][];
+        };
+        SyncUserDeleteV1: {
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            userId: string;
+        };
+        SyncUserMetadataDeleteV1: {
+            key: components["schemas"]["UserMetadataKey"];
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            userId: string;
+        };
+        SyncUserMetadataV1: {
+            key: components["schemas"]["UserMetadataKey"];
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            userId: string;
+            /** @description User metadata value */
+            value: {
+                [key: string]: unknown;
+            };
+        };
+        SyncUserV1: {
+            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
+            /**
+             * Format: date-time
+             * @description User deleted at
              * @example 2024-01-01T00:00:00.000Z
              */
             deletedAt: string | null;
-            /** @description Is the face visible in the asset */
-            isVisible: boolean;
-        };
-        SyncAssetFaceDeleteV1: {
+            /** @description User email */
+            email: string;
+            /** @description User has profile image */
+            hasProfileImage: boolean;
             /**
              * Format: uuid
-             * @description Asset face ID
+             * @description User ID
              */
-            assetFaceId: string;
+            id: string;
+            /** @description User name */
+            name: string;
+            /**
+             * Format: date-time
+             * @description User profile changed at
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            profileChangedAt: string;
+        };
+        SystemConfigTemplateStorageOptionDto: {
+            /** @description Available day format options for storage template */
+            dayOptions: string[];
+            /** @description Available hour format options for storage template */
+            hourOptions: string[];
+            /** @description Available minute format options for storage template */
+            minuteOptions: string[];
+            /** @description Available month format options for storage template */
+            monthOptions: string[];
+            /** @description Available preset template options */
+            presetOptions: string[];
+            /** @description Available second format options for storage template */
+            secondOptions: string[];
+            /** @description Available week format options for storage template */
+            weekOptions: string[];
+            /** @description Available year format options for storage template */
+            yearOptions: string[];
+        };
+        TagBulkAssetsDto: {
+            /** @description Asset IDs */
+            assetIds: string[];
+            /** @description Tag IDs */
+            tagIds: string[];
+        };
+        TagBulkAssetsResponseDto: {
+            /** @description Number of assets tagged/untagged */
+            count: number;
+        };
+        TagCreateDto: {
+            /** @description Tag color (hex) */
+            color?: string | null;
+            /** @description Tag name */
+            name: string;
+            /**
+             * Format: uuid
+             * @description Parent tag ID
+             */
+            parentId?: string | null;
+        };
+        TagResponseDto: {
+            /** @description Tag color (hex) */
+            color?: string;
+            /**
+             * Format: date-time
+             * @description Creation date
+             */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description Tag ID
+             */
+            id: string;
+            /** @description Tag name */
+            name: string;
+            /** @description Parent tag ID */
+            parentId?: string;
+            /**
+             * Format: date-time
+             * @description Last update date
+             */
+            updatedAt: string;
+            /** @description Tag value (full path) */
+            value: string;
+        };
+        TagUpdateDto: {
+            /** @description Tag color (hex) */
+            color?: string | null;
+            /** @description Tag name */
+            name?: string;
+        };
+        TagUpsertDto: {
+            /** @description Tag names to upsert */
+            tags: string[];
+        };
+        TagsForAssetsDto: {
+            /** @description Asset IDs to retrieve tags for */
+            assetIds: string[];
+        };
+        TagsForAssetsResponseDto: {
+            /** @description Asset IDs associated with the tag */
+            assetIds?: string[];
+            /**
+             * Format: uuid
+             * @description Tag ID
+             */
+            tagId: string;
+        };
+        TagsResponse: {
+            /** @description Whether tags are enabled */
+            enabled: boolean;
+            /** @description Whether tags appear in web sidebar */
+            sidebarWeb: boolean;
+        };
+        TagsUpdate: {
+            /** @description Whether tags are enabled */
+            enabled?: boolean;
+            /** @description Whether tags appear in web sidebar */
+            sidebarWeb?: boolean;
+        };
+        TemplateDto: {
+            /** @description Template name */
+            template: string;
+        };
+        TemplateResponseDto: {
+            /** @description Template HTML content */
+            html: string;
+            /** @description Template name */
+            name: string;
+        };
+        TestEmailResponseDto: {
+            /** @description Email message ID */
+            messageId: string;
+        };
+        TimeBucketAssetResponseDto: {
+            /** @description Array of city names extracted from EXIF GPS data */
+            city?: (string | null)[];
+            /** @description Array of country names extracted from EXIF GPS data */
+            country?: (string | null)[];
+            /** @description Array of UTC timestamps when each asset was originally uploaded to Immich */
+            createdAt: string[];
+            /** @description Array of video/gif durations in milliseconds (null for static images) */
+            duration: (number | null)[];
+            /** @description Array of file creation timestamps in UTC */
+            fileCreatedAt: string[];
+            /** @description Array of asset IDs in the time bucket */
+            id: string[];
+            /** @description Array indicating whether each asset is favorited */
+            isFavorite: boolean[];
+            /** @description Array indicating whether each asset is an image (false for videos) */
+            isImage: boolean[];
+            /** @description Array indicating whether each asset is in the trash */
+            isTrashed: boolean[];
+            /** @description Array of latitude coordinates extracted from EXIF GPS data */
+            latitude?: (number | null)[];
+            /** @description Array of live photo video asset IDs (null for non-live photos) */
+            livePhotoVideoId: (string | null)[];
+            /** @description Array of UTC offset hours at the time each photo was taken. Positive values are east of UTC, negative values are west of UTC. Values may be fractional (e.g., 5.5 for +05:30, -9.75 for -09:45). Applying this offset to 'fileCreatedAt' will give you the time the photo was taken from the photographer's perspective. */
+            localOffsetHours: number[];
+            /** @description Array of longitude coordinates extracted from EXIF GPS data */
+            longitude?: (number | null)[];
+            /** @description Array of owner IDs for each asset */
+            ownerId: string[];
+            /** @description Array of projection types for 360° content (e.g., "EQUIRECTANGULAR", "CUBEFACE", "CYLINDRICAL") */
+            projectionType: (string | null)[];
+            /** @description Array of aspect ratios (width/height) for each asset */
+            ratio: number[];
+            /** @description Array of stack information as [stackId, assetCount] tuples (null for non-stacked assets) */
+            stack?: (string[] | null)[];
+            /** @description Array of BlurHash strings for generating asset previews (base64 encoded) */
+            thumbhash: (string | null)[];
+            /** @description Array of visibility statuses for each asset (e.g., ARCHIVE, TIMELINE, HIDDEN, LOCKED) */
+            visibility: components["schemas"]["AssetVisibility"][];
+        };
+        TimeBucketsResponseDto: {
+            /**
+             * @description Number of assets in this time bucket
+             * @example 42
+             */
+            count: number;
+            /**
+             * @description Time bucket identifier in YYYY-MM-DD format representing the start of the time period
+             * @example 2024-01-01
+             */
+            timeBucket: string;
+        };
+        /**
+         * @description Tone mapping
+         * @enum {string}
+         */
+        ToneMapping: "hable" | "mobius" | "reinhard" | "disabled";
+        /**
+         * @description Transcode hardware acceleration
+         * @enum {string}
+         */
+        TranscodeHWAccel: "nvenc" | "qsv" | "vaapi" | "rkmpp" | "disabled";
+        /**
+         * @description Transcode policy
+         * @enum {string}
+         */
+        TranscodePolicy: "all" | "optimal" | "bitrate" | "required" | "disabled";
+        TrashResponseDto: {
+            /** @description Number of items in trash */
+            count: number;
+        };
+        UpdateAlbumDto: {
+            /** @description Album name */
+            albumName?: string;
+            /**
+             * Format: uuid
+             * @description Album thumbnail asset ID
+             */
+            albumThumbnailAssetId?: string;
+            /** @description Album description */
+            description?: string | null;
+            /** @description Enable activity feed */
+            isActivityEnabled?: boolean;
+            /** @description Is album pinned */
+            isPinned?: boolean;
+            order?: components["schemas"]["AssetOrder"];
+        };
+        UpdateAlbumUserDto: {
+            role: components["schemas"]["AlbumUserRole"];
+        };
+        UpdateAssetDto: {
+            /** @description Original date and time */
+            dateTimeOriginal?: string;
+            /** @description Asset description */
+            description?: string | null;
+            /** @description Mark as favorite */
+            isFavorite?: boolean;
+            /**
+             * Format: double
+             * @description Latitude coordinate
+             */
+            latitude?: number;
+            /**
+             * Format: uuid
+             * @description Live photo video ID
+             */
+            livePhotoVideoId?: string | null;
+            /**
+             * Format: double
+             * @description Longitude coordinate
+             */
+            longitude?: number;
+            /** @description Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
+            rating?: number | null;
+            visibility?: components["schemas"]["AssetVisibility"];
+        };
+        UpdateLibraryDto: {
+            /** @description Exclusion patterns (max 128) */
+            exclusionPatterns?: string[];
+            /** @description Import paths (max 128) */
+            importPaths?: string[];
+            /** @description Library name */
+            name?: string;
+        };
+        UploadAssetData: {
+            /**
+             * Format: date-time
+             * @description File creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            "file-created-at": string;
+            /**
+             * Format: date-time
+             * @description File modification date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            "file-modified-at": string;
+            /** @description iCloud identifier for assets from iOS devices */
+            "i-cloud-id"?: string;
+            /** @description Favorite status */
+            "is-favorite"?: boolean;
+            /**
+             * Format: uuid
+             * @description Live photo ID for assets from iOS devices
+             */
+            "live-photo-video-id"?: string;
+            /** @description Original filename; non-ASCII names must be sent as a display string */
+            "original-file-name": string;
+            visibility?: components["schemas"]["AssetVisibility"];
+        };
+        UsageByUserDto: {
+            /** @description Number of photos */
+            photos: number;
+            /** @description User quota size in bytes (null if unlimited) */
+            quotaSizeInBytes: number | null;
+            /** @description Total storage usage in bytes */
+            usage: number;
+            /** @description Storage usage for photos in bytes */
+            usagePhotos: number;
+            /** @description Storage usage for videos in bytes */
+            usageVideos: number;
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            userId: string;
+            /** @description User name */
+            userName: string;
+            /** @description Number of videos */
+            videos: number;
+        };
+        UserAdminCreateDto: {
+            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
+            /** @description User email */
+            email: string;
+            /** @description Grant admin privileges */
+            isAdmin?: boolean;
+            /** @description User name */
+            name: string | null;
+            /** @description Send notification email */
+            notify?: boolean;
+            /** @description User password (required unless OAuth is enabled) */
+            password?: string;
+            /**
+             * @description PIN code
+             * @example 123456
+             */
+            pinCode?: string | null;
+            /** @description Storage quota in bytes */
+            quotaSizeInBytes?: number | null;
+            /** @description Require password change on next login */
+            shouldChangePassword?: boolean;
+            /** @description Storage label */
+            storageLabel?: string | null;
+        };
+        UserAdminDeleteDto: {
+            /** @description Force delete even if user has assets */
+            force?: boolean;
+        };
+        UserAdminResponseDto: {
+            avatarColor: components["schemas"]["UserAvatarColor"];
+            /**
+             * Format: uuid
+             * @description Cluster group the user is a member of
+             */
+            clusterGroupId: string;
+            /**
+             * Format: date-time
+             * @description Creation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Deletion date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            deletedAt: string | null;
+            /** @description User email */
+            email: string;
+            /**
+             * Format: uuid
+             * @description User ID
+             */
+            id: string;
+            /** @description Is admin user */
+            isAdmin: boolean;
+            license: components["schemas"]["UserLicense"] | null;
+            /** @description User name */
+            name: string | null;
+            /** @description OAuth ID */
+            oauthId: string | null;
+            /**
+             * Format: date-time
+             * @description Profile change date
+             */
+            profileChangedAt: string;
+            /** @description Profile image path */
+            profileImagePath: string | null;
+            /** @description Storage quota in bytes */
+            quotaSizeInBytes: number | null;
+            /** @description Storage usage in bytes */
+            quotaUsageInBytes: number | null;
+            /** @description Require password change on next login */
+            shouldChangePassword: boolean;
+            status: components["schemas"]["UserStatus"];
+            /** @description Storage label */
+            storageLabel: string | null;
+            /**
+             * Format: date-time
+             * @description Last update date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            updatedAt: string;
+        };
+        UserAdminUpdateDto: {
+            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
+            /** @description User email */
+            email?: string;
+            /** @description Grant admin privileges */
+            isAdmin?: boolean;
+            /** @description User name */
+            name?: string | null;
+            /** @description User password */
+            password?: string;
+            /**
+             * @description PIN code
+             * @example 123456
+             */
+            pinCode?: string | null;
+            /** @description Storage quota in bytes */
+            quotaSizeInBytes?: number | null;
+            /** @description Require password change on next login */
+            shouldChangePassword?: boolean;
+            /** @description Storage label */
+            storageLabel?: string | null;
+        };
+        /**
+         * @description User avatar color
+         * @enum {string}
+         */
+        UserAvatarColor: "primary" | "pink" | "red" | "yellow" | "blue" | "green" | "purple" | "orange" | "gray" | "amber";
+        UserConfigAppriseDto: {
+            /** @description Whether Apprise notifications are enabled */
+            enabled: boolean;
+        };
+        UserConfigClipDto: {
+            /** @description Whether the task is enabled */
+            enabled: boolean;
+        };
+        /** @description Configuration properties that are visible to a logged user */
+        UserConfigDto: {
+            ffmpeg: components["schemas"]["UserConfigFFmpegDto"];
+            image: components["schemas"]["UserConfigImageDto"];
+            machineLearning: components["schemas"]["UserConfigMachineLearningDto"];
+            map: components["schemas"]["UserConfigMapDto"];
+            notifications: components["schemas"]["UserConfigNotificationsDto"];
+            oauth: components["schemas"]["UserConfigOAuthDto"];
+            passkey: components["schemas"]["UserConfigPasskeyDto"];
+            passwordLogin: components["schemas"]["UserConfigPasswordLoginDto"];
+            reverseGeocoding: components["schemas"]["UserConfigReverseGeocodingDto"];
+            server: components["schemas"]["UserConfigServerDto"];
+            trash: components["schemas"]["UserConfigTrashDto"];
+            user: components["schemas"]["UserConfigUserDto"];
+        };
+        UserConfigDuplicateDetectionDto: {
+            /** @description Whether the task is enabled */
+            enabled: boolean;
+        };
+        UserConfigFFmpegDto: {
+            realtime: components["schemas"]["UserConfigFFmpegRealtimeDto"];
+        };
+        UserConfigFFmpegRealtimeDto: {
+            /** @description Enable real-time HLS transcoding (alpha) */
+            enabled: boolean;
+            /** @description Resolutions to use for real-time HLS transcoding */
+            resolutions: components["schemas"]["HlsVideoResolution"][];
+            /** @description Video codecs to use for real-time HLS transcoding */
+            videoCodecs: components["schemas"]["VideoCodec"][];
+        };
+        UserConfigFacialRecognitionDto: {
+            /** @description Whether the task is enabled */
+            enabled: boolean;
+            /** @description Minimum number of faces required for recognition */
+            minFaces: number;
+        };
+        UserConfigGeneratedFullsizeImageDto: {
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        UserConfigGeneratedImageDto: {
+            /** @description Size */
+            size: number;
+        };
+        UserConfigImageDto: {
+            fullsize: components["schemas"]["UserConfigGeneratedFullsizeImageDto"];
+            preview: components["schemas"]["UserConfigGeneratedImageDto"];
+            thumbnail: components["schemas"]["UserConfigGeneratedImageDto"];
+        };
+        UserConfigMachineLearningDto: {
+            clip: components["schemas"]["UserConfigClipDto"];
+            duplicateDetection: components["schemas"]["UserConfigDuplicateDetectionDto"];
+            /** @description Enabled */
+            enabled: boolean;
+            facialRecognition: components["schemas"]["UserConfigFacialRecognitionDto"];
+            ocr: components["schemas"]["UserConfigOcrDto"];
+        };
+        UserConfigMapDto: {
+            /**
+             * Format: uri
+             * @description Dark map style URL
+             */
+            darkStyle: string;
+            /** @description Enabled */
+            enabled: boolean;
+            /**
+             * Format: uri
+             * @description Light map style URL
+             */
+            lightStyle: string;
+        };
+        UserConfigNotificationsDto: {
+            apprise: components["schemas"]["UserConfigAppriseDto"];
+            smtp: components["schemas"]["UserConfigSmtpDto"];
+        };
+        UserConfigOAuthDto: {
+            /**
+             * @description Account management URL
+             * @default
+             */
+            accountManagementUrl: string;
+            /** @description Auto launch */
+            autoLaunch: boolean;
+            /** @description Button text */
+            buttonText: string;
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        UserConfigOcrDto: {
+            /** @description Whether the task is enabled */
+            enabled: boolean;
+        };
+        UserConfigPasskeyDto: {
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        UserConfigPasswordLoginDto: {
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        UserConfigReverseGeocodingDto: {
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        UserConfigServerDto: {
+            /** @description External domain */
+            externalDomain: string;
+            /** @description Login page message */
+            loginPageMessage: string;
+            /** @description Public users */
+            publicUsers: boolean;
+        };
+        UserConfigSmtpDto: {
+            /** @description Whether SMTP email notifications are enabled */
+            enabled: boolean;
+        };
+        UserConfigTrashDto: {
+            /** @description Days */
+            days: number;
+            /** @description Enabled */
+            enabled: boolean;
+        };
+        UserConfigUserDto: {
+            /** @description Delete delay */
+            deleteDelay: number;
+        };
+        UserLicense: {
+            /**
+             * Format: date-time
+             * @description Activation date
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            activatedAt: string;
+            /** @description Activation key */
+            activationKey: string;
+            /** @description License key (format: /^IM(SV|CL)(-[\dA-Za-z]{4}){8}$/) */
+            licenseKey: string;
         };
         /**
          * @description User metadata key
          * @enum {string}
          */
         UserMetadataKey: "preferences" | "license" | "onboarding";
-        SyncUserMetadataV1: {
+        UserPreferencesResponseDto: {
+            albums: components["schemas"]["AlbumsResponse"];
+            appriseNotifications: components["schemas"]["AppriseNotificationsResponse"];
+            cast: components["schemas"]["CastResponse"];
+            download: components["schemas"]["DownloadResponse"];
+            emailNotifications: components["schemas"]["EmailNotificationsResponse"];
+            folders: components["schemas"]["FoldersResponse"];
+            memories: components["schemas"]["MemoriesResponse"];
+            people: components["schemas"]["PeopleResponse"];
+            purchase: components["schemas"]["PurchaseResponse"];
+            ratings: components["schemas"]["RatingsResponse"];
+            recentlyAdded: components["schemas"]["RecentlyAddedResponse"];
+            sharedLinks: components["schemas"]["SharedLinksResponse"];
+            tags: components["schemas"]["TagsResponse"];
+        };
+        UserPreferencesUpdateDto: {
+            albums?: components["schemas"]["AlbumsUpdate"];
+            appriseNotifications?: components["schemas"]["AppriseNotificationsUpdate"];
+            avatar?: components["schemas"]["AvatarUpdate"];
+            cast?: components["schemas"]["CastUpdate"];
+            download?: components["schemas"]["DownloadUpdate"];
+            emailNotifications?: components["schemas"]["EmailNotificationsUpdate"];
+            folders?: components["schemas"]["FoldersUpdate"];
+            memories?: components["schemas"]["MemoriesUpdate"];
+            people?: components["schemas"]["PeopleUpdate"];
+            purchase?: components["schemas"]["PurchaseUpdate"];
+            ratings?: components["schemas"]["RatingsUpdate"];
+            recentlyAdded?: components["schemas"]["RecentlyAddedUpdate"];
+            sharedLinks?: components["schemas"]["SharedLinksUpdate"];
+            tags?: components["schemas"]["TagsUpdate"];
+        };
+        UserResponseDto: {
+            avatarColor: components["schemas"]["UserAvatarColor"];
+            /** @description User email */
+            email: string;
             /**
              * Format: uuid
              * @description User ID
              */
-            userId: string;
-            key: components["schemas"]["UserMetadataKey"];
-            /** @description User metadata value */
-            value: {
+            id: string;
+            /** @description User name */
+            name: string | null;
+            /**
+             * Format: date-time
+             * @description Profile change date
+             */
+            profileChangedAt: string;
+            /** @description Profile image path */
+            profileImagePath: string | null;
+        };
+        /**
+         * @description User status
+         * @enum {string}
+         */
+        UserStatus: "active" | "removing" | "deleted";
+        UserUpdateMeDto: {
+            avatarColor?: components["schemas"]["UserAvatarColor"] | null;
+            /** @description User email */
+            email?: string;
+            /** @description User name */
+            name?: string | null;
+        };
+        ValidateAccessTokenResponseDto: {
+            /** @description Authentication status */
+            authStatus: boolean;
+        };
+        ValidateLibraryDto: {
+            /** @description Exclusion patterns (max 128) */
+            exclusionPatterns?: string[];
+            /** @description Import paths to validate (max 128) */
+            importPaths?: string[];
+        };
+        ValidateLibraryImportPathResponseDto: {
+            /** @description Import path */
+            importPath: string;
+            /** @description Is valid */
+            isValid: boolean;
+            /** @description Validation message */
+            message?: string;
+        };
+        ValidateLibraryResponseDto: {
+            /** @description Validation results for import paths */
+            importPaths?: components["schemas"]["ValidateLibraryImportPathResponseDto"][];
+        };
+        ValidationErrorResponseDto: {
+            /** @description Validation issues */
+            errors: components["schemas"]["ValidationIssueDto"][];
+            /** @description Error message */
+            message: string;
+        };
+        /**
+         * @description Format that failed, for invalid_format
+         * @enum {string}
+         */
+        ValidationFormat: "email" | "url" | "uuid" | "date" | "datetime" | "regex";
+        /**
+         * @description Zod issue code
+         * @enum {string}
+         */
+        ValidationIssueCode: "invalid_type" | "invalid_value" | "invalid_union" | "invalid_element" | "invalid_key" | "invalid_format" | "too_small" | "too_big" | "not_multiple_of" | "unrecognized_keys" | "custom";
+        ValidationIssueDto: {
+            code: components["schemas"]["ValidationIssueCode"];
+            /** @description Whether the value must equal the minimum/maximum (fixed length) */
+            exact?: boolean;
+            format?: components["schemas"]["ValidationFormat"];
+            /** @description Whether the minimum or maximum is allowed itself */
+            inclusive?: boolean;
+            /**
+             * Format: double
+             * @description Maximum, for too_big
+             */
+            maximum?: number;
+            /** @description English error message */
+            message: string;
+            /**
+             * Format: double
+             * @description Minimum, for too_small
+             */
+            minimum?: number;
+            /** @description Path to the failed field, array indices as strings */
+            path: string[];
+        };
+        VersionCheckStateResponseDto: {
+            /** @description Last check timestamp */
+            checkedAt: string | null;
+            /** @description Release version */
+            releaseVersion: string | null;
+        };
+        /**
+         * @description Target video codec
+         * @enum {string}
+         */
+        VideoCodec: "h264" | "hevc" | "vp9" | "av1";
+        /**
+         * @description Accepted video containers
+         * @enum {string}
+         */
+        VideoContainer: "mov" | "mp4" | "ogg" | "webm";
+        WorkflowCreateDto: {
+            /** @description Workflow description */
+            description?: string | null;
+            /** @description Workflow enabled */
+            enabled?: boolean;
+            /** @description Workflow logs run results */
+            logging?: boolean;
+            /** @description Workflow name */
+            name?: string | null;
+            steps?: components["schemas"]["WorkflowStepDto"][];
+            /** @description Workflow trigger type */
+            trigger: components["schemas"]["WorkflowTrigger"];
+        };
+        WorkflowLogEntryDto: {
+            /**
+             * Format: date-time
+             * @description Workflow run date/time
+             * @example 2024-01-01T00:00:00.000Z
+             */
+            at: string;
+            /**
+             * Format: uuid
+             * @description Workflow log entry ID
+             */
+            id: string;
+            /** @description Last step ran, if the workflow ended early */
+            lastStep?: {
+                /** @description Index of the step in the workflow */
+                index: number;
+                /** @description Method of the step */
+                method: string;
+            };
+            result: components["schemas"]["WorkflowResult"];
+            /**
+             * Format: uuid
+             * @description Workflow trigger data ID
+             */
+            triggerDataId?: string;
+        };
+        WorkflowResponseDto: {
+            /** @description Creation date */
+            createdAt: string;
+            /** @description Workflow description */
+            description: string | null;
+            /** @description Workflow enabled */
+            enabled: boolean;
+            /**
+             * Format: uuid
+             * @description Workflow ID
+             */
+            id: string;
+            /** @description Workflow logs run results */
+            logging: boolean;
+            /** @description Workflow name */
+            name: string | null;
+            /** @description Workflow steps */
+            steps: components["schemas"]["WorkflowStepDto"][];
+            /** @description Workflow trigger type */
+            trigger: components["schemas"]["WorkflowTrigger"];
+            /** @description Update date */
+            updatedAt: string;
+        };
+        /**
+         * @description Workflow run result
+         * @enum {string}
+         */
+        WorkflowResult: "completed" | "halted" | "error";
+        WorkflowShareResponseDto: {
+            /** @description Workflow description */
+            description: string | null;
+            /** @description Workflow name */
+            name: string | null;
+            /** @description Workflow steps */
+            steps: components["schemas"]["WorkflowShareStepDto"][];
+            /** @description Workflow trigger type */
+            trigger: components["schemas"]["WorkflowTrigger"];
+        };
+        WorkflowShareStepDto: {
+            /** @description Step configuration */
+            config: {
                 [key: string]: unknown;
+            } | null;
+            /** @description Step is enabled */
+            enabled?: boolean;
+            /** @description Step plugin method */
+            method: string;
+        };
+        WorkflowStepDto: {
+            /** @description Step configuration */
+            config: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Step is enabled */
+            enabled?: boolean;
+            /** @description Step plugin method */
+            method: string;
+        };
+        /**
+         * @description Plugin trigger type
+         * @enum {string}
+         */
+        WorkflowTrigger: "AssetCreate" | "AssetMetadataExtraction" | "AssetOcrExtraction" | "AssetTagged";
+        WorkflowTriggerResponseDto: {
+            /** @description Trigger type */
+            trigger: components["schemas"]["WorkflowTrigger"];
+            /** @description Workflow types */
+            types: components["schemas"]["WorkflowType"][];
+        };
+        /**
+         * @description Workflow type
+         * @enum {string}
+         */
+        WorkflowType: "AssetV1";
+        WorkflowUpdateDto: {
+            /** @description Workflow description */
+            description?: string | null;
+            /** @description Workflow enabled */
+            enabled?: boolean;
+            /** @description Workflow logs run results */
+            logging?: boolean;
+            /** @description Workflow name */
+            name?: string | null;
+            steps?: components["schemas"]["WorkflowStepDto"][];
+            /** @description Workflow trigger type */
+            trigger?: components["schemas"]["WorkflowTrigger"];
+        };
+    };
+    responses: {
+        /** @description Validation failed */
+        ValidationError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ValidationErrorResponseDto"];
             };
         };
-        SyncUserMetadataDeleteV1: {
-            /**
-             * Format: uuid
-             * @description User ID
-             */
-            userId: string;
-            key: components["schemas"]["UserMetadataKey"];
-        };
-        SyncAckV1: Record<string, never>;
-        SyncResetV1: Record<string, never>;
-        SyncCompleteV1: Record<string, never>;
-        /**
-         * @description Reaction level
-         * @enum {string}
-         */
-        ReactionLevel: "album" | "asset";
-        /**
-         * @description Asset media size
-         * @enum {string}
-         */
-        AssetMediaSize: "original" | "fullsize" | "preview" | "thumbnail";
-        /**
-         * @description Sort order
-         * @enum {string}
-         */
-        MemorySearchOrder: "asc" | "desc" | "random";
-        /**
-         * @description Partner direction
-         * @enum {string}
-         */
-        PartnerDirection: "shared-by" | "shared-with";
-        /**
-         * @description Sharing direction
-         * @enum {string}
-         */
-        SharingDirection: "shared-by" | "shared-with";
-        /**
-         * @description Queue job status
-         * @enum {string}
-         */
-        QueueJobStatus: "active" | "failed" | "completed" | "delayed" | "waiting" | "paused";
-        /**
-         * @description Suggestion type
-         * @enum {string}
-         */
-        SearchSuggestionType: "country" | "state" | "city" | "camera-make" | "camera-model" | "camera-lens-model";
-        /**
-         * @description Asset sorting property
-         * @enum {string}
-         */
-        AssetOrderBy: "takenAt" | "createdAt";
-        /**
-         * @description Type of calendar heatmap
-         * @enum {string}
-         */
-        CalendarHeatmapType: "Upload" | "Taken";
     };
-    responses: never;
     parameters: never;
     requestBodies: never;
     headers: never;
@@ -10368,153 +10883,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getApiKeys: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiKeyResponseDto"][];
-                };
-            };
-        };
-    };
-    createApiKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApiKeyCreateDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiKeyCreateResponseDto"];
-                };
-            };
-        };
-    };
-    getMyApiKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiKeyResponseDto"];
-                };
-            };
-        };
-    };
-    getApiKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiKeyResponseDto"];
-                };
-            };
-        };
-    };
-    updateApiKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApiKeyUpdateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiKeyResponseDto"];
-                };
-            };
-        };
-    };
-    deleteApiKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    rotateApiKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiKeyCreateResponseDto"];
-                };
-            };
-        };
-    };
     getActivities: {
         parameters: {
             query: {
@@ -10522,8 +10890,8 @@ export interface operations {
                 albumId: string;
                 /** @description Asset ID (if activity is for an asset) */
                 assetId?: string;
-                type?: components["schemas"]["ReactionType"];
                 level?: components["schemas"]["ReactionLevel"];
+                type?: components["schemas"]["ReactionType"];
                 /** @description Filter by user ID */
                 userId?: string;
             };
@@ -10609,19 +10977,822 @@ export interface operations {
             };
         };
     };
+    unlinkAllOAuthAccountsAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAdminConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConfigDto"];
+                };
+            };
+        };
+    };
+    updateAdminConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminConfigDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConfigDto"];
+                };
+            };
+        };
+    };
+    getAdminConfigDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConfigDto"];
+                };
+            };
+        };
+    };
+    getAdminConfigFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConfigFieldDto"][];
+                };
+            };
+        };
+    };
+    getAdminStorageTemplateOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageTemplateOptionsResponseDto"];
+                };
+            };
+        };
+    };
+    previewStorageTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageTemplatePreviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageTemplatePreviewResponseDto"];
+                };
+            };
+        };
+    };
+    listDatabaseBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseBackupListResponseDto"];
+                };
+            };
+        };
+    };
+    deleteDatabaseBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseBackupDeleteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startDatabaseRestoreFlow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    uploadDatabaseBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Backup Upload */
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DatabaseBackupUploadDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    downloadDatabaseBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    getIntegrityReport: {
+        parameters: {
+            query: {
+                /** @description Cursor for pagination */
+                cursor?: string;
+                /** @description Number of items per page */
+                limit?: number;
+                type: components["schemas"]["IntegrityReport"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrityReportResponseDto"];
+                };
+            };
+        };
+    };
+    deleteIntegrityReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getIntegrityReportFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    getIntegrityReportCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                type: components["schemas"]["IntegrityReport"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    getIntegrityReportSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrityReportSummaryResponseDto"];
+                };
+            };
+        };
+    };
+    setMaintenanceMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMaintenanceModeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    detectPriorInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceDetectInstallResponseDto"];
+                };
+            };
+        };
+    };
+    maintenanceLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceLoginDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceAuthDto"];
+                };
+            };
+        };
+    };
+    getMaintenanceStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceStatusResponseDto"];
+                };
+            };
+        };
+    };
+    createNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationCreateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDto"];
+                };
+            };
+        };
+    };
+    getNotificationTemplateAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateResponseDto"];
+                };
+            };
+        };
+    };
+    previewNotificationTemplateAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["schemas"]["EmailTemplate"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    sendTestAppriseAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminConfigAppriseDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sendTestEmailAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminConfigSmtpDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestEmailResponseDto"];
+                };
+            };
+        };
+    };
+    searchUsersAdmin: {
+        parameters: {
+            query?: {
+                /** @description User ID filter */
+                id?: string;
+                /** @description Include deleted users */
+                withDeleted?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAdminResponseDto"][];
+                };
+            };
+        };
+    };
+    createUserAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAdminCreateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAdminResponseDto"];
+                };
+            };
+        };
+    };
+    getUserAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAdminResponseDto"];
+                };
+            };
+        };
+    };
+    deleteUserAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAdminDeleteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAdminResponseDto"];
+                };
+            };
+        };
+    };
+    updateUserAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserAdminUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAdminResponseDto"];
+                };
+            };
+        };
+    };
+    getUserCalendarHeatmapAdmin: {
+        parameters: {
+            query?: {
+                /** @description Start date in UTC */
+                from?: string;
+                /** @description End date in UTC */
+                to?: string;
+                type?: components["schemas"]["CalendarHeatmapType"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarHeatmapResponseDto"];
+                };
+            };
+        };
+    };
+    getUserPreferencesAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreferencesResponseDto"];
+                };
+            };
+        };
+    };
+    updateUserPreferencesAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPreferencesUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreferencesResponseDto"];
+                };
+            };
+        };
+    };
+    restoreUserAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserAdminResponseDto"];
+                };
+            };
+        };
+    };
+    getUserSessionsAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponseDto"][];
+                };
+            };
+        };
+    };
+    getUserStatisticsAdmin: {
+        parameters: {
+            query?: {
+                /** @description Filter by favorite status */
+                isFavorite?: boolean;
+                /** @description Filter by trash status */
+                isTrashed?: boolean;
+                visibility?: components["schemas"]["AssetVisibility"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetStatsResponseDto"];
+                };
+            };
+        };
+    };
     getAllAlbums: {
         parameters: {
             query?: {
+                /** @description Filter albums containing this asset ID (ignores other parameters) */
+                assetId?: string;
                 /** @description Album ID */
                 id?: string;
-                /** @description Album name (exact match) */
-                name?: string;
                 /** @description Filter by ownership: true = only owned, false = only shared-with-me, undefined = no filter */
                 isOwned?: boolean;
                 /** @description Filter by shared status: true = only shared, false = not shared, undefined = no filter */
                 isShared?: boolean;
-                /** @description Filter albums containing this asset ID (ignores other parameters) */
-                assetId?: string;
+                /** @description Album name (exact match) */
+                name?: string;
             };
             header?: never;
             path?: never;
@@ -10658,6 +11829,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlbumResponseDto"];
+                };
+            };
+        };
+    };
+    addAssetsToAlbums: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlbumsAddAssetsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlbumsAddAssetsResponseDto"];
                 };
             };
         };
@@ -10749,30 +11943,6 @@ export interface operations {
             };
         };
     };
-    getAlbumMapMarkers: {
-        parameters: {
-            query?: {
-                key?: string;
-                slug?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MapMarkerResponseDto"][];
-                };
-            };
-        };
-    };
     addAssetsToAlbum: {
         parameters: {
             query?: never;
@@ -10823,26 +11993,96 @@ export interface operations {
             };
         };
     };
-    addAssetsToAlbums: {
+    getAlbumContributions: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AlbumsAddAssetsDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AlbumsAddAssetsResponseDto"];
+                    "application/json": components["schemas"]["AlbumContributionResponseDto"][];
                 };
+            };
+        };
+    };
+    getAlbumMapMarkers: {
+        parameters: {
+            query?: {
+                key?: string;
+                slug?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapMarkerResponseDto"][];
+                };
+            };
+        };
+    };
+    updateAlbumUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Album ID */
+                id: string;
+                /** @description Album user ID */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAlbumUserDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeUserFromAlbum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Album ID */
+                id: string;
+                /** @description Album user ID */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -10871,63 +12111,9 @@ export interface operations {
             };
         };
     };
-    updateAlbumUser: {
+    getApiKeys: {
         parameters: {
             query?: never;
-            header?: never;
-            path: {
-                /** @description Album ID */
-                id: string;
-                /** @description Album user ID, or "me" to reference the current user. */
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAlbumUserDto"];
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    removeUserFromAlbum: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Album ID */
-                id: string;
-                /** @description Album user ID, or "me" to reference the current user. */
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getAssetStatistics: {
-        parameters: {
-            query?: {
-                visibility?: components["schemas"]["AssetVisibility"];
-                /** @description Filter by favorite status */
-                isFavorite?: boolean;
-                /** @description Filter by trash status */
-                isTrashed?: boolean;
-            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10939,12 +12125,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssetStatsResponseDto"];
+                    "application/json": components["schemas"]["ApiKeyResponseDto"][];
                 };
             };
         };
     };
-    runAssetJobs: {
+    createApiKey: {
         parameters: {
             query?: never;
             header?: never;
@@ -10953,112 +12139,27 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AssetJobsDto"];
+                "application/json": components["schemas"]["ApiKeyCreateDto"];
             };
         };
         responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    updateAssets: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetBulkUpdateDto"];
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    uploadAsset: {
-        parameters: {
-            query?: {
-                key?: string;
-                slug?: string;
-            };
-            header?: {
-                /** @description sha1 checksum that can be used for duplicate detection before the file is uploaded */
-                "x-immich-checksum"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Asset Upload Information */
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["AssetMediaCreateDto"];
-            };
-        };
-        responses: {
-            /** @description Asset is a duplicate */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetMediaResponseDto"];
-                };
-            };
-            /** @description Asset uploaded successfully */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssetMediaResponseDto"];
+                    "application/json": components["schemas"]["ApiKeyCreateResponseDto"];
                 };
             };
         };
     };
-    deleteAssets: {
+    getMyApiKey: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetBulkDeleteDto"];
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getAssetInfo: {
-        parameters: {
-            query?: {
-                key?: string;
-                slug?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
         requestBody?: never;
         responses: {
             200: {
@@ -11066,102 +12167,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssetResponseDto"];
+                    "application/json": components["schemas"]["ApiKeyResponseDto"];
                 };
             };
         };
     };
-    updateAsset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateAssetDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetResponseDto"];
-                };
-            };
-        };
-    };
-    copyAsset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetCopyDto"];
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    updateBulkAssetMetadata: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetMetadataBulkUpsertDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetMetadataBulkResponseDto"][];
-                };
-            };
-        };
-    };
-    deleteBulkAssetMetadata: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetMetadataBulkDeleteDto"];
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getAssetMetadata: {
+    getApiKey: {
         parameters: {
             query?: never;
             header?: never;
@@ -11177,150 +12188,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssetMetadataResponseDto"][];
+                    "application/json": components["schemas"]["ApiKeyResponseDto"];
                 };
             };
         };
     };
-    updateAssetMetadata: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetMetadataUpsertDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetMetadataResponseDto"][];
-                };
-            };
-        };
-    };
-    getAssetOcr: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetOcrResponseDto"][];
-                };
-            };
-        };
-    };
-    getAssetMetadataByKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Asset ID */
-                id: string;
-                /** @description Metadata key */
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetMetadataResponseDto"];
-                };
-            };
-        };
-    };
-    deleteAssetMetadata: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Asset ID */
-                id: string;
-                /** @description Metadata key */
-                key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getAssetEdits: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetEditsResponseDto"];
-                };
-            };
-        };
-    };
-    editAsset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetEditsCreateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetEditsResponseDto"];
-                };
-            };
-        };
-    };
-    removeAssetEdits: {
+    deleteApiKey: {
         parameters: {
             query?: never;
             header?: never;
@@ -11336,6 +12209,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    updateApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiKeyUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyResponseDto"];
+                };
+            };
+        };
+    };
+    rotateApiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiKeyCreateResponseDto"];
+                };
             };
         };
     };
@@ -11344,14 +12263,14 @@ export interface operations {
             query: {
                 /** @description Asset ID to filter files by */
                 assetId: string;
-                /** @description Filter by type of file */
-                type?: components["schemas"]["AssetFileType"];
                 /** @description The file was generated from an edit */
                 isEdited?: boolean;
                 /** @description The file is a progressively encoded JPEG */
                 isProgressive?: boolean;
                 /** @description The file is transparent */
                 isTransparent?: boolean;
+                /** @description Filter by type of file */
+                type?: components["schemas"]["AssetFileType"];
             };
             header?: never;
             path?: never;
@@ -11430,6 +12349,449 @@ export interface operations {
             };
         };
     };
+    uploadAsset: {
+        parameters: {
+            query?: {
+                key?: string;
+                slug?: string;
+            };
+            header?: {
+                /** @description sha1 checksum that can be used for duplicate detection before the file is uploaded */
+                "x-immich-checksum"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Asset Upload Information */
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["AssetMediaCreateDto"];
+            };
+        };
+        responses: {
+            /** @description Asset is a duplicate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMediaResponseDto"];
+                };
+            };
+            /** @description Asset uploaded successfully */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMediaResponseDto"];
+                };
+            };
+        };
+    };
+    deleteAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetBulkDeleteDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetBulkUpdateDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    checkBulkUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetBulkUploadCheckDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetBulkUploadCheckResponseDto"];
+                };
+            };
+        };
+    };
+    copyAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetCopyDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    runAssetJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetJobsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateBulkAssetMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetMetadataBulkUpsertDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMetadataBulkResponseDto"][];
+                };
+            };
+        };
+    };
+    deleteBulkAssetMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetMetadataBulkDeleteDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAssetStatistics: {
+        parameters: {
+            query?: {
+                /** @description Filter by favorite status */
+                isFavorite?: boolean;
+                /** @description Filter by trash status */
+                isTrashed?: boolean;
+                visibility?: components["schemas"]["AssetVisibility"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetStatsResponseDto"];
+                };
+            };
+        };
+    };
+    getAssetInfo: {
+        parameters: {
+            query?: {
+                key?: string;
+                slug?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetResponseDto"];
+                };
+            };
+        };
+    };
+    updateAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAssetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetResponseDto"];
+                };
+            };
+        };
+    };
+    getAssetEdits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEditsResponseDto"];
+                };
+            };
+        };
+    };
+    editAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetEditsCreateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEditsResponseDto"];
+                };
+            };
+        };
+    };
+    removeAssetEdits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAssetMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMetadataResponseDto"][];
+                };
+            };
+        };
+    };
+    updateAssetMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetMetadataUpsertDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMetadataResponseDto"][];
+                };
+            };
+        };
+    };
+    getAssetMetadataByKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset ID */
+                id: string;
+                /** @description Metadata key */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetMetadataResponseDto"];
+                };
+            };
+        };
+    };
+    deleteAssetMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset ID */
+                id: string;
+                /** @description Metadata key */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAssetOcr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOcrResponseDto"][];
+                };
+            };
+        };
+    };
     downloadAsset: {
         parameters: {
             query?: {
@@ -11459,10 +12821,10 @@ export interface operations {
     viewAsset: {
         parameters: {
             query?: {
-                size?: components["schemas"]["AssetMediaSize"];
                 /** @description Return edited asset if available */
                 edited?: boolean;
                 key?: string;
+                size?: components["schemas"]["AssetMediaSize"];
                 slug?: string;
             };
             header?: never;
@@ -11507,48 +12869,106 @@ export interface operations {
             };
         };
     };
-    checkBulkUpload: {
+    getMainPlaylist: {
         parameters: {
-            query?: never;
+            query?: {
+                key?: string;
+                slug?: string;
+            };
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+            };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetBulkUploadCheckDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssetBulkUploadCheckResponseDto"];
+                    "application/vnd.apple.mpegurl": string;
                 };
             };
         };
     };
-    login: {
+    endSession: {
         parameters: {
-            query?: never;
+            query?: {
+                key?: string;
+                slug?: string;
+            };
             header?: never;
-            path?: never;
+            path: {
+                id: string;
+                sessionId: string;
+            };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginCredentialDto"];
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
+    };
+    getMediaPlaylist: {
+        parameters: {
+            query?: {
+                key?: string;
+                slug?: string;
+            };
+            header?: {
+                "x-immich-hls-pos"?: number;
+            };
+            path: {
+                id: string;
+                sessionId: string;
+                variantIndex: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LoginResponseDto"];
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+        };
+    };
+    getSegment: {
+        parameters: {
+            query?: {
+                key?: string;
+                slug?: string;
+            };
+            header?: {
+                "x-immich-hls-msn"?: number;
+            };
+            path: {
+                filename: string;
+                id: string;
+                sessionId: string;
+                variantIndex: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
         };
@@ -11576,25 +12996,6 @@ export interface operations {
             };
         };
     };
-    validateAccessToken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ValidateAccessTokenResponseDto"];
-                };
-            };
-        };
-    };
     changePassword: {
         parameters: {
             query?: never;
@@ -11618,6 +13019,75 @@ export interface operations {
             };
         };
     };
+    createAuthCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthCodeCreateDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthCodeResponseDto"];
+                };
+            };
+        };
+    };
+    exchangeAuthCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuthCodeExchangeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponseDto"];
+                };
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginCredentialDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponseDto"];
+                };
+            };
+        };
+    };
     logout: {
         parameters: {
             query?: never;
@@ -11633,25 +13103,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogoutResponseDto"];
-                };
-            };
-        };
-    };
-    getAuthStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthStatusResponseDto"];
                 };
             };
         };
@@ -11719,6 +13170,23 @@ export interface operations {
             };
         };
     };
+    lockAuthSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     unlockAuthSession: {
         parameters: {
             query?: never;
@@ -11740,7 +13208,7 @@ export interface operations {
             };
         };
     };
-    lockAuthSession: {
+    getAuthStatus: {
         parameters: {
             query?: never;
             header?: never;
@@ -11749,15 +13217,17 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["AuthStatusResponseDto"];
+                };
             };
         };
     };
-    unlinkAllOAuthAccountsAdmin: {
+    validateAccessToken: {
         parameters: {
             query?: never;
             header?: never;
@@ -11766,11 +13236,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ValidateAccessTokenResponseDto"];
+                };
             };
         };
     };
@@ -11793,6 +13265,25 @@ export interface operations {
             };
         };
     };
+    deleteClusterGroupRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     acceptClusterGroupRequest: {
         parameters: {
             query?: never;
@@ -11812,7 +13303,26 @@ export interface operations {
             };
         };
     };
-    deleteClusterGroupRequest: {
+    leaveClusterGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clusterGroupRegeneratePeople: {
         parameters: {
             query?: never;
             header?: never;
@@ -11898,44 +13408,6 @@ export interface operations {
             };
         };
     };
-    clusterGroupRegeneratePeople: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    leaveClusterGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     getUserConfig: {
         parameters: {
             query?: never;
@@ -11974,155 +13446,21 @@ export interface operations {
             };
         };
     };
-    getAdminConfig: {
+    downloadArchive: {
         parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminConfigDto"];
-                };
+            query?: {
+                key?: string;
+                slug?: string;
             };
-        };
-    };
-    updateAdminConfig: {
-        parameters: {
-            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminConfigDto"];
+                "application/json": components["schemas"]["DownloadArchiveDto"];
             };
         };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminConfigDto"];
-                };
-            };
-        };
-    };
-    getAdminConfigDefaults: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminConfigDto"];
-                };
-            };
-        };
-    };
-    getPublicConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicConfigDto"];
-                };
-            };
-        };
-    };
-    getPublicConfigDefaults: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicConfigDto"];
-                };
-            };
-        };
-    };
-    listDatabaseBackups: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatabaseBackupListResponseDto"];
-                };
-            };
-        };
-    };
-    deleteDatabaseBackup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatabaseBackupDeleteDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    downloadDatabaseBackup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                filename: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -12131,45 +13469,6 @@ export interface operations {
                 content: {
                     "application/octet-stream": string;
                 };
-            };
-        };
-    };
-    startDatabaseRestoreFlow: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    uploadDatabaseBackup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Backup Upload */
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["DatabaseBackupUploadDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -12195,32 +13494,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadResponseDto"];
-                };
-            };
-        };
-    };
-    downloadArchive: {
-        parameters: {
-            query?: {
-                key?: string;
-                slug?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DownloadArchiveDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
                 };
             };
         };
@@ -12265,25 +13538,6 @@ export interface operations {
             };
         };
     };
-    deleteDuplicate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     resolveDuplicates: {
         parameters: {
             query?: never;
@@ -12304,6 +13558,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BulkIdResponseDto"][];
                 };
+            };
+        };
+    };
+    deleteDuplicate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -12395,111 +13668,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    getIntegrityReportSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IntegrityReportSummaryResponseDto"];
-                };
-            };
-        };
-    };
-    getIntegrityReport: {
-        parameters: {
-            query: {
-                type: components["schemas"]["IntegrityReport"];
-                /** @description Cursor for pagination */
-                cursor?: string;
-                /** @description Number of items per page */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IntegrityReportResponseDto"];
-                };
-            };
-        };
-    };
-    getIntegrityReportFile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-        };
-    };
-    deleteIntegrityReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getIntegrityReportCsv: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                type: components["schemas"]["IntegrityReport"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
             };
         };
     };
@@ -12631,6 +13799,25 @@ export interface operations {
             };
         };
     };
+    deleteLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateLibrary: {
         parameters: {
             query?: never;
@@ -12656,7 +13843,7 @@ export interface operations {
             };
         };
     };
-    deleteLibrary: {
+    scanLibrary: {
         parameters: {
             query?: never;
             header?: never;
@@ -12672,6 +13859,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getLibraryStatistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryStatsResponseDto"];
+                };
             };
         };
     };
@@ -12700,139 +13908,17 @@ export interface operations {
             };
         };
     };
-    getLibraryStatistics: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LibraryStatsResponseDto"];
-                };
-            };
-        };
-    };
-    scanLibrary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getMaintenanceStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaintenanceStatusResponseDto"];
-                };
-            };
-        };
-    };
-    detectPriorInstall: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaintenanceDetectInstallResponseDto"];
-                };
-            };
-        };
-    };
-    maintenanceLogin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MaintenanceLoginDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaintenanceAuthDto"];
-                };
-            };
-        };
-    };
-    setMaintenanceMode: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetMaintenanceModeDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     getMapMarkers: {
         parameters: {
             query?: {
-                /** @description Filter by archived status */
-                isArchived?: boolean;
-                /** @description Filter by favorite status */
-                isFavorite?: boolean;
                 /** @description Filter assets created after this date */
                 fileCreatedAfter?: string;
                 /** @description Filter assets created before this date */
                 fileCreatedBefore?: string;
+                /** @description Filter by archived status */
+                isArchived?: boolean;
+                /** @description Filter by favorite status */
+                isFavorite?: boolean;
                 /** @description Include partner assets */
                 withPartners?: boolean;
                 /** @description Include shared album assets */
@@ -12881,22 +13967,22 @@ export interface operations {
     searchMemories: {
         parameters: {
             query?: {
-                /** @description Memory ID */
-                id?: string;
-                type?: components["schemas"]["MemoryType"];
                 /** @description Filter by date */
                 for?: string;
-                /** @description Include trashed memories */
-                isTrashed?: boolean;
+                /** @description Memory ID */
+                id?: string;
                 /** @description Filter by saved status */
                 isSaved?: boolean;
+                /** @description Include trashed memories */
+                isTrashed?: boolean;
                 /** @description Filter by memories that have not been shown yet */
                 isUpcoming?: boolean;
-                /** @description Number of memories to return */
-                size?: number;
+                order?: components["schemas"]["MemorySearchOrder"];
                 /** @description Page number */
                 page?: number;
-                order?: components["schemas"]["MemorySearchOrder"];
+                /** @description Number of memories to return */
+                size?: number;
+                type?: components["schemas"]["MemoryType"];
             };
             header?: never;
             path?: never;
@@ -12940,22 +14026,22 @@ export interface operations {
     memoriesStatistics: {
         parameters: {
             query?: {
-                /** @description Memory ID */
-                id?: string;
-                type?: components["schemas"]["MemoryType"];
                 /** @description Filter by date */
                 for?: string;
-                /** @description Include trashed memories */
-                isTrashed?: boolean;
+                /** @description Memory ID */
+                id?: string;
                 /** @description Filter by saved status */
                 isSaved?: boolean;
+                /** @description Include trashed memories */
+                isTrashed?: boolean;
                 /** @description Filter by memories that have not been shown yet */
                 isUpcoming?: boolean;
-                /** @description Number of memories to return */
-                size?: number;
+                order?: components["schemas"]["MemorySearchOrder"];
                 /** @description Page number */
                 page?: number;
-                order?: components["schemas"]["MemorySearchOrder"];
+                /** @description Number of memories to return */
+                size?: number;
+                type?: components["schemas"]["MemoryType"];
             };
             header?: never;
             path?: never;
@@ -12994,6 +14080,25 @@ export interface operations {
             };
         };
     };
+    deleteMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateMemory: {
         parameters: {
             query?: never;
@@ -13016,25 +14121,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MemoryResponseDto"];
                 };
-            };
-        };
-    };
-    deleteMemory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -13156,6 +14242,25 @@ export interface operations {
             };
         };
     };
+    getAppriseTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppriseTagsResponseDto"];
+                };
+            };
+        };
+    };
     getNotification: {
         parameters: {
             query?: never;
@@ -13221,94 +14326,6 @@ export interface operations {
             };
         };
     };
-    createNotification: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotificationCreateDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationDto"];
-                };
-            };
-        };
-    };
-    sendTestEmailAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdminConfigSmtpDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestEmailResponseDto"];
-                };
-            };
-        };
-    };
-    getNotificationTemplateAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TemplateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TemplateResponseDto"];
-                };
-            };
-        };
-    };
-    redirectOAuthToMobile: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     startOAuth: {
         parameters: {
             query?: never;
@@ -13329,6 +14346,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OAuthAuthorizeResponseDto"];
                 };
+            };
+        };
+    };
+    logoutOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": components["schemas"]["OAuthBackchannelLogoutDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -13378,6 +14416,23 @@ export interface operations {
             };
         };
     };
+    redirectOAuthToMobile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     unlinkOAuthAccount: {
         parameters: {
             query?: never;
@@ -13394,27 +14449,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["UserAdminResponseDto"];
                 };
-            };
-        };
-    };
-    logoutOAuth: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/x-www-form-urlencoded": components["schemas"]["OAuthBackchannelLogoutDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -13487,27 +14521,6 @@ export interface operations {
             };
         };
     };
-    createPartnerDeprecated: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PartnerResponseDto"];
-                };
-            };
-        };
-    };
     removePartner: {
         parameters: {
             query?: never;
@@ -13527,9 +14540,12 @@ export interface operations {
             };
         };
     };
-    startRegistration: {
+    searchPasskeys: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter by passkey ID */
+                id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13541,49 +14557,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PasskeyRegistrationOptionsDto"];
-                };
-            };
-        };
-    };
-    finishRegistration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasskeyRegistrationFinishDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PasskeyResponseDto"];
-                };
-            };
-        };
-    };
-    startAuthentication: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PasskeyAuthenticationOptionsDto"];
+                    "application/json": components["schemas"]["PasskeyResponseDto"][];
                 };
             };
         };
@@ -13611,12 +14585,9 @@ export interface operations {
             };
         };
     };
-    searchPasskeys: {
+    startAuthentication: {
         parameters: {
-            query?: {
-                /** @description Filter by passkey ID */
-                id?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -13628,7 +14599,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PasskeyResponseDto"][];
+                    "application/json": components["schemas"]["PasskeyAuthenticationOptionsDto"];
+                };
+            };
+        };
+    };
+    finishRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyRegistrationFinishDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyResponseDto"];
+                };
+            };
+        };
+    };
+    startRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyRegistrationOptionsDto"];
                 };
             };
         };
@@ -13701,26 +14714,26 @@ export interface operations {
     getAllPeople: {
         parameters: {
             query?: {
-                /** @description Include hidden people */
-                withHidden?: boolean;
-                /** @description Closest person ID for similarity search */
-                closestPersonId?: string;
                 /** @description Closest asset ID for similarity search */
                 closestAssetId?: string;
-                /** @description Page number for pagination */
-                page?: number;
-                /** @description Number of items per page */
-                size?: number;
-                /** @description Only include people to which the user gave access */
-                sharedById?: string;
-                /** @description Only include people to which the user was given access */
-                sharedWithId?: string;
+                /** @description Closest person ID for similarity search */
+                closestPersonId?: string;
                 /** @description Filter by favorite status */
                 isFavorite?: boolean;
                 /** @description Filter by hidden status */
                 isHidden?: boolean;
                 /** @description Filter by person name */
                 name?: string;
+                /** @description Page number for pagination */
+                page?: number;
+                /** @description Only include people to which the user gave access */
+                sharedById?: string;
+                /** @description Only include people to which the user was given access */
+                sharedWithId?: string;
+                /** @description Number of items per page */
+                size?: number;
+                /** @description Include hidden people */
+                withHidden?: boolean;
             };
             header?: never;
             path?: never;
@@ -13805,142 +14818,6 @@ export interface operations {
             };
         };
     };
-    getPerson: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PersonResponseDto"];
-                };
-            };
-        };
-    };
-    updatePerson: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PersonUpdateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PersonResponseDto"];
-                };
-            };
-        };
-    };
-    deletePerson: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PersonDeleteDto"];
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getPersonStatistics: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PersonStatisticsResponseDto"];
-                };
-            };
-        };
-    };
-    getPersonThumbnail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-        };
-    };
-    reassignFaces: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AssetFaceUpdateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PersonResponseDto"][];
-                };
-            };
-        };
-    };
     mergePeople: {
         parameters: {
             query?: never;
@@ -13964,43 +14841,18 @@ export interface operations {
             };
         };
     };
-    mergePersonLegacy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MergePersonDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BulkIdResponseDto"][];
-                };
-            };
-        };
-    };
     getUsersForPeople: {
         parameters: {
             query?: {
+                direction?: components["schemas"]["SharingDirection"];
                 /** @description Person ID */
                 personId?: string;
-                direction?: components["schemas"]["SharingDirection"];
+                /** @description Role of user */
+                role?: components["schemas"]["PersonUserRole"];
                 /** @description User ID of the user that gave access */
                 sharedById?: string;
                 /** @description User ID of the user that was given access */
                 sharedWithId?: string;
-                /** @description Role of user */
-                role?: components["schemas"]["PersonUserRole"];
             };
             header?: never;
             path?: never;
@@ -14060,17 +14912,178 @@ export interface operations {
             };
         };
     };
+    getPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonResponseDto"];
+                };
+            };
+        };
+    };
+    deletePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonDeleteDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updatePerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonResponseDto"];
+                };
+            };
+        };
+    };
+    mergePersonLegacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MergePersonDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkIdResponseDto"][];
+                };
+            };
+        };
+    };
+    reassignFaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetFaceUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonResponseDto"][];
+                };
+            };
+        };
+    };
+    getPersonStatistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonStatisticsResponseDto"];
+                };
+            };
+        };
+    };
+    getPersonThumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
     searchPlugins: {
         parameters: {
             query?: {
-                /** @description Plugin ID */
-                id?: string;
+                description?: string;
                 /** @description Whether the plugin is enabled */
                 enabled?: boolean;
+                /** @description Plugin ID */
+                id?: string;
                 name?: string;
-                version?: string;
                 title?: string;
-                description?: string;
+                version?: string;
             };
             header?: never;
             path?: never;
@@ -14091,21 +15104,21 @@ export interface operations {
     searchPluginMethods: {
         parameters: {
             query?: {
-                /** @description Plugin method ID */
-                id?: string;
+                description?: string;
                 /** @description Whether the plugin method is enabled */
                 enabled?: boolean;
+                /** @description Plugin method ID */
+                id?: string;
                 name?: string;
-                title?: string;
-                description?: string;
-                /** @description Workflow types */
-                type?: components["schemas"]["WorkflowType"];
-                /** @description Workflow trigger */
-                trigger?: components["schemas"]["WorkflowTrigger"];
                 /** @description Plugin name */
                 pluginName?: string;
                 /** @description Plugin version */
                 pluginVersion?: string;
+                title?: string;
+                /** @description Workflow trigger */
+                trigger?: components["schemas"]["WorkflowTrigger"];
+                /** @description Workflow types */
+                type?: components["schemas"]["WorkflowType"];
             };
             header?: never;
             path?: never;
@@ -14159,6 +15172,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginResponseDto"];
+                };
+            };
+        };
+    };
+    getPublicConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicConfigDto"];
+                };
+            };
+        };
+    };
+    getPublicConfigDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicConfigDto"];
                 };
             };
         };
@@ -14275,6 +15326,204 @@ export interface operations {
             };
         };
     };
+    getAssetsByCity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetResponseDto"][];
+                };
+            };
+        };
+    };
+    getExploreData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchExploreResponseDto"][];
+                };
+            };
+        };
+    };
+    searchLargeAssets: {
+        parameters: {
+            query?: {
+                /**
+                 * @deprecated
+                 * @description Filter by album IDs
+                 */
+                albumIds?: string[];
+                /**
+                 * @deprecated
+                 * @description Filter by city name
+                 */
+                city?: string | null;
+                /**
+                 * @deprecated
+                 * @description Filter by country name
+                 */
+                country?: string | null;
+                /**
+                 * @deprecated
+                 * @description Filter by creation date (after)
+                 */
+                createdAfter?: string;
+                /**
+                 * @deprecated
+                 * @description Filter by creation date (before)
+                 */
+                createdBefore?: string;
+                /**
+                 * @deprecated
+                 * @description Filter by encoded status
+                 */
+                isEncoded?: boolean;
+                /**
+                 * @deprecated
+                 * @description Filter by favorite status
+                 */
+                isFavorite?: boolean;
+                /**
+                 * @deprecated
+                 * @description Filter by motion photo status
+                 */
+                isMotion?: boolean;
+                /**
+                 * @deprecated
+                 * @description Filter assets not in any album
+                 */
+                isNotInAlbum?: boolean;
+                /**
+                 * @deprecated
+                 * @description Filter by offline status
+                 */
+                isOffline?: boolean;
+                /**
+                 * @deprecated
+                 * @description Filter by lens model
+                 */
+                lensModel?: string | null;
+                /**
+                 * @deprecated
+                 * @description Library ID to filter by
+                 */
+                libraryId?: string | null;
+                /**
+                 * @deprecated
+                 * @description Filter by camera make
+                 */
+                make?: string | null;
+                /** @description Minimum file size in bytes */
+                minFileSize?: number;
+                /**
+                 * @deprecated
+                 * @description Filter by camera model
+                 */
+                model?: string | null;
+                /**
+                 * @deprecated
+                 * @description Filter by OCR text content
+                 */
+                ocr?: string;
+                /**
+                 * @deprecated
+                 * @description Filter by person IDs
+                 */
+                personIds?: string[];
+                /**
+                 * @deprecated
+                 * @description Filter by rating [1-5], or null for unrated
+                 */
+                rating?: number | null;
+                /** @description Number of results to return */
+                size?: number;
+                /**
+                 * @deprecated
+                 * @description Filter by state/province name
+                 */
+                state?: string | null;
+                /**
+                 * @deprecated
+                 * @description Filter by tag IDs
+                 */
+                tagIds?: string[] | null;
+                /**
+                 * @deprecated
+                 * @description Filter by taken date (after)
+                 */
+                takenAfter?: string;
+                /**
+                 * @deprecated
+                 * @description Filter by taken date (before)
+                 */
+                takenBefore?: string;
+                /**
+                 * @deprecated
+                 * @description Filter by trash date (after)
+                 */
+                trashedAfter?: string;
+                /**
+                 * @deprecated
+                 * @description Filter by trash date (before)
+                 */
+                trashedBefore?: string;
+                /** @deprecated */
+                type?: components["schemas"]["AssetTypeEnum"];
+                /**
+                 * @deprecated
+                 * @description Filter by update date (after)
+                 */
+                updatedAfter?: string;
+                /**
+                 * @deprecated
+                 * @description Filter by update date (before)
+                 */
+                updatedBefore?: string;
+                /** @deprecated */
+                visibility?: components["schemas"]["AssetVisibility"];
+                /**
+                 * @deprecated
+                 * @description Include deleted assets
+                 */
+                withDeleted?: boolean;
+                /** @description Include EXIF data in response */
+                withExif?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetResponseDto"][];
+                };
+            };
+        };
+    };
     searchAssets: {
         parameters: {
             query?: {
@@ -14297,254 +15546,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResponseDto"];
-                };
-            };
-        };
-    };
-    searchAssetStatistics: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["StatisticsSearchDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SearchStatisticsResponseDto"];
-                };
-            };
-        };
-    };
-    searchRandom: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RandomSearchDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetResponseDto"][];
-                };
-            };
-        };
-    };
-    searchLargeAssets: {
-        parameters: {
-            query?: {
-                /**
-                 * @deprecated
-                 * @description Library ID to filter by
-                 */
-                libraryId?: string | null;
-                /** @deprecated */
-                type?: components["schemas"]["AssetTypeEnum"];
-                /**
-                 * @deprecated
-                 * @description Filter by encoded status
-                 */
-                isEncoded?: boolean;
-                /**
-                 * @deprecated
-                 * @description Filter by favorite status
-                 */
-                isFavorite?: boolean;
-                /**
-                 * @deprecated
-                 * @description Filter by motion photo status
-                 */
-                isMotion?: boolean;
-                /**
-                 * @deprecated
-                 * @description Filter by offline status
-                 */
-                isOffline?: boolean;
-                /** @deprecated */
-                visibility?: components["schemas"]["AssetVisibility"];
-                /**
-                 * @deprecated
-                 * @description Filter by creation date (before)
-                 */
-                createdBefore?: string;
-                /**
-                 * @deprecated
-                 * @description Filter by creation date (after)
-                 */
-                createdAfter?: string;
-                /**
-                 * @deprecated
-                 * @description Filter by update date (before)
-                 */
-                updatedBefore?: string;
-                /**
-                 * @deprecated
-                 * @description Filter by update date (after)
-                 */
-                updatedAfter?: string;
-                /**
-                 * @deprecated
-                 * @description Filter by trash date (before)
-                 */
-                trashedBefore?: string;
-                /**
-                 * @deprecated
-                 * @description Filter by trash date (after)
-                 */
-                trashedAfter?: string;
-                /**
-                 * @deprecated
-                 * @description Filter by taken date (before)
-                 */
-                takenBefore?: string;
-                /**
-                 * @deprecated
-                 * @description Filter by taken date (after)
-                 */
-                takenAfter?: string;
-                /**
-                 * @deprecated
-                 * @description Filter by city name
-                 */
-                city?: string | null;
-                /**
-                 * @deprecated
-                 * @description Filter by state/province name
-                 */
-                state?: string | null;
-                /**
-                 * @deprecated
-                 * @description Filter by country name
-                 */
-                country?: string | null;
-                /**
-                 * @deprecated
-                 * @description Filter by camera make
-                 */
-                make?: string | null;
-                /**
-                 * @deprecated
-                 * @description Filter by camera model
-                 */
-                model?: string | null;
-                /**
-                 * @deprecated
-                 * @description Filter by lens model
-                 */
-                lensModel?: string | null;
-                /**
-                 * @deprecated
-                 * @description Filter assets not in any album
-                 */
-                isNotInAlbum?: boolean;
-                /**
-                 * @deprecated
-                 * @description Filter by person IDs
-                 */
-                personIds?: string[];
-                /**
-                 * @deprecated
-                 * @description Filter by tag IDs
-                 */
-                tagIds?: string[] | null;
-                /**
-                 * @deprecated
-                 * @description Filter by album IDs
-                 */
-                albumIds?: string[];
-                /**
-                 * @deprecated
-                 * @description Filter by rating [1-5], or null for unrated
-                 */
-                rating?: number | null;
-                /**
-                 * @deprecated
-                 * @description Filter by OCR text content
-                 */
-                ocr?: string;
-                /**
-                 * @deprecated
-                 * @description Include deleted assets
-                 */
-                withDeleted?: boolean;
-                /** @description Include EXIF data in response */
-                withExif?: boolean;
-                /** @description Number of results to return */
-                size?: number;
-                /** @description Minimum file size in bytes */
-                minFileSize?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AssetResponseDto"][];
-                };
-            };
-        };
-    };
-    searchSmart: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SmartSearchDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SearchResponseDto"];
-                };
-            };
-        };
-    };
-    getExploreData: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SearchExploreResponseDto"][];
                 };
             };
         };
@@ -14595,14 +15596,18 @@ export interface operations {
             };
         };
     };
-    getAssetsByCity: {
+    searchRandom: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RandomSearchDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -14614,22 +15619,68 @@ export interface operations {
             };
         };
     };
+    searchSmart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmartSearchDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponseDto"];
+                };
+            };
+        };
+    };
+    searchAssetStatistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatisticsSearchDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchStatisticsResponseDto"];
+                };
+            };
+        };
+    };
     getSearchSuggestions: {
         parameters: {
             query: {
-                type: components["schemas"]["SearchSuggestionType"];
                 /** @description Filter by country */
                 country?: string;
-                /** @description Filter by state/province */
-                state?: string;
+                /** @description Include null values in suggestions */
+                includeNull?: boolean;
+                /** @description Filter by lens model */
+                lensModel?: string;
                 /** @description Filter by camera make */
                 make?: string;
                 /** @description Filter by camera model */
                 model?: string;
-                /** @description Filter by lens model */
-                lensModel?: string;
-                /** @description Include null values in suggestions */
-                includeNull?: boolean;
+                /** @description Filter by state/province */
+                state?: string;
+                type: components["schemas"]["SearchSuggestionType"];
             };
             header?: never;
             path?: never;
@@ -14685,101 +15736,6 @@ export interface operations {
             };
         };
     };
-    getStorage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerStorageResponseDto"];
-                };
-            };
-        };
-    };
-    pingServer: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerPingResponse"];
-                };
-            };
-        };
-    };
-    getServerVersion: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerVersionResponseDto"];
-                };
-            };
-        };
-    };
-    getVersionHistory: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerVersionHistoryResponseDto"][];
-                };
-            };
-        };
-    };
-    getServerFeatures: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerFeaturesDto"];
-                };
-            };
-        };
-    };
     getServerConfig: {
         parameters: {
             query?: never;
@@ -14799,7 +15755,7 @@ export interface operations {
             };
         };
     };
-    getServerStatistics: {
+    getServerFeatures: {
         parameters: {
             query?: never;
             header?: never;
@@ -14813,26 +15769,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServerStatsResponseDto"];
-                };
-            };
-        };
-    };
-    getSupportedMediaTypes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ServerMediaTypesResponseDto"];
+                    "application/json": components["schemas"]["ServerFeaturesDto"];
                 };
             };
         };
@@ -14902,6 +15839,101 @@ export interface operations {
             };
         };
     };
+    getSupportedMediaTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerMediaTypesResponseDto"];
+                };
+            };
+        };
+    };
+    pingServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerPingResponse"];
+                };
+            };
+        };
+    };
+    getServerStatistics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerStatsResponseDto"];
+                };
+            };
+        };
+    };
+    getStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerStorageResponseDto"];
+                };
+            };
+        };
+    };
+    getServerVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerVersionResponseDto"];
+                };
+            };
+        };
+    };
     getVersionCheck: {
         parameters: {
             query?: never;
@@ -14917,6 +15949,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionCheckStateResponseDto"];
+                };
+            };
+        };
+    };
+    getVersionHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerVersionHistoryResponseDto"][];
                 };
             };
         };
@@ -14980,6 +16031,25 @@ export interface operations {
             };
         };
     };
+    deleteSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateSession: {
         parameters: {
             query?: never;
@@ -15002,25 +16072,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionResponseDto"];
                 };
-            };
-        };
-    };
-    deleteSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -15340,6 +16391,25 @@ export interface operations {
             };
         };
     };
+    deleteStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateStack: {
         parameters: {
             query?: never;
@@ -15365,59 +16435,19 @@ export interface operations {
             };
         };
     };
-    deleteStack: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     removeAssetFromStack: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
                 assetId: string;
+                id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
             204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getSyncStream: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SyncStreamDto"];
-            };
-        };
-        responses: {
-            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15479,6 +16509,27 @@ export interface operations {
         };
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSyncStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncStreamDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15732,6 +16783,52 @@ export interface operations {
             };
         };
     };
+    bulkUntagAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagBulkAssetsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagBulkAssetsResponseDto"];
+                };
+            };
+        };
+    };
+    queryTagsForAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagsForAssetsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagsForAssetsResponseDto"][];
+                };
+            };
+        };
+    };
     getTagById: {
         parameters: {
             query?: never;
@@ -15742,31 +16839,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TagResponseDto"];
-                };
-            };
-        };
-    };
-    updateTag: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TagUpdateDto"];
-            };
-        };
         responses: {
             200: {
                 headers: {
@@ -15794,6 +16866,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    updateTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponseDto"];
+                };
             };
         };
     };
@@ -15847,87 +16944,41 @@ export interface operations {
             };
         };
     };
-    getTimeBuckets: {
-        parameters: {
-            query?: {
-                /** @description Filter assets by specific user ID */
-                userId?: string;
-                /** @description Filter assets belonging to a specific album */
-                albumId?: string;
-                /** @description Filter assets containing a specific person (face recognition) */
-                personId?: string;
-                /** @description Filter assets with a specific tag */
-                tagId?: string;
-                /** @description Filter by favorite status (true for favorites only, false for non-favorites only) */
-                isFavorite?: boolean;
-                /** @description Filter by trash status (true for trashed assets only, false for non-trashed only) */
-                isTrashed?: boolean;
-                /** @description Include stacked assets in the response. When true, only primary assets from stacks are returned. */
-                withStacked?: boolean;
-                /** @description Include assets shared by partners */
-                withPartners?: boolean;
-                /** @description Sort order for assets within time buckets (ASC for oldest first, DESC for newest first) */
-                order?: components["schemas"]["AssetOrder"];
-                /** @description Date to group and order assets by (takenAt for date taken, createdAt for date added to Immich) */
-                orderBy?: components["schemas"]["AssetOrderBy"];
-                /** @description Filter by asset visibility status (ARCHIVE, TIMELINE, HIDDEN, LOCKED) */
-                visibility?: components["schemas"]["AssetVisibility"];
-                /** @description Include location data in the response */
-                withCoordinates?: boolean;
-                key?: string;
-                slug?: string;
-                /** @description Bounding box coordinates as west,south,east,north (WGS84) */
-                bbox?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TimeBucketsResponseDto"][];
-                };
-            };
-        };
-    };
     getTimeBucket: {
         parameters: {
             query: {
-                /** @description Filter assets by specific user ID */
-                userId?: string;
                 /** @description Filter assets belonging to a specific album */
                 albumId?: string;
-                /** @description Filter assets containing a specific person (face recognition) */
-                personId?: string;
-                /** @description Filter assets with a specific tag */
-                tagId?: string;
+                /** @description Bounding box coordinates as west,south,east,north (WGS84) */
+                bbox?: string;
+                /** @description Filter by GPS coordinates (true for assets with coordinates only, false for assets without) */
+                hasCoordinates?: boolean;
                 /** @description Filter by favorite status (true for favorites only, false for non-favorites only) */
                 isFavorite?: boolean;
                 /** @description Filter by trash status (true for trashed assets only, false for non-trashed only) */
                 isTrashed?: boolean;
-                /** @description Include stacked assets in the response. When true, only primary assets from stacks are returned. */
-                withStacked?: boolean;
-                /** @description Include assets shared by partners */
-                withPartners?: boolean;
+                key?: string;
                 /** @description Sort order for assets within time buckets (ASC for oldest first, DESC for newest first) */
                 order?: components["schemas"]["AssetOrder"];
                 /** @description Date to group and order assets by (takenAt for date taken, createdAt for date added to Immich) */
                 orderBy?: components["schemas"]["AssetOrderBy"];
+                /** @description Filter assets containing a specific person (face recognition) */
+                personId?: string;
+                slug?: string;
+                /** @description Filter assets with a specific tag */
+                tagId?: string;
+                /** @description Time bucket identifier in YYYY-MM-DDT00:00:00.000Z format */
+                timeBucket: string;
+                /** @description Filter assets by specific user ID */
+                userId?: string;
                 /** @description Filter by asset visibility status (ARCHIVE, TIMELINE, HIDDEN, LOCKED) */
                 visibility?: components["schemas"]["AssetVisibility"];
                 /** @description Include location data in the response */
                 withCoordinates?: boolean;
-                key?: string;
-                slug?: string;
-                /** @description Bounding box coordinates as west,south,east,north (WGS84) */
-                bbox?: string;
-                /** @description Time bucket identifier in YYYY-MM-DDT00:00:00.000Z format */
-                timeBucket: string;
+                /** @description Include assets shared by partners */
+                withPartners?: boolean;
+                /** @description Include stacked assets in the response. When true, only primary assets from stacks are returned. */
+                withStacked?: boolean;
             };
             header?: never;
             path?: never;
@@ -15941,6 +16992,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimeBucketAssetResponseDto"];
+                };
+            };
+        };
+    };
+    getTimeBuckets: {
+        parameters: {
+            query?: {
+                /** @description Filter assets belonging to a specific album */
+                albumId?: string;
+                /** @description Bounding box coordinates as west,south,east,north (WGS84) */
+                bbox?: string;
+                /** @description Filter by GPS coordinates (true for assets with coordinates only, false for assets without) */
+                hasCoordinates?: boolean;
+                /** @description Filter by favorite status (true for favorites only, false for non-favorites only) */
+                isFavorite?: boolean;
+                /** @description Filter by trash status (true for trashed assets only, false for non-trashed only) */
+                isTrashed?: boolean;
+                key?: string;
+                /** @description Sort order for assets within time buckets (ASC for oldest first, DESC for newest first) */
+                order?: components["schemas"]["AssetOrder"];
+                /** @description Date to group and order assets by (takenAt for date taken, createdAt for date added to Immich) */
+                orderBy?: components["schemas"]["AssetOrderBy"];
+                /** @description Filter assets containing a specific person (face recognition) */
+                personId?: string;
+                slug?: string;
+                /** @description Filter assets with a specific tag */
+                tagId?: string;
+                /** @description Filter assets by specific user ID */
+                userId?: string;
+                /** @description Filter by asset visibility status (ARCHIVE, TIMELINE, HIDDEN, LOCKED) */
+                visibility?: components["schemas"]["AssetVisibility"];
+                /** @description Include location data in the response */
+                withCoordinates?: boolean;
+                /** @description Include assets shared by partners */
+                withPartners?: boolean;
+                /** @description Include stacked assets in the response. When true, only primary assets from stacks are returned. */
+                withStacked?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeBucketsResponseDto"][];
                 };
             };
         };
@@ -16006,132 +17107,98 @@ export interface operations {
             };
         };
     };
-    searchUsersAdmin: {
+    startUpload: {
         parameters: {
             query?: {
-                /** @description Include deleted users */
-                withDeleted?: boolean;
-                /** @description User ID filter */
-                id?: string;
+                key?: string;
+                slug?: string;
             };
-            header?: never;
+            header: {
+                /** @description RFC 9651 structured dictionary containing an `sha` (bytesequence) checksum used to detect duplicate files and validate data integrity. */
+                "repr-digest": string;
+                /** @description Structured boolean indicating whether this request completes the file. */
+                "upload-complete"?: "?0" | "?1";
+                /** @description Indicates the draft version of the RUFH protocol implemented by the client. Clients of the final RFC omit it. */
+                "upload-draft-interop-version"?: number;
+                "upload-length"?: number;
+                /** @description RFC 9651 structured dictionary with the keys of UploadAssetData */
+                "x-immich-asset-data": string;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
         responses: {
+            /** @description Sent while the request body is received, when the request opts into resumption */
+            104: {
+                headers: {
+                    /** @description Path of the upload resource, used to resume the upload */
+                    Location?: string;
+                    /** @description RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted. */
+                    "Upload-Limit"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The upload is complete, or the file is a duplicate */
             200: {
                 headers: {
+                    /** @description Structured boolean indicating whether the upload is complete */
+                    "Upload-Complete"?: "?0" | "?1";
+                    /** @description RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted. */
+                    "Upload-Limit"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserAdminResponseDto"][];
+                    "application/json": components["schemas"]["AssetMediaResponseDto"];
                 };
             };
-        };
-    };
-    createUserAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserAdminCreateDto"];
-            };
-        };
-        responses: {
+            /** @description The upload was created and is incomplete */
             201: {
                 headers: {
+                    /** @description Path of the upload resource, used to resume the upload */
+                    Location?: string;
+                    /** @description Structured boolean indicating whether the upload is complete */
+                    "Upload-Complete"?: "?0" | "?1";
+                    /** @description RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted. */
+                    "Upload-Limit"?: string;
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["UserAdminResponseDto"];
-                };
+                content?: never;
             };
         };
     };
-    getUserAdmin: {
+    getUploadOptions: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description The upload limits */
             200: {
                 headers: {
+                    /** @description Media type accepted when appending to an upload */
+                    "Accept-Patch"?: string;
+                    /** @description RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted. */
+                    "Upload-Limit"?: string;
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["UserAdminResponseDto"];
-                };
+                content?: never;
             };
         };
     };
-    updateUserAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserAdminUpdateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserAdminResponseDto"];
-                };
-            };
-        };
-    };
-    deleteUserAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserAdminDeleteDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserAdminResponseDto"];
-                };
-            };
-        };
-    };
-    getUserCalendarHeatmapAdmin: {
+    getUploadStatus: {
         parameters: {
             query?: {
-                /** @description Start date in UTC */
-                from?: string;
-                /** @description End date in UTC */
-                to?: string;
-                type?: components["schemas"]["CalendarHeatmapType"];
+                key?: string;
+                slug?: string;
             };
             header?: never;
             path: {
@@ -16141,45 +17208,28 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description The state of the upload */
+            204: {
                 headers: {
+                    /** @description Structured boolean indicating whether the upload is complete */
+                    "Upload-Complete"?: "?0" | "?1";
+                    /** @description Length of the whole file in bytes */
+                    "Upload-Length"?: number;
+                    /** @description RFC 9651 structured dictionary of upload limits: max-size, min-size, max-append-size and min-append-size in bytes, and max-age as the remaining lifetime in seconds. Unset limits are omitted. */
+                    "Upload-Limit"?: string;
+                    /** @description Number of bytes the server has stored */
+                    "Upload-Offset"?: number;
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["CalendarHeatmapResponseDto"];
-                };
+                content?: never;
             };
         };
     };
-    getUserSessionsAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SessionResponseDto"][];
-                };
-            };
-        };
-    };
-    getUserStatisticsAdmin: {
+    cancelUpload: {
         parameters: {
             query?: {
-                visibility?: components["schemas"]["AssetVisibility"];
-                /** @description Filter by favorite status */
-                isFavorite?: boolean;
-                /** @description Filter by trash status */
-                isTrashed?: boolean;
+                key?: string;
+                slug?: string;
             };
             header?: never;
             path: {
@@ -16189,40 +17239,78 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            200: {
+            /** @description The upload was cancelled */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["AssetStatsResponseDto"];
-                };
+                content?: never;
             };
         };
     };
-    getUserPreferencesAdmin: {
+    resumeUpload: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                key?: string;
+                slug?: string;
+            };
+            header: {
+                /** @description Structured boolean indicating whether this request completes the file. */
+                "upload-complete": "?0" | "?1";
+                "upload-length"?: number;
+                /** @description Non-negative byte offset indicating the starting position of the data in the request body within the entire file. */
+                "upload-offset": number;
+            };
             path: {
                 id: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/partial-upload": string;
+            };
+        };
         responses: {
+            /** @description The upload is complete, or was already complete */
             200: {
                 headers: {
+                    /** @description Structured boolean indicating whether the upload is complete */
+                    "Upload-Complete"?: "?0" | "?1";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserPreferencesResponseDto"];
+                    "application/json": components["schemas"]["AssetMediaResponseDto"];
                 };
+            };
+            /** @description The data was appended */
+            204: {
+                headers: {
+                    /** @description Structured boolean indicating whether the upload is complete */
+                    "Upload-Complete"?: "?0" | "?1";
+                    /** @description Number of bytes the server has stored */
+                    "Upload-Offset"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Upload-Offset does not match the offset of the upload */
+            409: {
+                headers: {
+                    /** @description Number of bytes the server has stored */
+                    "Upload-Offset"?: number;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
-    updateUserPreferencesAdmin: {
+    uploadSidecar: {
         parameters: {
-            query?: never;
+            query?: {
+                key?: string;
+                slug?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -16231,38 +17319,16 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserPreferencesUpdateDto"];
+                "application/xml": string;
             };
         };
         responses: {
-            200: {
+            /** @description The sidecar was stored */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["UserPreferencesResponseDto"];
-                };
-            };
-        };
-    };
-    restoreUserAdmin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserAdminResponseDto"];
-                };
+                content?: never;
             };
         };
     };
@@ -16348,48 +17414,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CalendarHeatmapResponseDto"];
-                };
-            };
-        };
-    };
-    getMyPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPreferencesResponseDto"];
-                };
-            };
-        };
-    };
-    updateMyPreferences: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UserPreferencesUpdateDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserPreferencesResponseDto"];
                 };
             };
         };
@@ -16512,13 +17536,11 @@ export interface operations {
             };
         };
     };
-    getUser: {
+    getMyPreferences: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -16528,7 +17550,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserResponseDto"];
+                    "application/json": components["schemas"]["UserPreferencesResponseDto"];
+                };
+            };
+        };
+    };
+    updateMyPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserPreferencesUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPreferencesResponseDto"];
                 };
             };
         };
@@ -16574,6 +17619,27 @@ export interface operations {
             };
         };
     };
+    getUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponseDto"];
+                };
+            };
+        };
+    };
     getProfileImage: {
         parameters: {
             query?: never;
@@ -16591,129 +17657,6 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
-                };
-            };
-        };
-    };
-    getMainPlaylist: {
-        parameters: {
-            query?: {
-                key?: string;
-                slug?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.apple.mpegurl": string;
-                };
-            };
-        };
-    };
-    getMediaPlaylist: {
-        parameters: {
-            query?: {
-                key?: string;
-                slug?: string;
-            };
-            header?: {
-                "x-immich-hls-pos"?: number;
-            };
-            path: {
-                id: string;
-                sessionId: string;
-                variantIndex: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/vnd.apple.mpegurl": string;
-                };
-            };
-        };
-    };
-    getSegment: {
-        parameters: {
-            query?: {
-                key?: string;
-                slug?: string;
-            };
-            header?: {
-                "x-immich-hls-msn"?: number;
-            };
-            path: {
-                id: string;
-                sessionId: string;
-                variantIndex: number;
-                filename: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/octet-stream": string;
-                };
-            };
-        };
-    };
-    endSession: {
-        parameters: {
-            query?: {
-                key?: string;
-                slug?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    getUniqueOriginalPaths: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string[];
                 };
             };
         };
@@ -16739,21 +17682,40 @@ export interface operations {
             };
         };
     };
+    getUniqueOriginalPaths: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
     searchWorkflows: {
         parameters: {
             query?: {
-                /** @description Workflow ID */
-                id?: string;
-                /** @description Workflow trigger type */
-                trigger?: components["schemas"]["WorkflowTrigger"];
-                /** @description Workflow name */
-                name?: string;
                 /** @description Workflow description */
                 description?: string;
                 /** @description Workflow enabled */
                 enabled?: boolean;
+                /** @description Workflow ID */
+                id?: string;
                 /** @description Workflow logs run results */
                 logging?: boolean;
+                /** @description Workflow name */
+                name?: string;
+                /** @description Workflow trigger type */
+                trigger?: components["schemas"]["WorkflowTrigger"];
             };
             header?: never;
             path?: never;
@@ -16834,6 +17796,25 @@ export interface operations {
             };
         };
     };
+    deleteWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateWorkflow: {
         parameters: {
             query?: never;
@@ -16859,9 +17840,16 @@ export interface operations {
             };
         };
     };
-    deleteWorkflow: {
+    getWorkflowLogs: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter by runs before a date/time */
+                before?: string;
+                /** @description Maximum number of logs */
+                limit?: number;
+                /** @description Filter by run result */
+                result?: components["schemas"]["WorkflowResult"];
+            };
             header?: never;
             path: {
                 id: string;
@@ -16870,11 +17858,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["WorkflowLogEntryDto"][];
+                };
             };
         };
     };
@@ -16895,34 +17885,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowShareResponseDto"];
-                };
-            };
-        };
-    };
-    getWorkflowLogs: {
-        parameters: {
-            query?: {
-                /** @description Filter by run result */
-                result?: components["schemas"]["WorkflowResult"];
-                /** @description Filter by runs before a date/time */
-                before?: string;
-                /** @description Maximum number of logs */
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowLogEntryDto"][];
                 };
             };
         };

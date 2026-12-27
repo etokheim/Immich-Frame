@@ -77,7 +77,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
   reset();
   const dto = (album: Album): S['AlbumResponseDto'] => ({ id: album.id, albumName: album.name, description: album.description ?? '', createdAt: fixed, updatedAt: album.updatedAt ?? fixed,
     albumThumbnailAssetId: album.assets.values().next().value ?? null, shared: album.shared, albumUsers: [{user: marit, role: 'owner'}, ...(album.shared ? [{user: frame, role: 'viewer' as const}] : [])],
-    hasSharedLink: false, assetCount: album.assets.size, isActivityEnabled: album.enabled });
+    hasSharedLink: false, assetCount: album.assets.size, isActivityEnabled: album.enabled, isPinned: false });
   const member = (a: Album, id: string) => id === MARIT || ((id === FRAME_USER || id === OLA || id === KARI) && a.shared);
   const visible = (id: string, who: Identity) => who.id === MARIT || [...albums.values()].some(a => member(a, who.id) && a.assets.has(id));
   const strip = ({albumId: _, ...row}: Activity): S['ActivityResponseDto'] => row;
@@ -99,7 +99,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     c.set('who', who); await next();
   };
   const who = (c: import('hono').Context): Identity => c.get('who');
-  app.get('/api/server/version', c => c.json({major: 3, minor: 4, patch: 2, prerelease: null, featureLevel: 2} satisfies S['ServerVersionResponseDto']));
+  app.get('/api/server/version', c => c.json({major: 4, minor: 0, patch: 1, prerelease: null, featureLevel: 5} satisfies S['ServerVersionResponseDto']));
   app.get('/api/users/me', auth('user.read'), c => c.json({ ...users.get(who(c).id)!, clusterGroupId: uuid(6), storageLabel: null, shouldChangePassword: false,
     isAdmin: false, createdAt: fixed, deletedAt: null, updatedAt: fixed, oauthId: '', quotaSizeInBytes: null, quotaUsageInBytes: 0, status: 'active', license: null } satisfies S['UserAdminResponseDto']));
   app.get('/api/users/:id', auth('user.read'), c => { const u = users.get(c.req.param('id')!); return u ? c.json(u) : c.json({message: 'User not found'}, 404); });
@@ -115,7 +115,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     if (b.albumIds?.some(id => { const a = albums.get(id); return !a || !member(a, who(c).id); })) return c.json({message: 'Album not found'}, 404);
     const all = [...photos.values()].filter(x => (!b.type || x.type === b.type) && (b.albumIds ? b.albumIds.some(id => albums.get(id)?.assets.has(x.id)) : x.ownerId === who(c).id));
     const items = all.slice((page - 1) * size, page * size).map(({exifInfo, people, ...x}) => ({...x, ...(b.withExif ? {exifInfo} : {}), ...(b.withPeople ? {people: x.ownerId === who(c).id ? people : []} : {})}));
-    return c.json({albums: {total: 0, count: 0, items: [], facets: []}, assets: {total: all.length, count: items.length, items, facets: [], nextPage: page * size < all.length ? String(page + 1) : null, nextCursor: null}} satisfies S['SearchResponseDto']);
+    return c.json({assets: {count: items.length, items, nextPage: page * size < all.length ? String(page + 1) : null, nextCursor: null}} satisfies S['SearchResponseDto']);
   });
   app.get('/api/assets/:id', auth('asset.read'), c => {
     const id = c.req.param('id')!, x = photos.get(id);

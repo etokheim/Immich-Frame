@@ -40,6 +40,13 @@ export interface FramePhoto {
   description?: string | null;
   /** Optional hint for themes: where the interesting part of the photo is (0..1). */
   focus: { x: number; y: number } | null;
+  /**
+   * Live photo (decision 0022): same-origin URL of its motion clip, a silent H.264 MP4 of a few seconds,
+   * with the short side ≤ 720 px. Null or absent for ordinary photos. Sent whatever the settings say;
+   * the display decides whether to play it. The first request may take seconds while the server converts
+   * it, and may answer 503 (`motion_unavailable`): keep showing the still.
+   */
+  motion?: { src: string } | null;
 }
 
 export interface ChapterInfo {

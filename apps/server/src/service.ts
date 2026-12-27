@@ -20,6 +20,8 @@ type S = components['schemas'];
  */
 export const DISCOVERY_NEW_MS = 7 * 86_400_000;
 const albumUpdatedAt = (a: S['AlbumResponseDto']) => Math.max(0,...[a.createdAt,a.updatedAt,a.lastModifiedAssetTimestamp].map(x => Date.parse(x ?? '') || 0));
+/** Immich 4 may send `null` for an unnamed user or person (v5 will, instead of ""); our columns are NOT NULL. */
+export const nameOf = (name: string | null) => name ?? '';
 export const photoSrc = (frame: Frame, id: string) => `/api/f/${frame.display_token}/photo/${encodeURIComponent(id)}`;
 export type AssetRow = Asset & {album_id: string; album_name: string; activity_enabled: number; theme: string | null};
 /** Taken date as the photographer's local time, ISO without zone. */
@@ -27,7 +29,7 @@ export const takenOf = (x: S['AssetResponseDto']) => x.localDateTime?.replace(/(
 export function toPhoto(f: Frame, row: AssetRow, now: number, x: S['AssetResponseDto'] = JSON.parse(row.data)): FramePhoto {
   return {id: x.id, src: photoSrc(f, x.id), width: x.width ?? 1, height: x.height ?? 1, takenAt: takenOf(x),
     thumbhash: x.thumbhash, albumId: row.album_id, albumName: row.album_name, activityEnabled: !!row.activity_enabled,
-    uploader: row.uploader_name ? {id: x.ownerId, name: row.uploader_name} : null, people: (x.people ?? []).map(({id,name}) => ({id,name})),
+    uploader: row.uploader_name ? {id: x.ownerId, name: row.uploader_name} : null, people: (x.people ?? []).map(({id,name}) => ({id,name:nameOf(name)})),
     place: x.exifInfo?.city || x.exifInfo?.country ? { city: x.exifInfo.city ?? null, country: x.exifInfo.country ?? null } : null,
     isNew: isNew(row.first_seen_at, now, !!row.initial_import), focus: null,
     description: x.exifInfo?.description?.trim() || null};
@@ -46,7 +48,7 @@ export function decodeCursor(cursor: string): [string, string] | null {
 }
 export function toActivity(f: Frame, albumId: string, a: S['ActivityResponseDto']): FrameActivity {
   return { id: a.id, type: a.type, assetId: a.assetId, albumId, comment: a.comment ?? null, createdAt: a.createdAt,
-    user: {id: a.user.id, name: a.user.name}, isMine: a.user.id === f.immich_user_id };
+    user: {id: a.user.id, name: nameOf(a.user.name)}, isMine: a.user.id === f.immich_user_id };
 }
 export class ApiError extends Error {
   constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503, readonly code: string) { super(code); }
@@ -197,7 +199,7 @@ export class FrameService {
       }
       for (const [albumId, assetId] of links) db.run('INSERT OR IGNORE INTO album_assets VALUES(?,?,?)', id, albumId, assetId);
       db.run('DELETE FROM people WHERE frame_id=?', id);
-      for (const p of people.values()) db.run('INSERT INTO people VALUES(?,?,?,?)', id, p.id, p.name, p.birthDate);
+      for (const p of people.values()) db.run('INSERT INTO people VALUES(?,?,?,?)', id, p.id, nameOf(p.name), p.birthDate);
       for (const [albumId, items] of baselines) {
         const baseline = db.run('INSERT OR IGNORE INTO activity_seen VALUES(?,?,?)', id, albumId, 'baseline');
         if (baseline.changes) for (const item of items) {
@@ -265,7 +267,7 @@ export class FrameService {
     if (item.user.id === f.immich_user_id || !item.assetId || (item.type !== 'like' && item.type !== 'comment')) return false;
     if (!this.store.photo(f.id, item.assetId)) return false;
     return this.store.run(`INSERT OR IGNORE INTO notifications(frame_id,id,album_id,asset_id,type,comment,user_id,user_name,created_at,initial)
-      VALUES(?,?,?,?,?,?,?,?,?,?)`, f.id, item.id, albumId, item.assetId, item.type, item.comment ?? null, item.user.id, item.user.name, item.createdAt, Number(initial)).changes > 0;
+      VALUES(?,?,?,?,?,?,?,?,?,?)`, f.id, item.id, albumId, item.assetId, item.type, item.comment ?? null, item.user.id, nameOf(item.user.name), item.createdAt, Number(initial)).changes > 0;
   }
   /** Replace the album's like mirror (everyone's likes, the frame user's too) with what Immich returned. */
   private mirrorLikes(frameId: string, albumId: string, items: S['ActivityResponseDto'][]) {
@@ -276,7 +278,7 @@ export class FrameService {
   recordLike(frameId: string, albumId: string, item: S['ActivityResponseDto']) {
     if (item.type !== 'like' || !item.assetId) return;
     this.store.run('INSERT OR IGNORE INTO likes(frame_id,album_id,id,asset_id,user_id,user_name,created_at) VALUES(?,?,?,?,?,?,?)',
-      frameId, albumId, item.id, item.assetId, item.user.id, item.user.name, item.createdAt);
+      frameId, albumId, item.id, item.assetId, item.user.id, nameOf(item.user.name), item.createdAt);
   }
   publishNotifications(frameId: string) {
     const {unread, latest} = this.store.notificationCounts(frameId);
