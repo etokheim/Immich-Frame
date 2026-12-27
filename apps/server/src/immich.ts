@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import type { components, paths } from '@frame/immich-types';
 import { REQUIRED_IMMICH_PERMISSIONS, type ImmichPermission } from '@frame/shared';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -27,13 +30,14 @@ export class ImmichClient {
   private busy = 0;
   private readonly waiting: (() => void)[] = [];
   constructor(private readonly base: string, private readonly key: string, private readonly concurrency = 4) {}
-  private async request<T>(path: string, consume: (r: Response) => Promise<T>, method = 'GET', body?: unknown, safe = method === 'GET'): Promise<T> {
+  private async request<T>(path: string, consume: (r: Response) => Promise<T>, method = 'GET', body?: unknown, safe = method === 'GET',
+    {timeout = 12_000, retries = 2, signal}: {timeout?: number; retries?: number; signal?: AbortSignal} = {}): Promise<T> {
     if (this.busy >= this.concurrency) await new Promise<void>(resolve => this.waiting.push(resolve));
     else this.busy++;
     try {
       for (let n = 0; ; n++) {
         try {
-          const r = await fetch(`${this.base.replace(/\/+$/, '')}/api${path}`, {method, redirect: 'error', signal: AbortSignal.timeout(12_000),
+          const r = await fetch(`${this.base.replace(/\/+$/, '')}/api${path}`, {method, redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]),
             headers: {'x-api-key': this.key, ...(body === undefined ? {} : {'Content-Type': 'application/json'})}, body: body === undefined ? undefined : JSON.stringify(body)});
           if (!r.ok) {
             let permissions: ImmichPermission[] = [], noObjectAccess = false;
@@ -53,7 +57,7 @@ export class ImmichClient {
           return await consume(r);
         } catch (e) {
           const error = e instanceof ImmichError ? e : new ImmichError(502, 'Could not read the Immich response');
-          if (!safe || n >= 2 || (error.status < 500 && error.status !== 429)) throw error;
+          if (!safe || signal?.aborted || n >= retries || (error.status < 500 && error.status !== 429)) throw error;
           await delay(200 * 2 ** n);
         }
       }
@@ -96,6 +100,27 @@ export class ImmichClient {
       if (!mime) throw new ImmichError(502, 'Immich returned an unsupported preview');
       return {bytes, mime};
     });
+  }
+  /**
+   * A live photo's motion clip, streamed to `file` (QuickTime needs seeking, and a clip is too big to hold in memory).
+   * It occupies one of the client's request slots while it downloads; the clip service fetches one clip at a time, so
+   * previews always keep the others. A clip over `limit` is a 413, which is not retried.
+   */
+  video(id: string, file: string, {limit = 64 * 1024 * 1024, timeout = 45_000, signal}: {limit?: number; timeout?: number; signal?: AbortSignal} = {}) {
+    return this.request(`/assets/${encodeURIComponent(id)}/video/playback`, async res => {
+      const tooBig = () => new ImmichError(413, 'Immich clip exceeded the size limit');
+      if (!res.body) throw new ImmichError(502, 'Immich returned an empty clip');
+      if (Number(res.headers.get('Content-Length')) > limit) { await res.body.cancel(); throw tooBig(); }
+      let size = 0;
+      await pipeline(Readable.fromWeb(res.body as import('node:stream/web').ReadableStream<Uint8Array>), async function* (chunks: AsyncIterable<Uint8Array>) {
+        for await (const chunk of chunks) {
+          size += chunk.byteLength;
+          if (size > limit) throw tooBig();
+          yield chunk;
+        }
+      }, createWriteStream(file, {mode: 0o600}));
+      if (!size) throw new ImmichError(502, 'Immich returned an empty clip');
+    }, 'GET', undefined, true, {timeout, retries: 1, signal});
   }
   activities(albumId: string, assetId?: string) {
     return this.json<Json200<'/activities','get'>>('/activities?' + new URLSearchParams({albumId, ...(assetId ? {assetId} : {})}));
