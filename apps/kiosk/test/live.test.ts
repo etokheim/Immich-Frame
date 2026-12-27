@@ -674,4 +674,3 @@ describe("service worker", () => {
     }
   });
 });
-
