@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
-import { FRAME_KEY, LIMITED_KEY } from '@frame/fake-immich';
+import { FRAME_KEY, LIMITED_KEY, LIVE_UNCONVERTED } from '@frame/fake-immich';
 import type { KioskConfig } from '@frame/shared';
 import { launch } from './fixture.js';
 
@@ -44,6 +44,7 @@ after(async () => {
 
 // Expected HTTP failures (401 on the signed-out /auth/me probe, 403 for the limited key) are logged by
 // Chromium as resource errors; anything else on the console fails the test.
+const unconvertedClip = new RegExp(`/photo/${LIVE_UNCONVERTED}/motion$`);
 const expectedResource = /Failed to load resource: the server responded with a status of 40[13]/;
 async function open(viewport: {width:number; height:number}): Promise<{context:BrowserContext; page:Page; errors:string[]}> {
   const context = await browser.newContext({viewport, deviceScaleFactor:1, locale:'nn-NO', timezoneId:'Europe/Oslo'});
@@ -55,6 +56,8 @@ async function open(viewport: {width:number; height:number}): Promise<{context:B
   page.on('console', m => {
     if (m.type() !== 'error' || expectedResource.test(m.text())) return;
     const url = m.location().url;
+    // The admin preview asks for the live photo that Immich has not converted; the still stays (decision 0022).
+    if (unconvertedClip.test(url) && m.text().includes('status of 503')) return;
     errors.push(url ? `${m.text()} (${new URL(url).pathname.replace(/\/api\/f\/[^/]+/, '/api/f/[redacted]')})` : m.text());
   });
   return {context, page, errors};

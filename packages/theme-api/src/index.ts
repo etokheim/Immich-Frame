@@ -80,6 +80,13 @@ export interface SceneHandle {
   plan: ScenePlan;
   /** Elements that display a photo, for tap -> focus mode and live "liked" effects. */
   photoElements(): Array<{ photo: FramePhoto; el: HTMLElement }>;
+  /**
+   * Optional: when the scene next moves, turns or covers its prints by itself during the hold (a page turn, a
+   * pile turned over), and for how long, in ms of scene time (which stands still while paused). While it
+   * moves `inMs` is negative (it began that long ago); null when nothing more will move. Live photo clips (decision 0022) end before that, and the
+   * engine looks at `photoElements()` again afterwards. A slow pan that carries whole prints along is no move.
+   */
+  nextMove?(): { inMs: number; lastsMs: number } | null;
   /** Called when the scene is replaced by a scene of another theme or removed. Must clean up. */
   destroy(): void;
 }

@@ -53,6 +53,10 @@
   `?size=thumb` streams Immich `thumbnail` (≈250 px) for overview grids. Never originals. It refuses
   assets outside the frame's set and keeps an on-disk LRU cache. Headers: `Cache-Control: private,
   max-age=86400`, `ETag` = thumbhash (prefixed for thumbnails).
+- **Live photo clips** ([decision 0022](decisions/0022-live-photos.md); `motion.ts`):
+  `GET /api/f/{token}/photo/{assetId}/motion` has the photo route's authorisation and takes the video id from the
+  stored still (`livePhotoVideoId`), never from the client. It streams Immich's encoded MP4, byte ranges included, and
+  keeps nothing. When Immich offers anything but `video/mp4` (the unconverted original), the answer is 503.
 - **Activity:** proxies list/create/delete as the frame user, choosing an album that contains the asset
   and has activity enabled. A **live poller** (per frame, `ACTIVITY_POLL_MS`, default 60 s) diffs album
   activity and pushes new likes and comments by others to kiosks over SSE. It also records them as
@@ -75,6 +79,7 @@ All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame
 | `PUT /devices/{deviceId}` | `UpdateDeviceRequest` (`name?`, `overrides?`) | `KioskDevice`; SSE `device` event to the frame's displays; 403 in preview |
 | `GET /programme` | `?after={chapterId}&count={n≤10}` | `ProgrammePage` |
 | `GET /photo/{assetId}` | – | JPEG/WebP preview (asset must be in the frame's set) |
+| `GET`/`HEAD /photo/{assetId}/motion` | optional `Range` (one byte range; ignored with `If-Range`) | `video/mp4` 200/206 (416); 404 `unknown_asset` or `no_motion`; 503 `motion_unavailable` (not converted by Immich, or Immich down): keep the still; 429 after 240/min per frame |
 | `GET /activity` | `?assetId=` | `PhotoActivity` |
 | `POST /activity` | `CreateActivityRequest` | `FrameActivity` |
 | `DELETE /activity/{id}` | – | 204 (only `isMine`) |
@@ -101,6 +106,9 @@ The overview and notification routes share a per-frame rate limit (240 requests/
 from the local library cache and the `likes` mirror (migration 11); they never call Immich. There is no
 display `/control` route (pause is per display, [decision 0012](decisions/0012-slideshow-navigation.md));
 an old kiosk posting to it gets 404 and keeps its local pause.
+
+`FramePhoto.motion` is `{src}` for a live photo and `null` otherwise, whatever the `livePhotos` setting says.
+The CSP of the kiosk pages allows `media-src 'self'`; other pages allow no media.
 
 The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/index.html` for any token
 and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
@@ -258,6 +266,8 @@ On a fully set-up frame the Immich, Album and Home Assistant sections start fold
 ## Testing
 - Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
 - Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
+  It has three live photos: `LIVE_LANDSCAPE` and `LIVE_PORTRAIT`, converted by Immich, and `LIVE_UNCONVERTED`, for which it
+  serves the HEVC original. The clips are in `tools/fake-immich/clips`; regenerate them with `make-clips.sh`.
 - E2E (Playwright): `npm run e2e` runs the kiosk suite (boot at 1480×1040 and 560×560, like/comment
   round-trips, an SSE activity toast, a newly synced chapter, swipe next/prev, the control bar, pause staying
   on its own display (two pages, reloads), the notification badge, the overview and marking notifications seen,

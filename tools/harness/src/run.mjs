@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Theme harness runner: `npm run harness [-- --theme galleriveggen] [--viewports 860x560,...] [--skip-fps]`
- * (`--only-nav`: navigation only; `--only-ui`: focus mode, toasts and navigation; `--only-focus`: focus only)
+ * (`--only-nav`: navigation only; `--only-live`: live photos only; `--only-ui`: focus mode, toasts and navigation; `--only-focus`: focus only)
  * Starts the harness page (Vite), drives the engine with the mocked API in headless Chromium
  * (SwiftShader GL) and writes screenshots + summary.json to tools/harness/out/<theme>/.
  */
@@ -10,6 +10,7 @@ import { chromium } from "playwright";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { liveStep } from "./live.mjs";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
 const args = process.argv.slice(2);
@@ -25,6 +26,8 @@ const onlyFocus = flag("only-focus");
 const onlyUi = flag("only-ui") || onlyFocus;
 /** Iterate on appearance (light/dark), evening dim and the settings page only (decision 0019). */
 const onlyAppearance = flag("only-appearance");
+/** Iterate on live photos only (decision 0022); `--skip-live` leaves them out. */
+const onlyLive = flag("only-live");
 
 const theme = arg("theme", "galleriveggen");
 const VIEWPORTS = [
@@ -59,11 +62,17 @@ for (const vp of viewports) {
   summary.viewports[vp.name] = rec;
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.dpr });
   let page = await ctx.newPage();
+  // the live step stops clips mid-download and asks for one that answers 503: both expected
+  let inLive = false;
   page.on("console", (m) => {
+    if (inLive && m.text().includes("503")) return;
     if (m.type() === "error" || m.type() === "warning") rec.errors.push(`${m.type()}: ${m.text()}`);
   });
   page.on("pageerror", (e) => rec.errors.push(`pageerror: ${e.message}`));
-  page.on("requestfailed", (r) => rec.errors.push(`requestfailed: ${r.url()}`));
+  page.on("requestfailed", (r) => {
+    if (inLive && r.failure()?.errorText === "net::ERR_ABORTED") return;
+    rec.errors.push(`requestfailed: ${r.url()}`);
+  });
   let n = 0;
   const shot = async (name, check = true) => {
     const file = `${String(n++).padStart(2, "0")}-${name}.png`;
@@ -93,7 +102,7 @@ for (const vp of viewports) {
   };
 
   let info;
-  if (!onlyNav && !onlyAppearance) {
+  if (!onlyNav && !onlyAppearance && !onlyLive) {
   if (!onlyUi) {
   // 1) every scene of every fixture chapter, entered with a cut (entry frames)
   info = await boot();
@@ -460,7 +469,7 @@ for (const vp of viewports) {
   } // !onlyNav
 
   // 11) appearance (light/dark variants), evening dim and the per-device settings page (decision 0019)
-  if (!onlyNav && !onlyUi && !flag("skip-appearance")) {
+  if (!onlyNav && !onlyUi && !onlyLive && !flag("skip-appearance")) {
     const ap = (rec.appearance = { steps: [] });
     const step = (name, ok, detail) => {
       ap.steps.push({ name, ok, detail });
@@ -543,8 +552,24 @@ for (const vp of viewports) {
     console.log(`  appearance: ${ap.steps.filter((x) => x.ok).length}/${ap.steps.length}`);
   }
 
+  // 12) live photos (decision 0022): the clip over its still, on the wall and in focus mode
+  if (!onlyNav && !onlyUi && !onlyAppearance && !flag("skip-live")) {
+    const lv = (rec.live = { steps: [] });
+    inLive = true;
+    await liveStep({
+      theme, page, boot, shot, sleep,
+      step: (name, ok, detail) => {
+        lv.steps.push({ name, ok, detail });
+        if (!ok) failures++;
+        if (!ok) console.log(`  live FAIL: ${name} ${JSON.stringify(detail)}`);
+      },
+    });
+    inLive = false;
+    console.log(`  live: ${lv.steps.filter((x) => x.ok).length}/${lv.steps.length}`);
+  }
+
   // 10) navigation (decision 0012), notifications (0013) and the overview (0014), on a touch screen
-  if (!onlyFocus && !onlyAppearance) {
+  if (!onlyFocus && !onlyAppearance && !onlyLive) {
     const nav = (rec.nav = { steps: [] });
     const step = (name, ok, detail) => {
       nav.steps.push({ name, ok, detail });

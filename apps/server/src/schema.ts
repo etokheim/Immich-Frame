@@ -29,11 +29,12 @@ export const frameSettings = z.preprocess(v => v && typeof v === 'object' ? upgr
   appearance: z.strictObject({mode: appearanceMode}),
   timeZone,
   pauseMinutes: z.number().int().min(0).max(240).optional(),
+  livePhotos: z.boolean().optional(),
 })) satisfies z.ZodType<FrameSettings>;
 export const deviceId = z.string().regex(DEVICE_ID_RE);
 export const deviceUpdate = z.strictObject({name: z.string().trim().min(1).max(60).optional(), overrides: z.strictObject({
   themeId: themeRef.nullable().optional(), appearance: appearanceMode.nullable().optional(), evening: eveningMode.nullable().optional(),
-  dim: z.number().min(0.2).max(1).nullable().optional(), tempo: tempo.nullable().optional(), motion: motion.nullable().optional(),
+  dim: z.number().min(0.2).max(1).nullable().optional(), tempo: tempo.nullable().optional(), motion: motion.nullable().optional(), livePhotos: z.boolean().nullable().optional(),
   timeZone: timeZone.nullable().optional(),
 }).optional()}) satisfies z.ZodType<UpdateDeviceRequest>;
 export const framePatch = z.strictObject({name: name.optional(), settings: frameSettings.optional(), albumMode: z.enum(['all','selected']).optional()});

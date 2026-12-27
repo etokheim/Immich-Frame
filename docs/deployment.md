@@ -66,6 +66,12 @@ onboarding or permissive SSO policies.
 Boolean flags accept `true`/`false` or `1`/`0`. Set environment values on the service, not only in
 Compose's interpolation environment; uncomment the OIDC variables in the example as needed.
 
+## Live photos
+
+Live photos move only when Immich has converted their clips ([decision 0022](decisions/0022-live-photos.md)). If they stay
+still, see «Live photos» in [immich-api](immich-api.md#live-photos): Immich v4.0.1 does not convert new ones by itself
+when its storage template is on. The frame needs no extra memory, disk or packages for them.
+
 ## OIDC
 
 - Register the exact callback `/api/auth/oidc/callback` under `APP_URL`. Use authorization code with

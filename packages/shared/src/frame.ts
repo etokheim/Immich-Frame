@@ -74,6 +74,11 @@ export interface FrameSettings {
    * Optional for settings stored before it existed; the kiosk then uses 10.
    */
   pauseMinutes?: number;
+  /**
+   * «Levande bilete» (decision 0022): play a live photo's short motion clip once, silently, when the photo
+   * appears. New frames start with it on; settings stored before it existed read as off (`upgradeSettings`).
+   */
+  livePhotos?: boolean;
 }
 
 export const DEFAULT_FRAME_SETTINGS: FrameSettings = {
@@ -86,6 +91,7 @@ export const DEFAULT_FRAME_SETTINGS: FrameSettings = {
   appearance: { mode: "schedule" },
   timeZone: "Europe/Oslo",
   pauseMinutes: 10,
+  livePhotos: true,
 };
 
 /** Persistent control API state, separate from the owner's settings. Frame-wide: applies to every device. */
@@ -143,9 +149,11 @@ export interface DeviceOverrides {
   tempo?: Tempo;
   motion?: MotionLevel;
   timeZone?: string;
+  /** «Levande bilete» on this device (decision 0022). */
+  livePhotos?: boolean;
 }
 export type DeviceOverridesPatch = { [K in keyof DeviceOverrides]?: DeviceOverrides[K] | null };
-export const DEVICE_OVERRIDE_KEYS = ["themeId", "appearance", "evening", "dim", "tempo", "motion", "timeZone"] as const satisfies readonly (keyof DeviceOverrides)[];
+export const DEVICE_OVERRIDE_KEYS = ["themeId", "appearance", "evening", "dim", "tempo", "motion", "timeZone", "livePhotos"] as const satisfies readonly (keyof DeviceOverrides)[];
 
 /** One browser showing the frame. Several devices share a display token; each has its own id. */
 export interface KioskDevice {
@@ -189,6 +197,7 @@ export function effectiveSettings(frame: FrameSettings, o: DeviceOverrides | nul
     tempo: o.tempo ?? s.tempo,
     motion: o.motion ?? s.motion,
     timeZone: o.timeZone ?? s.timeZone,
+    livePhotos: o.livePhotos ?? s.livePhotos,
     evening: {
       ...s.evening,
       mode: o.evening ?? s.evening.mode,
@@ -209,12 +218,13 @@ export function appearanceFromEvening(mode: EveningMode): AppearanceMode {
  * Upgrades settings stored or sent by older versions: `evening.enabled` → `evening.mode`, and a
  * missing `appearance` follows the evening mode (so a frame that went dark in the evening still does).
  */
-export function upgradeSettings<T extends Partial<FrameSettings>>(settings: T): T & { appearance: AppearanceSettings } {
+export function upgradeSettings<T extends Partial<FrameSettings>>(settings: T): T & { appearance: AppearanceSettings; livePhotos: boolean } {
   const evening = upgradeEvening(settings.evening);
   const appearance = settings.appearance && APPEARANCE_MODES.includes(settings.appearance.mode)
     ? settings.appearance
     : { mode: appearanceFromEvening(evening?.mode ?? "schedule") };
-  return { ...settings, ...(evening ? { evening } : {}), appearance };
+  // a frame from before live photos stays still until its owner turns them on (decision 0022)
+  return { ...settings, ...(evening ? { evening } : {}), appearance, livePhotos: settings.livePhotos ?? false };
 }
 
 /**

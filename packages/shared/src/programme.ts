@@ -40,6 +40,13 @@ export interface FramePhoto {
   description?: string | null;
   /** Optional hint for themes: where the interesting part of the photo is (0..1). */
   focus: { x: number; y: number } | null;
+  /**
+   * Live photo (decision 0022): same-origin URL of its motion clip, the H.264 MP4 that Immich made of it. It may
+   * have sound: the display plays it muted. Null or absent for ordinary photos. Sent whatever the settings say; the
+   * display decides whether to play it. Answers 503 (`motion_unavailable`) while Immich has not converted the clip:
+   * keep showing the still.
+   */
+  motion?: { src: string } | null;
 }
 
 export interface ChapterInfo {

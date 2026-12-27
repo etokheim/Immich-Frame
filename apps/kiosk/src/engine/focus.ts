@@ -3,11 +3,14 @@ import { formatTakenDate, joinNames, relativeTime, t, yearsAgoLabel, yearsBetwee
 import type { MessageKey } from "@frame/shared/i18n";
 import type { KioskApi } from "../api.js";
 import type { ImageCache } from "./images.js";
+import type { FocusLiveState, LiveHost } from "./live.js";
 import type { Motion } from "./motion.js";
 import { avatarColor, escapeHtml, initials } from "./util.js";
 
 const HEART =
   "M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.7 4.5 6.6 4.5c2.3 0 3.8 1.3 5.4 3.2 1.6-1.9 3.1-3.2 5.4-3.2 3.9 0 5.7 4.1 4.2 7.4C19.5 16.4 12 21 12 21z";
+/** Live photo mark: a dot, a ring and a dotted ring. */
+const LIVE = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="9.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray=".1 3.75"/></svg>`;
 const QUICK: MessageKey[] = ["quick.sofint", "quick.nydeleg", "quick.haha", "quick.when"];
 const EASE = "cubic-bezier(.65,.02,.23,1)";
 const EASE_OUT = "cubic-bezier(.16,.84,.3,1)";
@@ -30,6 +33,8 @@ export interface FocusDeps {
   onActivityChanged: (assetId: string) => void;
   onError: (message: string) => void;
   inactivityMs?: number;
+  /** Plays the photo's motion clip on the enlarged print (decision 0022). */
+  live?: Pick<LiveHost, "focusOpen" | "focusLanded" | "focusPlay" | "focusClose">;
 }
 
 interface OpenState {
@@ -57,7 +62,7 @@ export class FocusHost {
     el.hidden = true;
     el.innerHTML = `
       <div class="k-focus-scrim"></div>
-      <figure class="k-focus-print"><img alt=""><div class="k-bigheart" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="${HEART}"/></svg></div></figure>
+      <figure class="k-focus-print"><img alt=""><div class="k-bigheart" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="${HEART}"/></svg></div><button class="k-live-b" type="button" data-k="live" aria-label="${escapeHtml(t("focus.livePlay"))}" title="${escapeHtml(t("focus.livePlay"))}" hidden>${LIVE}<span>${escapeHtml(t("focus.live"))}</span></button></figure>
       <aside class="k-panel" role="dialog" aria-modal="true" aria-label="${escapeHtml(t("focus.label"))}">
         <div class="k-panel-top">
           <div class="k-head">
@@ -120,6 +125,11 @@ export class FocusHost {
       if (now - this.lastTap < 350) void this.toggleLike(true);
       this.lastTap = now;
     });
+    this.q("live").addEventListener("click", (e) => {
+      // the button lies on the print: its taps are not taps on the photo (a double tap there likes it)
+      e.stopPropagation();
+      if (this.s && !this.s.closing) this.d.live?.focusPlay();
+    });
     this.q("chips").addEventListener("click", (e) => {
       const chip = (e.target as HTMLElement).closest<HTMLButtonElement>(".k-chip");
       if (!chip) return;
@@ -156,6 +166,18 @@ export class FocusHost {
   }
   get photoId(): string | null {
     return this.s?.photo.id ?? null;
+  }
+
+  /** The live mark on the photo: only when its clip can be played. */
+  setLive(st: FocusLiveState): void {
+    const b = this.q("live");
+    const show = st.available && !!this.s && !this.s.closing;
+    if (show && b.hidden) void this.d.motion.animate(b, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out", essential: true });
+    // removed quietly; keyboard focus must not fall out of the dialog with it
+    if (!show && document.activeElement === b) this.q("close").focus({ preventScroll: true });
+    b.hidden = !show;
+    b.setAttribute("aria-busy", String(st.busy));
+    b.classList.toggle("playing", st.playing);
   }
 
   private showHideConfirm(show: boolean) {
@@ -241,6 +263,7 @@ export class FocusHost {
     this.el.hidden = false;
     this.layout();
     this.touch();
+    this.d.live?.focusOpen(photo, fimg);
 
     const srcImg = source?.querySelector("img") ?? source;
     const print = this.el.querySelector<HTMLElement>(".k-focus-print")!;
@@ -279,6 +302,7 @@ export class FocusHost {
         this.renderActivity();
       });
     await Promise.all(anims);
+    if (this.s === s && !s.closing) this.d.live?.focusLanded();
   }
 
   async close(skipFlight = false): Promise<void> {
@@ -286,6 +310,8 @@ export class FocusHost {
     if (!s || s.closing) return;
     s.closing = true;
     if (s.idle) clearTimeout(s.idle);
+    // the still flies home, not the clip
+    this.d.live?.focusClose();
     this.showMenu(false, false);
     (document.activeElement as HTMLElement | null)?.blur?.();
     const print = this.el.querySelector<HTMLElement>(".k-focus-print")!;
@@ -403,6 +429,10 @@ export class FocusHost {
       height: `${ih + 2 * m}px`,
       padding: `${m}px`,
     });
+    // the clip lies inside the mat, also when the sheet grows and the print shrinks while it plays
+    print.style.setProperty("--k-mat", `${m}px`);
+    // very narrow photos: the live button keeps only its mark
+    print.classList.toggle("narrow", iw < 180);
     Object.assign(panel.style, { left: `${pn.x}px`, top: `${pn.y}px`, width: `${pn.w}px`, height: `${pn.h}px` });
     panel.dataset.side = side ? "right" : "bottom";
     panel.classList.toggle("compact", pn.h < 550);

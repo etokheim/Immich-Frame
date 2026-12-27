@@ -6,12 +6,14 @@ import {
 } from "@frame/shared";
 import { api, codeOf } from "../api";
 import { errorText, t, type AdminKey } from "../i18n";
-import { timeZones } from "../logic";
+import { overrideFromForm, overrideToForm, timeZones } from "../logic";
 import { Button, Notice, Segmented } from "../ui";
 import { Step } from "./FrameDetail";
 
 type Key = keyof DeviceOverrides;
-const FIELDS: Key[] = ["themeId", "appearance", "evening", "dim", "tempo", "motion", "timeZone"];
+const FIELDS: Key[] = ["themeId", "appearance", "evening", "dim", "tempo", "motion", "livePhotos", "timeZone"];
+
+const onOff = (v: boolean) => t(v ? "common.on" : "common.off");
 
 /** Options per override and how the inherited value reads ("Standard (Galleriveggen)"). */
 function choices(key: Key, themes: AdminTheme[], current: DeviceOverrides): { value: string; label: string }[] {
@@ -22,6 +24,7 @@ function choices(key: Key, themes: AdminTheme[], current: DeviceOverrides): { va
     case "dim": return [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4].map(v => ({ value: String(v), label: `${Math.round(v * 100)} %` }));
     case "tempo": return (["roleg", "normal", "livleg"] as const).map(v => ({ value: v, label: t(`theme.tempo.${v}`) }));
     case "motion": return (["full", "redusert", "ingen"] as const).map(v => ({ value: v, label: t(`theme.motion.${v}`) }));
+    case "livePhotos": return [true, false].map(v => ({ value: String(v), label: onOff(v) }));
     case "timeZone": return timeZones(current.timeZone ?? "Europe/Oslo").map(z => ({ value: z, label: z.replaceAll("_", " ") }));
   }
 }
@@ -35,6 +38,7 @@ function inherited(key: Key, s: FrameSettings, themes: AdminTheme[]): string {
     case "dim": return `${Math.round(s.evening.dim * 100)} %`;
     case "tempo": return t(`theme.tempo.${s.tempo}`);
     case "motion": return t(`theme.motion.${s.motion}`);
+    case "livePhotos": return onOff(s.livePhotos ?? false);
     case "timeZone": return s.timeZone.replaceAll("_", " ");
   }
 }
@@ -89,11 +93,11 @@ function DeviceCard({ frame, device, themes, now, onSaved, onForgotten }: {
           <div className="device-fields">
             {FIELDS.map(key => {
               const v = device.overrides[key];
-              const value = v === undefined ? "" : String(v);
+              const value = overrideToForm(v);
               const label = t(`devices.field.${key}` as AdminKey);
               const options = [{ value: "", label: t("devices.inherit", { value: inherited(key, defaults, themes) }) }, ...choices(key, themes, device.overrides)];
               const change = (next: string) => {
-                if (next !== value) void patch({ overrides: { [key]: next === "" ? null : key === "dim" ? Number(next) : next } as DeviceOverridesPatch });
+                if (next !== value) void patch({ overrides: { [key]: overrideFromForm(key, next) } });
               };
               return key === "themeId" || key === "timeZone" || key === "dim" ? (
                 <label key={key} className={`select-field${v === undefined ? "" : " is-set"}`} data-field={key}>

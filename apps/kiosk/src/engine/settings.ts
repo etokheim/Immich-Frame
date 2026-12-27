@@ -118,11 +118,11 @@ export class SettingsHost {
       const a = b.dataset.a;
       if (a === "back") return void this.close();
       if (this.d.state().readOnly) return;
-      if (a === "reset") return this.d.onChange({ themeId: null, appearance: null, evening: null, dim: null, tempo: null, motion: null, timeZone: null });
+      if (a === "reset") return this.d.onChange({ themeId: null, appearance: null, evening: null, dim: null, tempo: null, motion: null, livePhotos: null, timeZone: null });
       if (a === "set") {
         const key = b.dataset.key as keyof DeviceOverrides;
         const raw = b.dataset.v ?? "";
-        const value = raw === "" ? null : key === "dim" ? Number(raw) : raw;
+        const value = raw === "" ? null : key === "dim" ? Number(raw) : key === "livePhotos" ? raw === "true" : raw;
         this.d.onChange({ [key]: value } as DeviceOverridesPatch);
       }
     });
@@ -250,6 +250,12 @@ export class SettingsHost {
       options: MOTIONS.map((v) => ({ value: v, label: t(`settings.motion.${v}` as MessageKey) })),
       fmt: (v: MotionLevel) => t(`settings.motion.${v}` as MessageKey),
     }, o, def.motion, null));
+    const onOff = (v: boolean) => t(v ? "settings.livePhotos.on" : "settings.livePhotos.off");
+    rows.push(this.rowHtml<"livePhotos">({
+      key: "livePhotos", label: "settings.livePhotos", hint: "settings.livePhotosHint",
+      options: [true, false].map((v) => ({ value: v, label: onOff(v) })),
+      fmt: onOff,
+    }, o, def.livePhotos ?? false, (o.motion ?? def.motion) === "ingen" && (o.livePhotos ?? def.livePhotos) ? t("settings.livePhotosStill") : null));
     rows.push(this.zoneHtml(o, def.timeZone));
     this.rows.innerHTML = rows.join("");
     for (const b of this.el.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(".k-set-opt, .k-set-zone, .k-set-reset")) b.disabled = st.readOnly;

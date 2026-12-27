@@ -255,6 +255,9 @@ async function serve(event, url, token, part) {
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== ORIGIN) return;
+  // Live photo clips (decision 0022) stay with the browser: it asks for byte ranges, which a cached or
+  // re-issued response would break, and offline the still is enough.
+  if (request.destination === 'video' || request.headers.has('range')) return;
   if (request.mode === 'navigate') {
     const token = display(url.pathname);
     if (token && url.searchParams.get('preview') !== '1') event.respondWith(serve(event,url,token,'shell'));

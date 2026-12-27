@@ -24,6 +24,15 @@ export const PERMISSIONS = ['user.read', 'album.read', 'asset.read', 'asset.view
 const user = (id: string, name: string): S['UserResponseDto'] => ({ id, name, email: `${id}@example.invalid`, profileImagePath: '', avatarColor: 'primary', profileChangedAt: fixed });
 const marit = user(MARIT, 'Marit'), frame = user(FRAME_USER, 'Bileteramme');
 const users = new Map([[MARIT, marit], [FRAME_USER, frame], [OLA, user(OLA, 'Ola')], [KARI, user(KARI, 'Kari')]]);
+/**
+ * Live photos: a landscape and a portrait clip that Immich has converted (H.264 + AAC in MP4), and one it has not, for
+ * which it serves the original (HEVC in QuickTime). See make-clips.sh.
+ */
+export const LIVE_LANDSCAPE = assetId(7), LIVE_PORTRAIT = assetId(6), LIVE_UNCONVERTED = assetId(38);
+export const videoId = (still: string) => still.replace(/^0{8}/, '00000001');
+const clips = new Map([
+  {still: LIVE_LANDSCAPE, file: 'landscape.mp4'}, {still: LIVE_PORTRAIT, file: 'portrait.mp4'}, {still: LIVE_UNCONVERTED, file: 'original.mov'},
+].map(({still, file}) => [videoId(still), {still, type: file.endsWith('.mp4') ? 'video/mp4' : 'video/quicktime', bytes: readFileSync(new URL(`../clips/${file}`, import.meta.url))}]));
 const jpg = promisify(readFile);
 const indices = (start: number, end: number) => Array.from({length:end-start},(_,i) => start+i);
 const december = indices(8,14), may = indices(14,20), trip = indices(20,28), vintage = indices(28,34);
@@ -51,6 +60,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     const {taken, city, latitude, longitude} = seedMetadata(i,f.taken);
     return [assetId(i), {
       id: assetId(i), type: 'IMAGE', thumbhash: null, localDateTime: taken + '.000Z', duration: null,
+      livePhotoVideoId: clips.has(videoId(assetId(i))) ? videoId(assetId(i)) : null,
       hasMetadata: true, width: f.width, height: f.height, createdAt: fixed, ownerId: MARIT,
       originalPath: `upload/${basename(f.src)}`, originalFileName: basename(f.src), originalMimeType: 'image/jpeg',
       fileCreatedAt: taken + '.000Z', fileModifiedAt: fixed, updatedAt: fixed, isFavorite: false, isArchived: false,
@@ -77,7 +87,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
   reset();
   const dto = (album: Album): S['AlbumResponseDto'] => ({ id: album.id, albumName: album.name, description: album.description ?? '', createdAt: fixed, updatedAt: album.updatedAt ?? fixed,
     albumThumbnailAssetId: album.assets.values().next().value ?? null, shared: album.shared, albumUsers: [{user: marit, role: 'owner'}, ...(album.shared ? [{user: frame, role: 'viewer' as const}] : [])],
-    hasSharedLink: false, assetCount: album.assets.size, isActivityEnabled: album.enabled });
+    hasSharedLink: false, assetCount: album.assets.size, isActivityEnabled: album.enabled, isPinned: false });
   const member = (a: Album, id: string) => id === MARIT || ((id === FRAME_USER || id === OLA || id === KARI) && a.shared);
   const visible = (id: string, who: Identity) => who.id === MARIT || [...albums.values()].some(a => member(a, who.id) && a.assets.has(id));
   const strip = ({albumId: _, ...row}: Activity): S['ActivityResponseDto'] => row;
@@ -99,7 +109,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     c.set('who', who); await next();
   };
   const who = (c: import('hono').Context): Identity => c.get('who');
-  app.get('/api/server/version', c => c.json({major: 3, minor: 4, patch: 2, prerelease: null, featureLevel: 2} satisfies S['ServerVersionResponseDto']));
+  app.get('/api/server/version', c => c.json({major: 4, minor: 0, patch: 1, prerelease: null, featureLevel: 5} satisfies S['ServerVersionResponseDto']));
   app.get('/api/users/me', auth('user.read'), c => c.json({ ...users.get(who(c).id)!, clusterGroupId: uuid(6), storageLabel: null, shouldChangePassword: false,
     isAdmin: false, createdAt: fixed, deletedAt: null, updatedAt: fixed, oauthId: '', quotaSizeInBytes: null, quotaUsageInBytes: 0, status: 'active', license: null } satisfies S['UserAdminResponseDto']));
   app.get('/api/users/:id', auth('user.read'), c => { const u = users.get(c.req.param('id')!); return u ? c.json(u) : c.json({message: 'User not found'}, 404); });
@@ -115,7 +125,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     if (b.albumIds?.some(id => { const a = albums.get(id); return !a || !member(a, who(c).id); })) return c.json({message: 'Album not found'}, 404);
     const all = [...photos.values()].filter(x => (!b.type || x.type === b.type) && (b.albumIds ? b.albumIds.some(id => albums.get(id)?.assets.has(x.id)) : x.ownerId === who(c).id));
     const items = all.slice((page - 1) * size, page * size).map(({exifInfo, people, ...x}) => ({...x, ...(b.withExif ? {exifInfo} : {}), ...(b.withPeople ? {people: x.ownerId === who(c).id ? people : []} : {})}));
-    return c.json({albums: {total: 0, count: 0, items: [], facets: []}, assets: {total: all.length, count: items.length, items, facets: [], nextPage: page * size < all.length ? String(page + 1) : null, nextCursor: null}} satisfies S['SearchResponseDto']);
+    return c.json({assets: {count: items.length, items, nextPage: page * size < all.length ? String(page + 1) : null, nextCursor: null}} satisfies S['SearchResponseDto']);
   });
   app.get('/api/assets/:id', auth('asset.read'), c => {
     const id = c.req.param('id')!, x = photos.get(id);
@@ -128,6 +138,16 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     // `thumbnail` would be a ≈250 px WebP on a real server; the fake serves the same fixture JPEG
     if (c.req.query('size') !== 'preview' && c.req.query('size') !== 'thumbnail') return c.json({message: 'Only preview and thumbnail are supported'}, 400);
     return c.body(await jpg(new URL(`photos/${x.originalFileName}`, assetsDir)), 200, {'Content-Type': 'image/jpeg'});
+  });
+  // The hidden motion clip of a live photo, with byte ranges, for whoever may see the still.
+  app.get('/api/assets/:id/video/playback', auth('asset.view'), c => {
+    const clip = clips.get(c.req.param('id')!);
+    if (!clip || !visible(clip.still, who(c))) return c.json({message: 'Not Found', statusCode: 404, error: 'Not Found'}, 404);
+    const size = clip.bytes.length, m = /^bytes=(\d+)-(\d*)$/.exec(c.req.header('Range') ?? '');
+    const start = Number(m?.[1] ?? 0), end = Math.min(m?.[2] ? Number(m[2]) : size - 1, size - 1);
+    if (start > end) return c.body(null, 416, {'Content-Range': `bytes */${size}`});
+    return c.body(new Uint8Array(clip.bytes.subarray(start, end + 1)), m ? 206 : 200, {'Content-Type': clip.type, 'Accept-Ranges': 'bytes', 'ETag': `W/"${size.toString(16)}"`,
+      'Content-Length': String(end - start + 1), ...(m ? {'Content-Range': `bytes ${start}-${end}/${size}`} : {})});
   });
   app.get('/api/activities', auth('activity.read'), c => {
     const q = c.req.query(), a = albums.get(q.albumId ?? '');

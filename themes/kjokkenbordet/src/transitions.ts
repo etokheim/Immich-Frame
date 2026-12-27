@@ -395,6 +395,7 @@ export function scheduleTurns(sc: KbScene, dwellMs: number, motion: "full" | "re
     }
     anims.push(leaf.animate([{ zIndex: 40 + k }, { zIndex: 40 + k }], { duration: D, delay, fill: "forwards" }));
     const main = anims[0]!;
+    sc.moves.push(main);
     main.finished.then(
       () => {
         leaf.style.transform = "rotateY(-180deg)";
@@ -440,6 +441,7 @@ export function scheduleStackTurn(sc: KbScene, dwellMs: number, motion: "full" |
     if (L) anims.push(L.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: D + 120, delay }));
     if (S) anims.push(S.animate([{ opacity: 1 }, { opacity: 0.3, offset: 0.3 }, { opacity: 0.3, offset: 0.7 }, { opacity: 1 }], { duration: D + 120, delay }));
   }
+  sc.moves.push(anims[0]!);
   anims[0]!.finished.then(
     () => {
       for (const x of anims) x.cancel();

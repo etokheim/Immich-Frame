@@ -27,14 +27,15 @@ export class ImmichClient {
   private busy = 0;
   private readonly waiting: (() => void)[] = [];
   constructor(private readonly base: string, private readonly key: string, private readonly concurrency = 4) {}
-  private async request<T>(path: string, consume: (r: Response) => Promise<T>, method = 'GET', body?: unknown, safe = method === 'GET'): Promise<T> {
+  private async request<T>(path: string, consume: (r: Response) => Promise<T>, method = 'GET', body?: unknown, safe = method === 'GET',
+    {timeout = 12_000, retries = 2, signal, headers}: {timeout?: number; retries?: number; signal?: AbortSignal; headers?: Record<string, string>} = {}): Promise<T> {
     if (this.busy >= this.concurrency) await new Promise<void>(resolve => this.waiting.push(resolve));
     else this.busy++;
     try {
       for (let n = 0; ; n++) {
         try {
-          const r = await fetch(`${this.base.replace(/\/+$/, '')}/api${path}`, {method, redirect: 'error', signal: AbortSignal.timeout(12_000),
-            headers: {'x-api-key': this.key, ...(body === undefined ? {} : {'Content-Type': 'application/json'})}, body: body === undefined ? undefined : JSON.stringify(body)});
+          const r = await fetch(`${this.base.replace(/\/+$/, '')}/api${path}`, {method, redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(timeout), ...(signal ? [signal] : [])]),
+            headers: {...headers, 'x-api-key': this.key, ...(body === undefined ? {} : {'Content-Type': 'application/json'})}, body: body === undefined ? undefined : JSON.stringify(body)});
           if (!r.ok) {
             let permissions: ImmichPermission[] = [], noObjectAccess = false;
             if (r.status === 403 || r.status === 400) {
@@ -53,7 +54,7 @@ export class ImmichClient {
           return await consume(r);
         } catch (e) {
           const error = e instanceof ImmichError ? e : new ImmichError(502, 'Could not read the Immich response');
-          if (!safe || n >= 2 || (error.status < 500 && error.status !== 429)) throw error;
+          if (!safe || signal?.aborted || n >= retries || (error.status < 500 && error.status !== 429)) throw error;
           await delay(200 * 2 ** n);
         }
       }
@@ -97,6 +98,13 @@ export class ImmichClient {
       return {bytes, mime};
     });
   }
+  /**
+   * A video as Immich plays it: its own encoded MP4 when it has made one, otherwise the original. Resolves at the headers;
+   * the caller passes the body on or cancels it. No retries: a clip that is late is simply skipped.
+   */
+  video(id: string, {range, signal}: {range?: string; signal?: AbortSignal} = {}) {
+    return this.request(`/assets/${encodeURIComponent(id)}/video/playback`, async r => r, 'GET', undefined, true, {timeout: 45_000, retries: 0, signal, headers: range ? {Range: range} : {}});
+  }
   activities(albumId: string, assetId?: string) {
     return this.json<Json200<'/activities','get'>>('/activities?' + new URLSearchParams({albumId, ...(assetId ? {assetId} : {})}));
   }
@@ -104,7 +112,7 @@ export class ImmichClient {
   deleteActivity(id: string) { return this.request(`/activities/${encodeURIComponent(id)}`, async () => undefined, 'DELETE'); }
   async validateKey() {
     const absent = randomUUID();
-    // v3.4.2 checks API-key scope before resource access. Use fresh nonexistent IDs for the
+    // Immich (checked on v3.4.2 and v4.0.1) checks API-key scope before resource access. Use fresh nonexistent IDs for the
     // mutating probes, so no likes, comments or other objects can be changed by validation.
     const deniedProbe = async (path: string, method = 'GET', body?: unknown) => {
       try { await this.request(path, async r => { await r.body?.cancel(); }, method, body); }
@@ -130,7 +138,7 @@ export class ImmichClient {
     if (missingPermissions.length) return {missingPermissions, me:null};
     if (other) throw other;
     const user = await me;
-    if (typeof user?.id !== 'string' || !user.id || typeof user.name !== 'string') throw new ImmichError(502,'Immich returned an invalid user');
-    return {missingPermissions, me:{id:user.id,name:user.name}};
+    if (typeof user?.id !== 'string' || !user.id || (user.name !== null && typeof user.name !== 'string')) throw new ImmichError(502,'Immich returned an invalid user');
+    return {missingPermissions, me:{id:user.id,name:user.name ?? ''}};
   }
 }

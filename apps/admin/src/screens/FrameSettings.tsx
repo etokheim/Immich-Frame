@@ -88,6 +88,8 @@ export function ThemeSection({ frame, themes, onFrame, onDraft }: { frame: Admin
       <div className="switches">
         <Switch label={t("theme.captions")} hint={t("theme.captionsHint")} checked={draft.captions} onChange={v => set("captions", v)} />
         <Switch label={t("theme.match")} hint={t("theme.matchHint")} checked={draft.matchContent} onChange={v => set("matchContent", v)} />
+        <Switch label={t("theme.livePhotos")} checked={draft.livePhotos ?? false} onChange={v => set("livePhotos", v)}
+          hint={<>{t("theme.livePhotosHint")}{draft.livePhotos && draft.motion === "ingen" && <> {t("theme.livePhotosStill")}</>}</>} />
       </div>
 
       {/* Appearance (light/dark variant) and evening (dimming) are separate (decision 0019). */}
