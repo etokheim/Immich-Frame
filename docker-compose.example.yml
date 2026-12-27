@@ -22,10 +22,6 @@ services:
       # OIDC_LINK_EXISTING: ${OIDC_LINK_EXISTING:-off}
       # OIDC_ADMIN_GROUPS: ${OIDC_ADMIN_GROUPS:-}
       # IMMICH_URL: ${IMMICH_URL}
-      # Disk limit for converted live photo clips (0 keeps none on disk):
-      # CLIP_CACHE_MB: ${CLIP_CACHE_MB:-512}
-    # If you limit memory, leave room for the server and one ffmpeg (live photos), see docs/deployment.md:
-    # mem_limit: 512m
     volumes:
       - frame-data:/data
 volumes:

@@ -5,7 +5,7 @@ import type { Chapter, FramePhoto, FrameSettings, KioskConfig, MotionLevel } fro
 import { DEFAULT_FRAME_SETTINGS, effectiveSettings, patchOverrides } from "@frame/shared";
 import type { SceneHandle, ThemeInstance } from "@frame/theme-api";
 import { Director, type PauseReason, type ThemeHost } from "../src/engine/director.js";
-import { FADE_OUT_MS, LiveHost, MARGIN_MS, needMs, SETTLE_MS, stillOf, type FocusLiveState } from "../src/engine/live.js";
+import { FADE_OUT_MS, LiveHost, MARGIN_MS, needMs, RETRY_FAILED_MS, SETTLE_MS, stillOf, type FocusLiveState } from "../src/engine/live.js";
 
 // ---------------------------------------------------------------- a small DOM: what live.ts touches, no more
 
@@ -256,7 +256,7 @@ describe("live photos on the wall", () => {
     expect(live.stats.finished).toEqual(["quick", "slow"]);
   });
 
-  it("remembers a failed clip for the session; others go on", async () => {
+  it("remembers a failed clip for some hours; others go on", async () => {
     const { live } = setup();
     broken.add("/m/bad");
     live.enter(scene({ bad: 500, good: 100 }));
@@ -266,6 +266,12 @@ describe("live photos on the wall", () => {
     live.enter(scene({ bad: 500 }));
     await run(8000);
     expect(videos).toHaveLength(made);
+    // Immich has converted it since
+    broken.clear();
+    vi.setSystemTime(Date.now() + RETRY_FAILED_MS);
+    live.enter(scene({ bad: 500 }));
+    await run(8000);
+    expect(live.stats.finished).toEqual(["bad", "good", "bad"]);
     expect(allReleased()).toBe(true);
   });
 

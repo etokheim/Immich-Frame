@@ -26,14 +26,16 @@ const START_MS = 200;
 const STALL_MS = 400;
 /** Length assumed before a clip's metadata is known: is it worth requesting now? */
 const ASSUMED_S = 2.5;
-/** Used when the file does not say (the server cuts clips at 5 s, decision 0022). */
+/** Used when the file does not say (live photo clips last about 3 s). */
 const UNKNOWN_S = 5;
 /** Look again for photos that were not ready or out of sight (placeholder still up, pan, page turn). */
 const RESCAN_MS = 1000;
-/** Another live photo is waiting: do not let a slow conversion of the largest one hold it up for long. */
+/** Another live photo is waiting: do not let a slow download of the largest one hold it up for long. */
 const WAIT_WITH_OTHERS_MS = 3000;
-/** The first request may take many seconds while the server converts; afterwards give up quietly. */
+/** A slow connection may take many seconds; afterwards give up quietly. */
 const WAIT_MAX_MS = 30000;
+/** A clip that failed is asked for again after this long: Immich may have converted it in the meantime. */
+export const RETRY_FAILED_MS = 6 * 3600_000;
 /** Share of a print that must be on the stage. */
 const VISIBLE_SHARE = 0.6;
 
@@ -348,8 +350,8 @@ export class LiveHost {
   private reasons: readonly PauseReason[] = [];
   private frozen = false;
   private was = { enabled: false, motion: "full" as MotionLevel };
-  /** Clips that failed: not asked for again in this session (bounded; the kiosk runs for weeks). */
-  private failed = new LRU<string, true>(500);
+  /** Clips that failed, and when (bounded; the kiosk runs for weeks). */
+  private failed = new LRU<string, number>(500);
   private lengths = new LRU<string, number>(300);
   /** For the harness and tests: every created clip must end up released. */
   readonly stats = { created: 0, /** Clips that came to their own end (played or failed). */ finished: [] as string[] };
@@ -454,8 +456,13 @@ export class LiveHost {
     this.timer = this.wait = this.limit = null;
   }
 
+  private hasFailed(src: string): boolean {
+    const at = this.failed.peek(src);
+    return at !== undefined && Date.now() - at < RETRY_FAILED_MS;
+  }
+
   private playable(p: FramePhoto): boolean {
-    return !!p.motion?.src && !this.wall?.seen.has(p.id) && !this.failed.has(p.motion.src);
+    return !!p.motion?.src && !this.wall?.seen.has(p.id) && !this.hasFailed(p.motion.src);
   }
 
   /** Live photos on show that have not had their turn, largest first. */
@@ -518,7 +525,7 @@ export class LiveHost {
       },
       failed: (c) => {
         // an outage says nothing about the clip
-        if (this.d.online()) this.failed.set(c.src, true);
+        if (this.d.online()) this.failed.set(c.src, Date.now());
       },
       done: (c) => {
         if (c === this.ahead) this.ahead = null;
@@ -616,7 +623,7 @@ export class LiveHost {
   // ---------------------------------------------------------------- focus mode
   /** Whether focus mode offers the clip of this photo. */
   private offered(p: FramePhoto): boolean {
-    return this.d.enabled() && !!p.motion?.src && !this.failed.has(p.motion.src);
+    return this.d.enabled() && !!p.motion?.src && !this.hasFailed(p.motion.src);
   }
 
   /** Focus mode opens on `photo`: fetch the clip while the print flies in. */

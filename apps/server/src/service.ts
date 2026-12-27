@@ -3,7 +3,6 @@ import type { components } from '@frame/immich-types';
 import type { Birthday, FrameActivity, FrameEvent, FrameNotification, FramePhoto, FrameStatusReport, NotificationList, OverviewPhoto, ProgrammePage, RecentPage, TimelinePage } from '@frame/shared';
 import type { CollectionAlbum } from './collections.js';
 import { PreviewCache } from './cache.js';
-import { ClipService } from './clips.js';
 import { isNew, localClock } from './collections.js';
 import { decrypt, token } from './crypto.js';
 import { Store, albumIncluded, included, settingsOf } from './db.js';
@@ -58,7 +57,6 @@ export class ApiError extends Error {
 export class FrameService {
   readonly store: Store;
   readonly cache: PreviewCache;
-  readonly clips: ClipService;
   readonly buildId: string;
   private readonly clients = new Map<string, {fingerprint: string; client: ImmichClient}>();
   private readonly syncs = new Map<string, Promise<{assets: number; added: number}>>();
@@ -71,7 +69,6 @@ export class FrameService {
     this.store = new Store(config.dataDir);
     migrateLegacyKeys(this.store, config.secret, now());
     this.cache = new PreviewCache(join(config.dataDir, 'cache'), config.cacheBytes);
-    this.clips = new ClipService({dir: join(config.dataDir, 'clips'), maxBytes: config.clipCacheBytes, ffmpeg: config.ffmpegPath, now});
     this.buildId = config.buildId ?? buildId ?? token().slice(0, 16);
   }
   client(f: Frame) {
@@ -123,14 +120,12 @@ export class FrameService {
     this.timers.push(setInterval(sync, this.config.syncMs), setInterval(poll, this.config.pollMs));
     for (const timer of this.timers) timer.unref();
     sync(); poll();
-    void this.clips.available(); // tells the operator at startup, not at the first live photo
   }
   async close() {
     for (const timer of this.timers.splice(0)) clearInterval(timer);
     for (const timer of this.soon.values()) clearTimeout(timer);
     this.soon.clear();
     for (const id of [...this.listeners.keys()]) this.disconnect(id);
-    await this.clips.close();
     await Promise.allSettled([...this.syncs.values(), ...this.polls.values()]);
     this.store.db.close();
   }

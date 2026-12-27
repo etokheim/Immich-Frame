@@ -2,7 +2,7 @@
 
 The image builds all npm workspaces and runs the bundled Hono server as the unprivileged `node`
 user on Node 24 LTS. The server serves the kiosk and admin SPA from the same origin. Use a single
-replica and keep `/data` on a persistent local volume (SQLite WAL, the preview cache and the live photo clips).
+replica and keep `/data` on a persistent local volume (SQLite WAL and the preview cache).
 
 ```sh
 # Save this value securely; reuse it on every restart and restore.
@@ -25,7 +25,7 @@ and `/api/f/…` token path segments and OIDC callback query parameters from acc
 
 `GET /api/health` is the unauthenticated container health check. Back up the SQLite database using a
 consistent snapshot or stop the container before copying the data volume. The keys encrypted in the
-DB depend on `APP_SECRET`; back up that secret separately. The image and clip caches (`cache/`, `clips/`) can be rebuilt. For bind
+DB depend on `APP_SECRET`; back up that secret separately. The image cache can be rebuilt. For bind
 mounts, make the data directory writable only by the container's `node` user (UID/GID 1000 in this image).
 Restrict access to an empty instance until the first administrator is registered, especially with local
 onboarding or permissive SSO policies.
@@ -46,8 +46,6 @@ onboarding or permissive SSO policies.
 | `SYNC_MINUTES` | `5`; automatic sync interval per configured frame |
 | `ACTIVITY_POLL_MS` | `60000`; Immich activity poll interval per frame |
 | `IMAGE_CACHE_MB` | `512`; on-disk preview cache limit |
-| `CLIP_CACHE_MB` | `512`; on-disk limit for converted live photo clips, separate from `IMAGE_CACHE_MB`. `0` keeps none on disk (clips are converted again for each showing) and removes existing ones at startup |
-| `FFMPEG_PATH` | `ffmpeg` (found on `PATH`; included in the image). Without a working ffmpeg live photos are shown as stills. Use ffmpeg 8 or newer: older versions work but show HDR clips with dull colours |
 | `VINTAGE_BEFORE_YEAR` | `2000`; photos taken before this year are eligible for vintage chapters |
 | `ADMIN_DIST`, `KIOSK_DIST` | `apps/admin/dist` and `apps/kiosk/dist`; overrides for custom build locations |
 | `BUILD_ID` | Optional immutable build identifier; generated per process when unset |
@@ -68,32 +66,11 @@ onboarding or permissive SSO policies.
 Boolean flags accept `true`/`false` or `1`/`0`. Set environment values on the service, not only in
 Compose's interpolation environment; uncomment the OIDC variables in the example as needed.
 
-## Live photos: memory, disk and licence
+## Live photos
 
-The server converts the motion clips of live photos with ffmpeg ([decision 0022](decisions/0022-live-photos.md)), one at a
-time, on first showing.
-
-- **Memory:** ffmpeg is a second process in the same container. Peak resident memory measured on x86-64 with 3 s, 30 fps
-  HEVC clips and the image's ffmpeg 9.1 (Ubuntu's 8.0.1 in parentheses):
-
-  | Clip | Peak |
-  |---|---|
-  | 1440×1080, 8-bit | 138 MiB (161) |
-  | 1440×1080, 10-bit | 153 MiB (178) |
-  | 1920×1440, 10-bit (the largest accepted) | 179 MiB (203) |
-
-  The idle server itself used about 95 MiB with an empty database, and grows with the library. **Set a container memory
-  limit of at least 512 MiB;** 320 MiB leaves little or no margin. On Kubernetes with cgroup v2, running out can
-  restart the whole container rather than only stop ffmpeg.
-- **CPU:** about 3 CPU seconds per clip on the development machine, at low priority. Each clip is converted once
-  while it stays in the cache.
-- **Disk:** `CLIP_CACHE_MB` on top of `IMAGE_CACHE_MB`. The bit rate is capped at 4 Mbit/s, so a clip is at most about
-  3.5 MB. Conversion needs up to about 70 MB more for temporary files, also under `DATA_DIR`.
-- **Licence:** the image copies the `ffmpeg` binary from
-  [`mwader/static-ffmpeg:9.1-1`](https://github.com/wader/static-ffmpeg), pinned by digest. It is built with
-  `--enable-gpl --enable-version3` (x264, x265), so that binary is under the **GPL v3 or later**. The server runs it as a
-  separate program. Whoever distributes the image must meet the GPL's terms for ffmpeg, such as offering its source.
-  H.264 and HEVC may also be covered by patents in some countries.
+Live photos move only when Immich has converted their clips ([decision 0022](decisions/0022-live-photos.md)). If they stay
+still, see «Live photos» in [immich-api](immich-api.md#live-photos): Immich v4.0.1 does not convert new ones by itself
+when its storage template is on. The frame needs no extra memory, disk or packages for them.
 
 ## OIDC
 

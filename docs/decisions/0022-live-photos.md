@@ -11,13 +11,15 @@ settles on the still.
   complete picture. The clip never changes the dwell. It pauses with the slideshow.
 - **Motion «ingen»** never autoplays (fan-quiet walls). The live mark in focus mode plays it on a tap.
 - **Focus mode** plays the clip once when the photo opens (not under «ingen») and offers a button to replay.
-- **Sound.** None, by construction: the server removes the audio track.
-- **The server converts every clip** with ffmpeg to H.264 MP4 (yuv420p, short side ≤ 720 px, no audio, first
-  5 s) and keeps the result in a bounded disk cache of its own. Without ffmpeg, or when a clip cannot be
-  converted, the endpoint answers 503 and the still stays.
+- **Sound.** Never played: the display mutes every clip. Immich's MP4 may contain an audio track.
+- **Immich owns the conversion.** The server passes on `/assets/{id}/video/playback` only when it is Immich's own
+  encoded MP4. If Immich has not converted a clip it offers the original, the endpoint answers 503, and the still
+  stays. The display asks again after some hours. We neither convert nor cache clips.
+  Originals are never passed on, as for photos (they carry the place). So clips recorded as H.264 in QuickTime, which
+  Immich sees no need to convert, stay still too.
 - **Kino** draws photos in WebGL; it plays clips in focus mode only, for now.
 
-**Why convert ourselves.** iPhone clips are HEVC in QuickTime, which Firefox on the wall Surfaces does not
-play. Immich (v4.0.1) serves the original from `/assets/{id}/video/playback` unless it has an encoded version,
-and in practice it had converted almost none of the hidden motion clips in the library we checked. Depending
-on it would make the feature work by luck. A uniform small clip also bounds decoding on the Surface Pro 2.
+**Why.** iPhone clips are HEVC in QuickTime, which Firefox on the wall Surfaces is not expected to play, so a
+converted clip is needed. Immich already makes one (H.264, 720p by default) with its own queue, settings and storage;
+doing it again here cost an ffmpeg in the image, more memory and a second cache. The price is that a clip Immich has
+not converted does not move. See [immich-api](../immich-api.md) for when that happens and how to fix it in Immich.

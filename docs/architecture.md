@@ -3,7 +3,7 @@
 ```
  Family members ──share albums──▶ Immich ◀──x-api-key (frame user)── server (Hono + SQLite)
                                                                        │  sync worker / collections / scheduler
-                                                                       │  image proxy + disk cache, live photo clips (ffmpeg)
+                                                                       │  image proxy + disk cache
                                                                        │  activity proxy + live poller
  HA dashboard ─ iframe ─▶ kiosk  /f/{token}  ◀── JSON + SSE ───────────┤
  Admin browser ──────────▶ admin /           ◀── JSON (session cookie) ┘
@@ -12,7 +12,7 @@
 
 ## Server (`apps/server`)
 - **Config:** env vars (`APP_URL`, `APP_SECRET`, `DATA_DIR`, `IMMICH_URL` default, `AUTH_MODE`, `OIDC_*`,
-  `FRAME_ANCESTORS`, `IMAGE_CACHE_MB`, `CLIP_CACHE_MB`, `FFMPEG_PATH`, `ACTIVITY_POLL_MS`). `IMMICH_ALBUM_IDS` optionally limits the
+  `FRAME_ANCESTORS`, `IMAGE_CACHE_MB`, `ACTIVITY_POLL_MS`). `IMMICH_ALBUM_IDS` optionally limits the
   server to a comma-separated list of album UUIDs, used to isolate the live test fixture. See
   [deployment](deployment.md) for the complete env reference.
 - **DB** (`node:sqlite`, WAL, migrations in code, `PRAGMA user_version` = migration count; 13 so far):
@@ -53,20 +53,10 @@
   `?size=thumb` streams Immich `thumbnail` (≈250 px) for overview grids. Never originals. It refuses
   assets outside the frame's set and keeps an on-disk LRU cache. Headers: `Cache-Control: private,
   max-age=86400`, `ETag` = thumbhash (prefixed for thumbnails).
-- **Live photo clips** ([decision 0022](decisions/0022-live-photos.md); `clips.ts`, `motion.ts`):
+- **Live photo clips** ([decision 0022](decisions/0022-live-photos.md); `motion.ts`):
   `GET /api/f/{token}/photo/{assetId}/motion` has the photo route's authorisation and takes the video id from the
-  stored still (`livePhotoVideoId`), never from the client.
-  - On a cache miss the original is streamed to a temp file (≤ 64 MiB, 45 s) and converted by ffmpeg (60 s, then
-    killed) to H.264 MP4: short side ≤ 720 px, ≤ 30 fps, first 5 s, no audio, no metadata, rotation applied, HDR
-    mapped to BT.709 (ffmpeg 8+). Frames over 3 megapixels are refused to bound memory.
-  - One conversion at a time, at most eight waiting; simultaneous requests for a clip share one. A client that leaves
-    does not stop it: the clip is then ready for the next scene.
-  - Clips live in `DATA_DIR/clips`, an LRU cache of its own (`CLIP_CACHE_MB`), keyed like previews plus the video id
-    and `CLIP_VERSION` (raise it when the ffmpeg arguments change). With `0` nothing stays on disk and the last few
-    clips are held in memory for two minutes. Temp files are in `clips/tmp`, emptied at startup.
-  - As with previews, hiding a photo or deleting a frame refuses access at once but leaves the cached file to age out.
-  - A clip that cannot be converted (or is missing or too big) is not tried again for 10 minutes, one that could not
-    be fetched for 1 minute. A missing ffmpeg is logged once and remembered until restart.
+  stored still (`livePhotoVideoId`), never from the client. It streams Immich's encoded MP4, byte ranges included, and
+  keeps nothing. When Immich offers anything but `video/mp4` (the unconverted original), the answer is 503.
 - **Activity:** proxies list/create/delete as the frame user, choosing an album that contains the asset
   and has activity enabled. A **live poller** (per frame, `ACTIVITY_POLL_MS`, default 60 s) diffs album
   activity and pushes new likes and comments by others to kiosks over SSE. It also records them as
@@ -89,7 +79,7 @@ All are under `/api/f/{token}`. A wrong token returns 404 `{error:"unknown_frame
 | `PUT /devices/{deviceId}` | `UpdateDeviceRequest` (`name?`, `overrides?`) | `KioskDevice`; SSE `device` event to the frame's displays; 403 in preview |
 | `GET /programme` | `?after={chapterId}&count={n≤10}` | `ProgrammePage` |
 | `GET /photo/{assetId}` | – | JPEG/WebP preview (asset must be in the frame's set) |
-| `GET`/`HEAD /photo/{assetId}/motion` | optional `Range` (one byte range), `If-None-Match`, `If-Range` | `video/mp4` 200/206 (304, 416); 404 `unknown_asset` or `no_motion`; 503 `motion_unavailable` (no ffmpeg, broken clip, queue full, Immich down): keep the still; 429 after 240/min per frame |
+| `GET`/`HEAD /photo/{assetId}/motion` | optional `Range` (one byte range; ignored with `If-Range`) | `video/mp4` 200/206 (416); 404 `unknown_asset` or `no_motion`; 503 `motion_unavailable` (not converted by Immich, or Immich down): keep the still; 429 after 240/min per frame |
 | `GET /activity` | `?assetId=` | `PhotoActivity` |
 | `POST /activity` | `CreateActivityRequest` | `FrameActivity` |
 | `DELETE /activity/{id}` | – | 204 (only `isMine`) |
@@ -117,8 +107,8 @@ from the local library cache and the `likes` mirror (migration 11); they never c
 display `/control` route (pause is per display, [decision 0012](decisions/0012-slideshow-navigation.md));
 an old kiosk posting to it gets 404 and keeps its local pause.
 
-`FramePhoto.motion` is `{src}` for a live photo and `null` otherwise, whatever the `livePhotos` setting says. The first
-request for a clip can take seconds. The CSP of the kiosk pages allows `media-src 'self'`; other pages allow no media.
+`FramePhoto.motion` is `{src}` for a live photo and `null` otherwise, whatever the `livePhotos` setting says.
+The CSP of the kiosk pages allows `media-src 'self'`; other pages allow no media.
 
 The kiosk page itself is `GET /f/{token}`. The server serves `apps/kiosk/dist/index.html` for any token
 and the kiosk resolves the token client-side. Static assets are served from `/kiosk/assets/*`.
@@ -276,9 +266,8 @@ On a fully set-up frame the Immich, Album and Home Assistant sections start fold
 ## Testing
 - Unit tests (Vitest): collections, scheduler, pagination, crypto, auth.
 - Integration: the server against `tools/fake-immich`, which behaves per `docs/immich-api.md`.
-  It has three live photos: `LIVE_LANDSCAPE`, `LIVE_PORTRAIT` (stored sideways, with a rotation matrix) and
-  `LIVE_CORRUPT` (cut short, so conversion fails). Their iPhone-like clips are in `tools/fake-immich/clips`; regenerate
-  them with `make-clips.sh`. Conversion tests need `ffmpeg` and `ffprobe`, and are skipped with a message without them.
+  It has three live photos: `LIVE_LANDSCAPE` and `LIVE_PORTRAIT`, converted by Immich, and `LIVE_UNCONVERTED`, for which it
+  serves the HEVC original. The clips are in `tools/fake-immich/clips`; regenerate them with `make-clips.sh`.
 - E2E (Playwright): `npm run e2e` runs the kiosk suite (boot at 1480×1040 and 560×560, like/comment
   round-trips, an SSE activity toast, a newly synced chapter, swipe next/prev, the control bar, pause staying
   on its own display (two pages, reloads), the notification badge, the overview and marking notifications seen,

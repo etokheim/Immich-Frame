@@ -24,8 +24,17 @@ When you verify something, update this file.
   separate, hidden asset.
 - ✅4 `GET /api/assets/{livePhotoVideoId}/video/playback` (perm `asset.view`) works with the frame's viewer key, supports
   `Range`, and answers `Content-Type: video/quicktime`. An unknown id gives **404** (the thumbnail route gave 400 on v3.4.2).
-- ✅4 It usually serves the **original**: HEVC (`yuvj420p`, some `yuv420p10le`) in MOV with AAC audio, often with the
-  `moov` atom at the end and a rotation matrix. Immich serves an encoded version only if it has made one.
+- ✅4 It serves Immich's **encoded video** when there is one (`video/mp4`: H.264, short side 720 by default, AAC audio,
+  metadata stripped, weak `ETag`), otherwise the **original** (`video/quicktime`, HEVC from an iPhone). Nothing is converted
+  on the fly. Immich's own web app uses the same URL, so an unconverted clip plays only in browsers that decode HEVC.
+- Immich is meant to convert the hidden clip after upload, but **does not when the storage template is on** and the app
+  uploads the clip as hidden: `StorageTemplateMigrationSingle` fails for hidden assets, so the thumbnail and encoding jobs
+  never follow. Upstream [#32282](https://github.com/immich-app/immich/issues/32282), open on 2026-12-27; read in the
+  v4.0.1 source, and seen in a real library.
+- ✅4 The owner can convert single clips: `POST /api/assets/jobs {name: "transcode-video", assetIds: [videoId]}`, 204, done
+  within 5 s for a 3 s clip. An administrator can run Jobs → Transcode videos → **Missing**, which includes hidden clips
+  (📄4 `streamForVideoConversion`). Clips without rows in `asset_video` (metadata read by an older Immich) fail silently
+  there: run Extract metadata for them first.
 
 ## Albums
 - ✅ `GET /api/albums` (perm `album.read`) takes query params `isOwned`, `isShared`, `assetId`, `name`, `id`.

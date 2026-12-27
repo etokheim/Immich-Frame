@@ -25,17 +25,14 @@ const user = (id: string, name: string): S['UserResponseDto'] => ({ id, name, em
 const marit = user(MARIT, 'Marit'), frame = user(FRAME_USER, 'Bileteramme');
 const users = new Map([[MARIT, marit], [FRAME_USER, frame], [OLA, user(OLA, 'Ola')], [KARI, user(KARI, 'Kari')]]);
 /**
- * Live photos: a landscape clip, a portrait one stored sideways with a rotation matrix (both HEVC + AAC in MOV with the
- * moov atom last, see make-clips.sh), and a broken one (the landscape clip cut in half, so it has no moov atom).
+ * Live photos: a landscape and a portrait clip that Immich has converted (H.264 + AAC in MP4), and one it has not, for
+ * which it serves the original (HEVC in QuickTime). See make-clips.sh.
  */
-export const LIVE_LANDSCAPE = assetId(7), LIVE_PORTRAIT = assetId(6), LIVE_CORRUPT = assetId(38);
+export const LIVE_LANDSCAPE = assetId(7), LIVE_PORTRAIT = assetId(6), LIVE_UNCONVERTED = assetId(38);
 export const videoId = (still: string) => still.replace(/^0{8}/, '00000001');
-const clipFile = (name: string) => readFileSync(new URL(`../clips/${name}`, import.meta.url));
-const landscapeClip = clipFile('landscape.mov');
 const clips = new Map([
-  {still: LIVE_LANDSCAPE, bytes: landscapeClip}, {still: LIVE_PORTRAIT, bytes: clipFile('portrait.mov')},
-  {still: LIVE_CORRUPT, bytes: landscapeClip.subarray(0, landscapeClip.length >> 1)},
-].map(clip => [videoId(clip.still), clip]));
+  {still: LIVE_LANDSCAPE, file: 'landscape.mp4'}, {still: LIVE_PORTRAIT, file: 'portrait.mp4'}, {still: LIVE_UNCONVERTED, file: 'original.mov'},
+].map(({still, file}) => [videoId(still), {still, type: file.endsWith('.mp4') ? 'video/mp4' : 'video/quicktime', bytes: readFileSync(new URL(`../clips/${file}`, import.meta.url))}]));
 const jpg = promisify(readFile);
 const indices = (start: number, end: number) => Array.from({length:end-start},(_,i) => start+i);
 const december = indices(8,14), may = indices(14,20), trip = indices(20,28), vintage = indices(28,34);
@@ -142,14 +139,14 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     if (c.req.query('size') !== 'preview' && c.req.query('size') !== 'thumbnail') return c.json({message: 'Only preview and thumbnail are supported'}, 400);
     return c.body(await jpg(new URL(`photos/${x.originalFileName}`, assetsDir)), 200, {'Content-Type': 'image/jpeg'});
   });
-  // The hidden motion clip of a live photo: the original file, with byte ranges, for whoever may see the still.
+  // The hidden motion clip of a live photo, with byte ranges, for whoever may see the still.
   app.get('/api/assets/:id/video/playback', auth('asset.view'), c => {
     const clip = clips.get(c.req.param('id')!);
     if (!clip || !visible(clip.still, who(c))) return c.json({message: 'Not Found', statusCode: 404, error: 'Not Found'}, 404);
     const size = clip.bytes.length, m = /^bytes=(\d+)-(\d*)$/.exec(c.req.header('Range') ?? '');
     const start = Number(m?.[1] ?? 0), end = Math.min(m?.[2] ? Number(m[2]) : size - 1, size - 1);
     if (start > end) return c.body(null, 416, {'Content-Range': `bytes */${size}`});
-    return c.body(new Uint8Array(clip.bytes.subarray(start, end + 1)), m ? 206 : 200, {'Content-Type': 'video/quicktime', 'Accept-Ranges': 'bytes',
+    return c.body(new Uint8Array(clip.bytes.subarray(start, end + 1)), m ? 206 : 200, {'Content-Type': clip.type, 'Accept-Ranges': 'bytes', 'ETag': `W/"${size.toString(16)}"`,
       'Content-Length': String(end - start + 1), ...(m ? {'Content-Range': `bytes ${start}-${end}/${size}`} : {})});
   });
   app.get('/api/activities', auth('activity.read'), c => {
