@@ -24,6 +24,8 @@ const envSchema = z.object({
   OIDC_ALLOWED_EMAILS: csv, OIDC_ALLOWED_GROUPS: csv, OIDC_ADMIN_GROUPS: csv,
   FRAME_ANCESTORS: z.string().optional(), HA_ORIGIN: origin.optional(),
   IMAGE_CACHE_MB: z.coerce.number().finite().min(0).default(512), SYNC_MINUTES: z.coerce.number().min(0.1).max(1440).default(5),
+  // Live photo clips (decision 0022): converted clips on disk, and the ffmpeg that makes them.
+  CLIP_CACHE_MB: z.coerce.number().finite().min(0).default(512), FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
   VINTAGE_BEFORE_YEAR: z.coerce.number().int().min(1).max(9999).default(DEFAULT_VINTAGE_YEAR),
   ACTIVITY_POLL_MS: z.coerce.number().int().min(100).max(2_147_483_647).default(60_000),
   PORT: z.coerce.number().int().min(0).max(65535).default(3000), HOST: z.string().default('127.0.0.1'),
@@ -49,7 +51,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env) {
   return { appUrl: new URL(x.APP_URL).origin, secret: x.APP_SECRET ?? 'local-development-only-immich-frame-key', dataDir: resolve(x.DATA_DIR), immichUrl: x.IMMICH_URL,
     authMode:x.AUTH_MODE, breakGlass:x.AUTH_ALLOW_LOCAL_BREAK_GLASS, passwordLoginEnv:x.AUTH_PASSWORD_LOGIN, trustProxy:x.TRUST_PROXY, oidc, adminDist:resolve(x.ADMIN_DIST),
     ...(x.IMMICH_ALBUM_IDS ? {allowedAlbums: x.IMMICH_ALBUM_IDS} : {}),
-    ancestors: ancestors.join(' '), cacheBytes: Math.floor(x.IMAGE_CACHE_MB * 1024 ** 2), syncMs: x.SYNC_MINUTES * 60_000,
+    ancestors: ancestors.join(' '), cacheBytes: Math.floor(x.IMAGE_CACHE_MB * 1024 ** 2),
+    clipCacheBytes: Math.floor(x.CLIP_CACHE_MB * 1024 ** 2), ffmpegPath: x.FFMPEG_PATH, syncMs: x.SYNC_MINUTES * 60_000,
     pollMs: x.ACTIVITY_POLL_MS, vintageBeforeYear: x.VINTAGE_BEFORE_YEAR, heartbeatMs: 25_000, port: x.PORT, host: x.HOST, buildId: x.BUILD_ID, kioskDist: resolve(x.KIOSK_DIST) };
 }
 export type Config = ReturnType<typeof readConfig>;

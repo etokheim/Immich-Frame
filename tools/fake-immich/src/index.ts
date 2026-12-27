@@ -24,6 +24,18 @@ export const PERMISSIONS = ['user.read', 'album.read', 'asset.read', 'asset.view
 const user = (id: string, name: string): S['UserResponseDto'] => ({ id, name, email: `${id}@example.invalid`, profileImagePath: '', avatarColor: 'primary', profileChangedAt: fixed });
 const marit = user(MARIT, 'Marit'), frame = user(FRAME_USER, 'Bileteramme');
 const users = new Map([[MARIT, marit], [FRAME_USER, frame], [OLA, user(OLA, 'Ola')], [KARI, user(KARI, 'Kari')]]);
+/**
+ * Live photos: a landscape clip, a portrait one stored sideways with a rotation matrix (both HEVC + AAC in MOV with the
+ * moov atom last, see make-clips.sh), and a broken one (the landscape clip cut in half, so it has no moov atom).
+ */
+export const LIVE_LANDSCAPE = assetId(7), LIVE_PORTRAIT = assetId(6), LIVE_CORRUPT = assetId(38);
+export const videoId = (still: string) => still.replace(/^0{8}/, '00000001');
+const clipFile = (name: string) => readFileSync(new URL(`../clips/${name}`, import.meta.url));
+const landscapeClip = clipFile('landscape.mov');
+const clips = new Map([
+  {still: LIVE_LANDSCAPE, bytes: landscapeClip}, {still: LIVE_PORTRAIT, bytes: clipFile('portrait.mov')},
+  {still: LIVE_CORRUPT, bytes: landscapeClip.subarray(0, landscapeClip.length >> 1)},
+].map(clip => [videoId(clip.still), clip]));
 const jpg = promisify(readFile);
 const indices = (start: number, end: number) => Array.from({length:end-start},(_,i) => start+i);
 const december = indices(8,14), may = indices(14,20), trip = indices(20,28), vintage = indices(28,34);
@@ -51,6 +63,7 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     const {taken, city, latitude, longitude} = seedMetadata(i,f.taken);
     return [assetId(i), {
       id: assetId(i), type: 'IMAGE', thumbhash: null, localDateTime: taken + '.000Z', duration: null,
+      livePhotoVideoId: clips.has(videoId(assetId(i))) ? videoId(assetId(i)) : null,
       hasMetadata: true, width: f.width, height: f.height, createdAt: fixed, ownerId: MARIT,
       originalPath: `upload/${basename(f.src)}`, originalFileName: basename(f.src), originalMimeType: 'image/jpeg',
       fileCreatedAt: taken + '.000Z', fileModifiedAt: fixed, updatedAt: fixed, isFavorite: false, isArchived: false,
@@ -128,6 +141,16 @@ export function createFakeImmich(options: {admin?: boolean} = {}) {
     // `thumbnail` would be a ≈250 px WebP on a real server; the fake serves the same fixture JPEG
     if (c.req.query('size') !== 'preview' && c.req.query('size') !== 'thumbnail') return c.json({message: 'Only preview and thumbnail are supported'}, 400);
     return c.body(await jpg(new URL(`photos/${x.originalFileName}`, assetsDir)), 200, {'Content-Type': 'image/jpeg'});
+  });
+  // The hidden motion clip of a live photo: the original file, with byte ranges, for whoever may see the still.
+  app.get('/api/assets/:id/video/playback', auth('asset.view'), c => {
+    const clip = clips.get(c.req.param('id')!);
+    if (!clip || !visible(clip.still, who(c))) return c.json({message: 'Not Found', statusCode: 404, error: 'Not Found'}, 404);
+    const size = clip.bytes.length, m = /^bytes=(\d+)-(\d*)$/.exec(c.req.header('Range') ?? '');
+    const start = Number(m?.[1] ?? 0), end = Math.min(m?.[2] ? Number(m[2]) : size - 1, size - 1);
+    if (start > end) return c.body(null, 416, {'Content-Range': `bytes */${size}`});
+    return c.body(new Uint8Array(clip.bytes.subarray(start, end + 1)), m ? 206 : 200, {'Content-Type': 'video/quicktime', 'Accept-Ranges': 'bytes',
+      'Content-Length': String(end - start + 1), ...(m ? {'Content-Range': `bytes ${start}-${end}/${size}`} : {})});
   });
   app.get('/api/activities', auth('activity.read'), c => {
     const q = c.req.query(), a = albums.get(q.albumId ?? '');

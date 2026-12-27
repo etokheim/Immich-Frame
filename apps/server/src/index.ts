@@ -23,6 +23,7 @@ import type { Config } from './config.js';
 import { digest, equal, passwordHash, token, verifyPassword } from './crypto.js';
 import { canUseCredential, deleteCredential, mountCredentialRoutes, saveCredential } from './credentials.js';
 import { mountHiddenAdmin, mountHiddenDisplay } from './hidden.js';
+import { mountMotion } from './motion.js';
 import { adminDevice, kioskDevice, listDevices, mountDeviceAdmin, mountDeviceDisplay, recordDeviceStatus, touchDevice } from './devices.js';
 import { controlRateLimit, controlYaml, scheduledEvening } from './home-assistant.js';
 import { albumIncluded, settingsOf, overridesOf } from './db.js';
@@ -59,7 +60,9 @@ export function createServer(options: {config?: Config; now?: () => number; work
   });
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'private, no-store'); c.header('Referrer-Policy', 'no-referrer'); c.header('X-Content-Type-Options', 'nosniff');
-    c.header('Content-Security-Policy', `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self'; frame-ancestors ${config.ancestors}; object-src 'none'; base-uri 'self'`);
+    // Only the kiosk plays live photo clips; every other page keeps media blocked by default-src.
+    const media = c.req.path.startsWith('/f/') || c.req.path === '/kiosk/offline.html' ? " media-src 'self';" : '';
+    c.header('Content-Security-Policy', `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;${media} font-src 'self'; connect-src 'self'; frame-src 'self'; form-action 'self'; frame-ancestors ${config.ancestors}; object-src 'none'; base-uri 'self'`);
     const origin = c.req.header('Origin');
     if (!['GET','HEAD','OPTIONS'].includes(c.req.method) &&
         ((origin !== undefined && origin !== config.appUrl) || c.req.header('Sec-Fetch-Site') === 'cross-site')) return c.json({error:'invalid_origin'}, 403);
@@ -544,6 +547,7 @@ export function createServer(options: {config?: Config; now?: () => number; work
     }
     return c.body(preview.body,200,{'Content-Type':preview.mime,'Cache-Control':'private, max-age=86400','ETag':etag});
   });
+  mountMotion(app,service);
   app.get('/api/f/:token/activity', async c => {
     const f = c.get('frame'), id = c.req.query('assetId');
     if (!id) throw new ApiError(400,'asset_id_required');

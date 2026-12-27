@@ -5,7 +5,7 @@
 | `decisions/` | One file per **current, binding** decision (ADR-lite). Superseded decisions are deleted; git history keeps them. Change a decision in the same PR as the code that changes it. |
 | `architecture.md` | How the system is put together. Kept in sync with the code. |
 | `deployment.md` | Container setup, environment variables, reverse proxy and OIDC. |
-| `immich-api.md` | Immich API facts **verified** against a real server (v3.4.2) or its source. Verify before relying on anything about Immich, and record it here. |
+| `immich-api.md` | Immich API facts **verified** against a real server (v4.0.1; facts only checked on v3.4.2 are labelled) or its source. Verify before relying on anything about Immich, and record it here. |
 | `themes.md` | The Theme API contract and how to write and test a theme. |
 | `plan.md` | Phased implementation plan and its status. |
 | `../design/sketches/` | Phase 0 visual direction mockups: A Galleriveggen, B Kino, C Kjøkkenbordet. They are look-and-feel references, not production code. |
