@@ -256,6 +256,64 @@ body {
   height: 100%;
   object-fit: cover;
 }
+/* ---------- live photos (decision 0022): the clip over its own still ---------- */
+.k-live {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  /* the clip's crop can differ slightly from the still's: fill the same box, never letterbox */
+  object-fit: cover;
+  background: none;
+  pointer-events: none;
+}
+/* a theme whose `paper` is the photo itself: dim the clip like the still (decision 0019) */
+.k-root[data-dimmed] .k-live-paper {
+  filter: brightness(var(--k-photo-dim, 1));
+}
+.k-live-focus {
+  left: var(--k-mat, 0px);
+  top: var(--k-mat, 0px);
+  width: calc(100% - 2 * var(--k-mat, 0px));
+  height: calc(100% - 2 * var(--k-mat, 0px));
+}
+.k-live-b {
+  position: absolute;
+  left: calc(var(--k-mat, 0px) + 10px);
+  bottom: calc(var(--k-mat, 0px) + 10px);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 56px;
+  height: 56px;
+  padding: 0 20px 0 14px;
+  border: 0;
+  border-radius: 999px;
+  /* on a photo, so its own dark glass in every theme (like the like counts in the overview) */
+  background: rgba(20, 16, 12, 0.78);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+  color: #fff;
+  font: 600 17px/1 var(--chrome-font);
+  cursor: pointer;
+}
+.k-live-b svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.k-focus-print.narrow .k-live-b {
+  padding: 0 14px;
+}
+.k-focus-print.narrow .k-live-b span {
+  display: none;
+}
+.k-live-b[aria-busy="true"] svg,
+.k-live-b.playing svg {
+  opacity: 0.55;
+}
+.k-live-b:active {
+  transform: scale(0.95);
+}
 .k-bigheart {
   position: absolute;
   left: 50%;

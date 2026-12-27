@@ -70,6 +70,8 @@ export class KbScene implements SceneHandle {
   stack: StackState | null = null;
   envelope: EnvelopeState | null = null;
   ambient: Animation[] = [];
+  /** The ambient animations that turn a page or a print, in order. */
+  moves: Animation[] = [];
   constructor(
     public plan: ScenePlan,
     public kind: SceneKind,
@@ -81,6 +83,13 @@ export class KbScene implements SceneHandle {
   photoElements() {
     return [...this.prints.values()].filter((r) => !r.el.classList.contains("kb-off")).map((r) => ({ photo: r.photo, el: r.el }));
   }
+  /** The next page turn or the pile's turn-over: a live photo's clip must have ended by then. */
+  nextMove() {
+    const a = this.moves.find((x) => x.playState !== "idle" && x.playState !== "finished");
+    const t = a?.effect?.getTiming();
+    if (!a || !t) return null;
+    return { inMs: Number(t.delay ?? 0) - Number(a.currentTime ?? 0), lastsMs: Number(t.duration) };
+  }
   /** Every top-level item on the table (prints and props), for exits. */
   items(): HTMLElement[] {
     return [...this.el.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.classList.contains("kb-item"));
@@ -88,6 +97,7 @@ export class KbScene implements SceneHandle {
   stopAmbient() {
     for (const a of this.ambient) a.cancel();
     this.ambient = [];
+    this.moves = [];
   }
   destroy() {
     this.stopAmbient();

@@ -1,7 +1,7 @@
 import "@frame/kiosk/styles.css";
 import { createKiosk, fixedClock, builtinThemes, type Kiosk } from "@frame/kiosk";
 import type { FrameEvent, MotionLevel, Scheme } from "@frame/shared";
-import { chapters, config, occasionChapters, photos, TODAY, USERS, newActivity } from "./fixtures.js";
+import { chapters, config, occasionChapters, photos, TODAY, USERS, newActivity, withClips } from "./fixtures.js";
 import { MockApi } from "./mockApi.js";
 
 interface BootOptions {
@@ -24,6 +24,8 @@ interface BootOptions {
   scheme?: Scheme;
   /** Evening mode always on at this photo brightness, without an evening theme (decision 0019). */
   dim?: number;
+  /** Live photos on (decision 0022): clips for the family photos, for every photo, or ones that fail. */
+  live?: "own" | "all" | "fail";
 }
 
 interface CheckResult {
@@ -59,11 +61,12 @@ const H = {
     const all = [...chapters, ...occasionChapters];
     const own = occasionChapters.filter((c) => c.forTheme === (o.theme ?? "galleriveggen"));
     const order = o.order ? o.order.map((id) => all.find((c) => c.id === id)!).filter(Boolean) : [...own, ...chapters];
-    const cfg = config({ themeId: o.theme ?? "galleriveggen", motion: o.motion ?? "full", captions: o.captions ?? true });
+    const cfg = config({ themeId: o.theme ?? "galleriveggen", motion: o.motion ?? "full", captions: o.captions ?? true, livePhotos: !!o.live });
     if (o.evening) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, mode: "schedule", themeId: "kino", ...o.evening } };
     if (o.scheme) cfg.settings = { ...cfg.settings, appearance: { mode: o.scheme } };
     if (o.dim !== undefined) cfg.settings = { ...cfg.settings, evening: { ...cfg.settings.evening, mode: "always", themeId: null, dim: o.dim } };
-    api = new MockApi(cfg, order);
+    api = new MockApi(cfg, o.live ? withClips(order, o.live) : order);
+    H.watchVideos();
     if (o.noGL) {
       const orig = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
@@ -167,6 +170,51 @@ const H = {
       theme: kiosk!.runtime.currentId,
       chromeBg: getComputedStyle(document.querySelector(".k-chrome")!).getPropertyValue("--chrome-bg").trim(),
     };
+  },
+
+  /** Most <video> elements in the document at once since boot, and every one that was put there. */
+  videos: { max: 0, all: [] as HTMLVideoElement[] },
+  watchVideos() {
+    const seen = (H.videos = { max: 0, all: [] as HTMLVideoElement[] });
+    new MutationObserver(() => {
+      const now = [...document.querySelectorAll("video")];
+      seen.max = Math.max(seen.max, now.length);
+      for (const v of now) if (!seen.all.includes(v)) seen.all.push(v);
+    }).observe(document.body, { childList: true, subtree: true });
+  },
+
+  /** Live photo playback: the engine's state, and how the clip lies on its still. */
+  live() {
+    const v = document.querySelector("video");
+    const still = v?.parentElement?.querySelector("img:last-of-type") as HTMLImageElement | null | undefined;
+    const box = (e: Element) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+    // everything that dims the element, from itself up to the stage
+    const filters = (e: Element | null) => { const out: string[] = []; for (; e && !e.classList.contains("k-root"); e = e.parentElement) { const f = getComputedStyle(e).filter; if (f !== "none") out.push(f); } return out.join(" "); };
+    return {
+      ...kiosk!.live.state(),
+      stats: kiosk!.live.stats,
+      inDocument: document.querySelectorAll("video").length,
+      maxInDocument: H.videos.max,
+      // released: no source, so no decoder and no download
+      leaked: H.videos.all.filter((x) => !x.isConnected && x.hasAttribute("src")).length,
+      opacity: v ? Number(getComputedStyle(v).opacity) : 0,
+      off: v && still ? Math.max(...box(v).map((n, i) => Math.abs(n - box(still)[i]!))) : null,
+      sameTransform: v && still ? getComputedStyle(v).transform === getComputedStyle(still).transform : null,
+      dim: v && still ? { clip: filters(v), still: filters(still) } : null,
+      nextMove: kiosk!.director.current?.scene.nextMove?.() ?? null,
+      areas: (kiosk!.director.current?.scene.photoElements() ?? []).map((p) => { const i = p.el.querySelector("img"); return { id: p.photo.id, live: !!p.photo.motion, area: (i?.offsetWidth ?? 0) * (i?.offsetHeight ?? 0) }; }),
+    };
+  },
+
+  /** What still moves: running animations, and animation frames requested during `ms`. */
+  async idle(ms = 700) {
+    const orig = window.requestAnimationFrame;
+    let frames = 0;
+    window.requestAnimationFrame = (cb) => (frames++, orig.call(window, cb));
+    await new Promise((r) => setTimeout(r, ms));
+    window.requestAnimationFrame = orig;
+    const running = document.getAnimations().filter((a) => a.playState === "running").map((a) => ((a.effect as KeyframeEffect | null)?.target as Element | null)?.className ?? "?");
+    return { frames, running, videos: document.querySelectorAll("video").length };
   },
 
   /** Rendering state of the stage: backend, lost flag, canvas shown, visible DOM images of the theme. */

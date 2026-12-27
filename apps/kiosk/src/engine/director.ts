@@ -51,6 +51,10 @@ export interface DirectorOptions {
   onTransition?: (running: boolean) => void;
   /** Paused state changed (any reason): the GL backend stops its rAF while paused. */
   onPause?: (paused: boolean) => void;
+  /** The set of pause reasons changed (live photos treat them differently). */
+  onPauseReasons?: (reasons: PauseReason[]) => void;
+  /** The current scene is about to be replaced, or was told to: whatever plays on it must stop. May repeat. */
+  onLeave?: () => void;
   pageSize?: number;
   /** Chapters kept for offline replay. */
   historySize?: number;
@@ -139,9 +143,11 @@ export class Director {
 
   // ---------------------------------------------------------------- control
   pause(reason: PauseReason): void {
+    if (this.pauses.has(reason)) return;
     const was = this.paused;
     this.pauses.add(reason);
     if (!was) this.applyPause(true);
+    this.opts.onPauseReasons?.(this.pauseReasons);
   }
 
   resume(reason: PauseReason): void {
@@ -150,6 +156,7 @@ export class Director {
       this.applyPause(false);
       this.resumeWaiters.splice(0).forEach((r) => r());
     }
+    this.opts.onPauseReasons?.(this.pauseReasons);
   }
 
   private applyPause(p: boolean) {
@@ -179,6 +186,7 @@ export class Director {
   next(hint?: string): void {
     this.hint = hint;
     this.advanceOnce = true;
+    this.opts.onLeave?.();
     if (this.transitioning) this.transitionAbort?.abort();
     this.skipDwell();
     // a "next" while paused advances one scene but stays paused
@@ -309,6 +317,7 @@ export class Director {
         this.showing = true;
         try {
           await this.settle();
+          this.opts.onLeave?.();
           await host.switchTo(step.themeId, this.current?.scene ?? null, new AbortController().signal);
           this.current = null;
         } catch (err) {
@@ -421,6 +430,7 @@ export class Director {
       let inst = host.instance;
       if (!inst || host.currentId !== themeId) {
         await this.settle();
+        this.opts.onLeave?.();
         const ac = new AbortController();
         inst = await host.switchTo(themeId, this.current?.scene ?? null, ac.signal);
         this.current = null;
@@ -477,6 +487,7 @@ export class Director {
     const hint = this.hint;
     this.hint = undefined;
     let scene: SceneHandle | null = null;
+    this.opts.onLeave?.();
     try {
       scene = await inst.enter(step.plan, {
         from,
@@ -515,6 +526,13 @@ export class Director {
     if (this.chapters.length < 2 && this.steps.length < 2) void this.fetchMore();
   }
 
+  /** What is left of the current scene's hold (ms), paused or not; Infinity when it never ends by itself. */
+  get dwellLeft(): number {
+    if (this.opts.autoplay === false) return Infinity;
+    if (!this.current || !this.dwellResolve || this.showing) return 0;
+    return this.dwellTimer ? Math.max(0, this.dwellRemaining - (this.now() - this.dwellStarted)) : this.dwellRemaining;
+  }
+
   dwellMs(step: Step): number {
     return Math.round(TEMPO_MS[this.settings.tempo] * (step.plan.dwell || 1) * (this.opts.dwellScale?.() ?? 1));
   }
@@ -537,6 +555,7 @@ export class Director {
     this.dwellStarted = this.now();
     this.dwellTimer = setTimeout(() => {
       this.dwellTimer = null;
+      this.dwellRemaining = 0;
       this.dwellResolve?.();
     }, this.dwellRemaining);
   }

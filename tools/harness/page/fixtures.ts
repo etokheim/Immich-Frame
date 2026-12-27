@@ -70,6 +70,20 @@ export const photos: FramePhoto[] = raw.map((r, i) => {
   };
 });
 
+/**
+ * Live photos (decision 0022): the five family photos have a clip of their own (`assets/live-N.webm`: the still
+ * drifting, a little warmer, with a white disc crossing it, so a playing clip is easy to tell from the still).
+ * `all` lends one of them to every other photo, for scenes that show none of the five.
+ */
+export function withClips(list: Chapter[], mode: "own" | "all" | "fail"): Chapter[] {
+  const clip = (p: FramePhoto) => {
+    if (mode === "fail") return "fail";
+    const i = Number(p.id.slice(-2));
+    return i <= 4 ? `live-${i}` : mode === "all" ? `live-${p.width >= p.height ? 2 : 1}` : null;
+  };
+  return list.map((c) => ({ ...c, photos: c.photos.map((p) => ({ ...p, motion: clip(p) ? { src: `/motion/${clip(p)}.webm` } : null })) }));
+}
+
 const P = (i: number) => photos[i]!;
 
 function info(kind: ChapterInfo["kind"], extra: Partial<ChapterInfo> = {}): ChapterInfo {

@@ -13,6 +13,7 @@ import { createEffectHost, type EffectHost } from "./engine/effects.js";
 import { createGLHost, type GLHost } from "./engine/gl.js";
 import { FocusHost } from "./engine/focus.js";
 import { forgetOfflinePhotos } from "./engine/offline.js";
+import { LiveHost } from "./engine/live.js";
 import { NavHost } from "./engine/nav.js";
 import { NotificationModel } from "./engine/notifications.js";
 import { OverviewHost, type OverviewTab } from "./engine/overview.js";
@@ -74,6 +75,8 @@ export interface Kiosk {
   togglePause(): void;
   runtime: ThemeRuntime;
   images: ImageCache;
+  /** Live photos (decision 0022). */
+  live: LiveHost;
   /** Average fps measured during the last transitions (null until one ran). */
   fps(): number | null;
   handleEvent(e: FrameEvent): void;
@@ -248,6 +251,19 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     }
   };
 
+  // live photos (decision 0022): a photo's motion clip over its own still, on the wall and in focus mode
+  const live = new LiveHost({
+    enabled: () => eff.livePhotos === true,
+    motion: () => settings.motion,
+    // Kino draws its photos in WebGL: clips there play in focus mode only
+    wall: () => runtime.manifest()?.backend !== "gl",
+    holdLeft: () => director.dwellLeft,
+    online: () => lastState !== "offline",
+    paper: () => runtime.manifest()?.paper?.trim() || "img",
+    bounds: () => stage.root.getBoundingClientRect(),
+    onFocusState: (s) => focus.setLive(s),
+  });
+
   let lastState: DirectorState = "loading";
   const director = new Director({
     api: o.api,
@@ -258,6 +274,8 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     wallClock: now,
     onTransition,
     onPause: (p) => glHost?.setPaused(p),
+    onPauseReasons: (r) => live.setPauses(r),
+    onLeave: () => live.leave(),
     onState: (s) => {
       lastState = s;
       if (s === "empty") states.set("empty", { user: config.frameUser.name });
@@ -265,7 +283,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       else if (s === "playing") states.set(null);
       states.offline(s === "offline");
     },
-    onEntered: () => {
+    onEntered: (_step, scene) => {
       states.set(null);
       if (lastState !== "offline") states.offline(false);
       // a theme may place chrome per scene (e.g. Kino's badge corner): re-read its vars after every scene
@@ -273,6 +291,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       if (runtime.instance !== badgeTheme) pushNotifications();
       else nav.placeBadge();
       nav.sync();
+      live.enter(scene);
     },
   });
 
@@ -282,6 +301,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     if (!o.preview) forgetOfflinePhotos(ids);
     if (focus.photoId && ids.includes(focus.photoId)) void focus.close(true);
     for (const id of ids) summaries.delete(id);
+    live.forget(ids);
     overview.assetsChanged(ids);
     if (!director.dropAssets(ids) && advance) director.next();
     nav.refresh();
@@ -294,6 +314,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     now,
     frameUser: () => config.frameUser,
     inactivityMs: o.inactivityMs,
+    live,
     onHide: o.preview ? undefined : async (id) => {
       hiding.add(id);
       try {
@@ -478,6 +499,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     settings.captions = eff.captions;
     stage.root.dataset.motion = eff.motion;
     director.updateSettings(eff);
+    live.settingsChanged();
     const wasEvening = evening;
     reEvaluate();
     const themeChanged = prev.themeId !== eff.themeId || prev.evening.themeId !== eff.evening.themeId || prev.matchContent !== eff.matchContent;
@@ -755,6 +777,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     if (vp.width === lastW && vp.height === lastH) return;
     lastW = vp.width;
     lastH = vp.height;
+    live.resize();
     void director.resize(vp).then(() => {
       runtime.applyChromeVars();
       nav.placeBadge();
@@ -802,12 +825,14 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       frozenAnims.forEach((a) => a.pause());
       fxHost?.setFrozen(true);
       glHost?.setFrozen(true);
+      live.freeze(true);
     },
     unfreeze() {
       frozenAnims.forEach((a) => a.playState === "paused" && a.play());
       frozenAnims = [];
       fxHost?.setFrozen(false);
       glHost?.setFrozen(false);
+      live.freeze(false);
       frozen = false;
     },
     get effects() {
@@ -843,11 +868,13 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     togglePause,
     runtime,
     images,
+    live,
     fps,
     handleEvent,
     debug,
     destroy() {
       director.stop();
+      live.dispose();
       stream?.close();
       ro.disconnect();
       clearInterval(eveningTimer);

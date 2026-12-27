@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FRAME_SETTINGS, type AdminFrame, type ImmichKey } from "@frame/shared";
 import { nnAdmin } from "../src/i18n";
-import { albumSummary, hostOf, initiallyCollapsed, keyLabel, parseAppearance, PREVIEW_SIZES, previewScale, resolveAppearance } from "../src/logic";
+import { albumSummary, hostOf, initiallyCollapsed, keyLabel, overrideFromForm, overrideToForm, parseAppearance, PREVIEW_SIZES, previewScale, resolveAppearance } from "../src/logic";
 
 const key = (frameCount: number): ImmichKey => ({ id: "k", immichUrl: "https://immich.example.no", frameUser: { id: "u", name: "Bileteramme" },
   createdAt: "2026-12-15T10:00:00Z", frameCount, frames: [] });
@@ -73,5 +73,20 @@ describe("catalog", () => {
       expect(nnAdmin).toHaveProperty(`theme.eveningMode.${m}`);
       expect(nnAdmin).toHaveProperty(`theme.eveningHint.${m}`);
     }
+  });
+});
+
+describe("device overrides in the form", () => {
+  it("keeps «Av» for live photos apart from «Standard»", () => {
+    expect(overrideToForm(undefined)).toBe("");
+    expect(overrideToForm(false)).toBe("false");
+    expect(overrideFromForm("livePhotos", "false")).toBe(false);
+    expect(overrideFromForm("livePhotos", "true")).toBe(true);
+    expect(overrideFromForm("livePhotos", "")).toBeNull();
+  });
+  it("sends the other overrides as numbers and strings as before", () => {
+    expect(overrideFromForm("dim", "0.8")).toBe(0.8);
+    expect(overrideFromForm("tempo", "roleg")).toBe("roleg");
+    expect(overrideToForm(0.8)).toBe("0.8");
   });
 });
