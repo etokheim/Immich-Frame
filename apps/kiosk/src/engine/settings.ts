@@ -255,7 +255,7 @@ export class SettingsHost {
       key: "livePhotos", label: "settings.livePhotos", hint: "settings.livePhotosHint",
       options: [true, false].map((v) => ({ value: v, label: onOff(v) })),
       fmt: onOff,
-    }, o, def.livePhotos ?? false, (o.motion ?? def.motion) === "ingen" && (o.livePhotos ?? def.livePhotos) ? t("settings.livePhotosStill") : null));
+    }, o, def.livePhotos ?? false, null));
     rows.push(this.zoneHtml(o, def.timeZone));
     this.rows.innerHTML = rows.join("");
     for (const b of this.el.querySelectorAll<HTMLButtonElement | HTMLSelectElement>(".k-set-opt, .k-set-zone, .k-set-reset")) b.disabled = st.readOnly;

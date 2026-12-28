@@ -114,8 +114,9 @@ export async function provision(live: boolean, options: { offlineOps?: boolean; 
     const frame = await call<Frame>('/api/frames',201,'POST',{name:'Playwright test frame'});
     const admin = `/api/frames/${frame.id}`, kiosk = `/api/f/${frame.displayToken}`;
     if (frame.displayUrl !== `${server.origin}/f/${frame.displayToken}`) throw new Error('App origin differs from its bound port');
-    // The integration assertions exercise playback and controls, not animation timing on software GL.
-    await call(admin,200,'PATCH',{settings:{...frame.settings, motion:live ? frame.settings.motion : 'ingen', evening:{...frame.settings.evening, mode:'never'}}});
+    // The integration assertions exercise playback and controls, not animation timing on software GL, nor live photos:
+    // Playwright's Chromium cannot decode H.264 (the harness plays them).
+    await call(admin,200,'PATCH',{settings:{...frame.settings, motion:live ? frame.settings.motion : 'ingen', livePhotos:live, evening:{...frame.settings.evening, mode:'never'}}});
     const configured = await call<{frameUser:{id:string}}>(`${admin}/immich`,200,'PUT',{apiKey:key});
     if (configured.frameUser.id !== actor.id) throw new Error('Frame and direct API identities differ');
     const scope = await call<{id:string}[]>(`${admin}/albums`,200);
