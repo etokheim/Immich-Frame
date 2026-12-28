@@ -5,7 +5,8 @@ import type { Chapter, FramePhoto, FrameSettings, KioskConfig, MotionLevel } fro
 import { DEFAULT_FRAME_SETTINGS, effectiveSettings, patchOverrides } from "@frame/shared";
 import type { SceneHandle, ThemeInstance } from "@frame/theme-api";
 import { Director, type PauseReason, type ThemeHost } from "../src/engine/director.js";
-import { FADE_OUT_MS, LiveHost, MARGIN_MS, needMs, RETRY_FAILED_MS, SETTLE_MS, stillOf, type FocusLiveState } from "../src/engine/live.js";
+import { FADE_OUT_MS, LiveHost, MARGIN_MS, needMs, RETRY_FAILED_MS, SETTLE_MS, stillOf, type FocusLiveState, type LiveMode } from "../src/engine/live.js";
+import { Sound, SOUND_MS } from "../src/engine/sound.js";
 
 // ---------------------------------------------------------------- a small DOM: what live.ts touches, no more
 
@@ -26,6 +27,8 @@ class FakeVideo extends EventTarget {
   duration = NaN;
   paused = true;
   released = false;
+  muted = false;
+  videoWidth = 0;
   tabIndex = 0;
   private from = 0;
   private at = 0;
@@ -37,6 +40,14 @@ class FakeVideo extends EventTarget {
   }
   get isConnected() {
     return doc.has(this);
+  }
+  set currentTime(at: number) {
+    this.at = at;
+    this.from = Date.now();
+    if (this.paused) return;
+    clearTimeout(this.endTimer!);
+    this.paused = true;
+    void this.play();
   }
   get currentTime() {
     return this.at + (this.paused ? 0 : (Date.now() - this.from) / 1000);
@@ -122,7 +133,8 @@ function scene(sizes: Record<string, number>, over: Partial<SceneHandle> = {}): 
 }
 
 function setup() {
-  const st = { enabled: true, motion: "full" as MotionLevel, wall: true, online: true, end: Infinity, focus: [] as FocusLiveState[] };
+  const st = { enabled: true, motion: "full" as MotionLevel, wall: true, online: true, end: Infinity, focus: [] as FocusLiveState[], mode: "live" as LiveMode };
+  const sound = new Sound();
   const live = new LiveHost({
     enabled: () => st.enabled,
     motion: () => st.motion,
@@ -132,9 +144,13 @@ function setup() {
     paper: () => "img",
     bounds: () => ({ left: 0, top: 0, right: 1000, bottom: 1000 }),
     onFocusState: (s) => st.focus.push(s),
+    mode: () => st.mode,
+    sound: () => sound.on,
+    onSoundRefused: () => sound.set(false),
     createVideo: () => new FakeVideo() as unknown as HTMLVideoElement,
   });
-  return { st, live };
+  sound.subscribe(() => live.soundChanged());
+  return { st, live, sound };
 }
 
 const run = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -386,7 +402,6 @@ describe("live photos on the wall", () => {
     ["the settings page opens", ({ live }) => live.setPauses(["settings"])],
     ["the photo is hidden", ({ live }) => live.forget(["a"])],
     ["the setting is turned off", ({ st, live }) => ((st.enabled = false), live.settingsChanged())],
-    ["motion becomes «ingen»", ({ st, live }) => ((st.motion = "ingen"), live.settingsChanged())],
     ["dispose", ({ live }) => live.dispose()],
   ];
   it.each(exits)("stops and releases at once when %s", async (_name, exit) => {
@@ -426,8 +441,21 @@ describe("live photos on the wall", () => {
     live.dispose();
   });
 
-  it("motion «ingen», the setting off and GL themes play nothing on the wall", async () => {
-    for (const off of [{ motion: "ingen" as const }, { enabled: false }, { wall: false }]) {
+  it("plays the same under motion «ingen»: that is a separate choice", async () => {
+    const { st, live } = setup();
+    live.enter(scene({ a: 500 }));
+    await run(SETTLE_MS + loadMs + 500);
+    st.motion = "ingen";
+    live.settingsChanged();
+    expect(inDoc()).toBe(1);
+    await run(5000);
+    live.enter(scene({ b: 500 }));
+    await run(5000);
+    expect(live.stats.finished).toEqual(["a", "b"]);
+  });
+
+  it("the setting off and GL themes play nothing on the wall", async () => {
+    for (const off of [{ enabled: false }, { wall: false }]) {
       const { st, live } = setup();
       Object.assign(st, off);
       live.enter(scene({ a: 500 }));
@@ -483,12 +511,11 @@ describe("live photos in focus mode", () => {
     expect(st.focus.at(-1)!.available).toBe(false);
     live.focusLanded();
     await run(500);
-    expect(st.focus.at(-1)).toEqual({ available: true, busy: false, playing: true });
+    expect(st.focus.at(-1)).toEqual({ available: true, busy: false, playing: true, mode: "live" });
     await run(5000);
-    expect(st.focus.at(-1)).toEqual({ available: true, busy: false, playing: false });
+    expect(st.focus.at(-1)).toEqual({ available: true, busy: false, playing: false, mode: "live" });
     expect(live.stats.finished).toEqual(["a"]);
-    live.focusPlay();
-    live.focusPlay(); // a second tap while it loads or plays changes nothing
+    live.modeChanged(); // «Levande» again
     await run(5000);
     expect(live.stats.finished).toEqual(["a", "a"]);
     expect(videos).toHaveLength(2);
@@ -497,16 +524,11 @@ describe("live photos in focus mode", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("under «ingen» only the button plays it", async () => {
+  it("plays when the photo opens under «ingen» too", async () => {
     const { st, live } = setup();
     st.motion = "ingen";
-    live.settingsChanged();
     open(live);
     live.focusLanded();
-    await run(5000);
-    expect(videos).toHaveLength(0);
-    expect(st.focus.at(-1)!.available).toBe(true);
-    live.focusPlay();
     await run(5000);
     expect(live.stats.finished).toEqual(["a"]);
   });
@@ -564,6 +586,142 @@ describe("live photos in focus mode", () => {
   });
 });
 
+describe("sound", () => {
+  const clip = () => videos.at(-1)!;
+  const open = async (live: LiveHost, id = "a") => {
+    live.setPauses(["focus"]);
+    live.focusOpen(photo(id), fakeImg(`/p/${id}`, 800, 600));
+    live.focusLanded();
+    await run(loadMs + 500);
+  };
+
+  it("never comes from the wall, also when the switch is on", async () => {
+    const { live, sound } = setup();
+    sound.set(true);
+    live.enter(scene({ a: 500 }));
+    await run(SETTLE_MS + loadMs + 500);
+    expect(clip().muted).toBe(true);
+    sound.set(false);
+    sound.set(true);
+    expect(clip().muted).toBe(true);
+    expect(clip().currentTime).toBeGreaterThan(0.4); // not started over either
+    sound.dispose();
+  });
+
+  it("comes with an opened photo when the switch is on, and only then", async () => {
+    const { live, sound } = setup();
+    await open(live);
+    expect(clip().muted).toBe(true);
+    live.focusClose();
+    sound.set(true);
+    await open(live, "b");
+    expect(clip()).toMatchObject({ muted: false, paused: false });
+    live.focusClose();
+    expect(allReleased()).toBe(true);
+    sound.dispose();
+  });
+
+  it("turned on while the photo is open, the clip starts over: while playing, fading out or over", async () => {
+    for (const late of [0, 1600, 5000]) {
+      const { live, sound } = setup();
+      await open(live);
+      await run(late);
+      sound.set(true);
+      await run(loadMs + 100);
+      expect(clip()).toMatchObject({ muted: false, paused: false });
+      expect(clip().currentTime).toBeLessThan(0.3);
+      sound.set(false);
+      expect(clip().muted).toBe(true);
+      await run(5000);
+      expect(live.stats.finished.at(-1)).toBe("a");
+      live.focusClose();
+      expect(allReleased()).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    }
+  });
+
+  it("goes off by itself after 15 minutes, counted from when it was turned on", async () => {
+    const { sound } = setup();
+    const heard: boolean[] = [];
+    sound.subscribe((on) => heard.push(on));
+    expect(sound.on).toBe(false);
+    sound.toggle();
+    await run(SOUND_MS - 1);
+    expect(sound.on).toBe(true);
+    await run(1);
+    expect(heard).toEqual([true, false]);
+    expect(SOUND_MS).toBe(15 * 60_000);
+  });
+
+  it("goes on muted, and turns the switch off, when the browser refuses", async () => {
+    const { live, sound } = setup();
+    sound.set(true);
+    live.setPauses(["focus"]);
+    live.focusOpen(photo("a"), fakeImg("/p/a", 800, 600));
+    const v = clip(), play = v.play.bind(v);
+    v.play = () => (v.muted ? play() : Promise.reject(Object.assign(new Error("no"), { name: "NotAllowedError" })));
+    live.focusLanded();
+    await run(5000);
+    expect(live.stats.finished).toEqual(["a"]);
+    expect(sound.on).toBe(false);
+  });
+});
+
+describe("how an opened live photo is shown", () => {
+  const open = (live: LiveHost) => (live.focusOpen(photo("a"), fakeImg("/p/a", 800, 600)), live.focusLanded());
+
+  it("«Stillbilete» plays nothing until another mode is chosen, and takes a playing clip away", async () => {
+    const { st, live } = setup();
+    st.mode = "still";
+    open(live);
+    await run(3000);
+    expect(videos).toHaveLength(0);
+    expect(st.focus.at(-1)).toMatchObject({ available: true, mode: "still" });
+    st.mode = "live";
+    live.modeChanged();
+    await run(500);
+    expect(inDoc()).toBe(1);
+    st.mode = "still";
+    live.modeChanged();
+    expect(allReleased()).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("boomerang goes on until the photo closes, silent, and holds with the page", async () => {
+    // a canvas that only counts what is drawn, and frames on the fake clock
+    let draws = 0;
+    const canvas = () => ({ width: 0, height: 0, className: "", remove() { doc.delete(this); }, getContext: () => ({ drawImage: () => draws++ }) });
+    vi.stubGlobal("document", { createElement: () => canvas() });
+    vi.stubGlobal("requestAnimationFrame", (fn: (t: number) => void) => setTimeout(() => fn(Date.now()), 16));
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
+    const { st, live, sound } = setup();
+    sound.set(true);
+    st.mode = "boomerang";
+    open(live);
+    await run(150);
+    const v = videos[0]!;
+    v.videoWidth = 4;
+    Object.assign(v, { videoHeight: 3, after: (c: unknown) => doc.add(c) });
+    expect(v.muted).toBe(true);
+    await run(20000);
+    expect(st.focus.at(-1)).toMatchObject({ playing: true, mode: "boomerang" });
+    expect(live.stats.finished).toEqual([]);
+    expect(draws).toBeGreaterThan(500);
+    live.setPauses(["hidden"]);
+    const at = draws;
+    await run(5000);
+    expect(draws).toBe(at);
+    live.setPauses([]);
+    await run(100);
+    expect(draws).toBeGreaterThan(at);
+    live.focusClose();
+    sound.dispose();
+    expect(doc.size).toBe(0);
+    expect(allReleased()).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 describe("live photos with the director", () => {
   const chapter = (id: string, ids: string[]): Chapter => ({
     id, photos: ids.map((i) => photo(i)), themeOverride: null,
@@ -595,7 +753,7 @@ describe("live photos with the director", () => {
     };
     const live = new LiveHost({
       enabled: () => true, motion: () => "full", wall: () => true, online: () => true, holdLeft: () => d.dwellLeft, paper: () => "img",
-      bounds: () => ({ left: 0, top: 0, right: 1000, bottom: 1000 }), onFocusState() {}, createVideo: () => new FakeVideo() as unknown as HTMLVideoElement,
+      bounds: () => ({ left: 0, top: 0, right: 1000, bottom: 1000 }), onFocusState() {}, mode: () => "live", sound: () => false, onSoundRefused() {}, createVideo: () => new FakeVideo() as unknown as HTMLVideoElement,
     });
     const page = { chapters: [chapter("c1", ["a", "b", "c"]), chapter("c2", ["d", "e"])], empty: false };
     const d: Director = new Director({

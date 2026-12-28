@@ -1,6 +1,6 @@
 /**
  * Live photos (decision 0022) in the harness: before / during / after on the wall, the exit paths, focus mode's
- * live button, evening dim, moving prints (Kjøkkenbordet) and an idle wall under motion «ingen».
+ * selector and sound, evening dim, moving prints (Kjøkkenbordet) and motion «ingen».
  */
 export async function liveStep({ theme, page, boot, shot, step, sleep }) {
   const live = () => page.evaluate(() => window.H.live());
@@ -37,6 +37,7 @@ export async function liveStep({ theme, page, boot, shot, step, sleep }) {
     step("the largest live photo plays first", first === sorted[0], { first, sorted });
     step("the clip lies exactly on its still", v.off !== null && v.off < 0.6 && v.sameTransform, { off: v.off, sameTransform: v.sameTransform });
     await shot("live-2-during");
+    step("the wall is silent and has no buttons on its prints", v.muted && !(await page.evaluate(() => document.querySelector(".k-themes button"))), { muted: v.muted });
     const t0 = v.time;
     await sleep(500);
     v = await live();
@@ -49,12 +50,22 @@ export async function liveStep({ theme, page, boot, shot, step, sleep }) {
     step("nothing is left behind", v.inDocument === 0 && v.leaked === 0 && !v.waiting, v);
     await shot("live-3-after");
 
+    // this display's sound switch is in the control bar, and does not reach the wall
+    await boot({ live: "own", order });
+    await until(playing);
+    await page.evaluate(() => window.H.kiosk.nav.show());
+    await sleep(400);
+    await page.click(".k-nav-sound");
+    v = await live();
+    const sw = await page.evaluate(() => { const b = document.querySelector(".k-nav-sound"), r = b.getBoundingClientRect(), n = document.querySelector(".k-nav").getBoundingClientRect(); return { on: b.classList.contains("on"), label: b.getAttribute("aria-label"), w: r.width, h: r.height, fits: n.left >= 0 && n.right <= innerWidth }; });
+    step("the bar's sound switch goes on; the wall stays silent", sw.on && sw.fits && sw.w >= 44 && sw.h >= 44 && v.muted, { ...sw, muted: v.muted });
+    await shot("live-sound-bar");
+
     // b) exits: the clip is gone in the same task
     const exits = {
       next: () => window.H.kiosk.director.next("cut"),
       overview: () => void window.H.kiosk.overview.open(),
       "setting off": () => window.H.kiosk.setOverrides({ livePhotos: false }),
-      "motion ingen": () => window.H.kiosk.setOverrides({ motion: "ingen" }),
       "theme switch": () => window.H.kiosk.setOverrides({ themeId: "stille" }),
       hidden: () => window.H.emit({ type: "photos_hidden", assetIds: [window.H.live().photo] }),
       dispose: () => window.H.kiosk.destroy(),
@@ -142,55 +153,61 @@ export async function liveStep({ theme, page, boot, shot, step, sleep }) {
   await freeze(false);
   v = await until((x) => !x.inDocument && !x.photo);
   await sleep(300);
-  await shot("live-focus-button");
-  const btn = await page.evaluate(() => {
-    const b = document.querySelector(".k-live-b"), r = b.getBoundingClientRect(), p = document.querySelector(".k-focus-print img").getBoundingClientRect();
-    return { hidden: b.hidden, w: r.width, h: r.height, label: b.getAttribute("aria-label"), inside: r.left >= p.left && r.right <= p.right && r.top >= p.top && r.bottom <= p.bottom };
+  await shot("live-focus-modes");
+  const modes = await page.evaluate(() => {
+    const m = document.querySelector(".k-modes"), set = m.querySelector(".k-modes-set").getBoundingClientRect(), p = document.querySelector(".k-focus-print").getBoundingClientRect(), panel = document.querySelector(".k-panel").getBoundingClientRect();
+    const bs = [...m.querySelectorAll("button")].map((b) => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, l: r.left, r: r.right, b: r.bottom, over: b.scrollWidth - b.clientWidth, name: (b.textContent || b.getAttribute("aria-label")).trim(), on: b.getAttribute("aria-pressed") }; });
+    const clear = bs.every((r) => r.l >= 0 && r.r <= innerWidth && r.b <= innerHeight && (r.r <= panel.left || r.b <= panel.top || r.l >= panel.right));
+    return { hidden: m.hidden, below: set.top >= p.bottom, clear, bs };
   });
-  step("the live button is on the photo, ≥ 56 px and labelled", !btn.hidden && btn.w >= 56 && btn.h >= 56 && btn.inside && btn.label.length > 5, btn);
+  step("the selector is below the photo, clear of the panel, with buttons ≥ 44 px", !modes.hidden && modes.below && modes.clear && modes.bs.length === 4 && modes.bs.every((b) => b.w >= 44 && b.h >= 44 && b.over <= 0 && b.name) && modes.bs[0].on === "true", modes);
   const likes = () => page.evaluate(() => window.H.activityFor(window.H.kiosk.focus.photoId).filter((a) => a.type === "like" && a.isMine).length);
   const l0 = await likes();
-  await page.click(".k-live-b");
-  await page.click(".k-live-b"); // a double tap on the photo itself would like it
+  await page.click('[data-mode="live"]');
   v = await until(playing);
-  step("a tap replays; it neither likes nor closes", v.inDocument === 1 && (await likes()) === l0 && (await page.evaluate(() => window.H.kiosk.focus.isOpen)), { likes: l0 });
+  step("«Levande» again replays, muted; it neither likes nor closes", v.inDocument === 1 && v.muted && (await likes()) === l0 && (await page.evaluate(() => window.H.kiosk.focus.isOpen)), { likes: l0 });
+  await page.click(".k-modes-sound");
+  v = await live();
+  step("sound on: the clip starts over with sound", !v.muted && v.time < 0.6, { muted: v.muted, time: v.time });
+  await page.click('[data-mode="boomerang"]');
+  await page.waitForFunction(() => document.querySelector("canvas.k-live-focus"), null, { timeout: 15000 });
+  const sample = () => page.evaluate(() => { const c = document.querySelector("canvas.k-live-focus"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 997) h = (h * 31 + d[i]) | 0; return h; });
+  const seen = new Set();
+  for (let i = 0; i < 12; i++) { seen.add(await sample()); await sleep(180); }
+  const lies = await page.evaluate(() => { const a = document.querySelector("canvas.k-live-focus").getBoundingClientRect(), b = document.querySelector(".k-focus-print img").getBoundingClientRect(); return Math.max(Math.abs(a.left - b.left), Math.abs(a.top - b.top), Math.abs(a.width - b.width), Math.abs(a.height - b.height)); });
+  step("boomerang keeps moving, silent, exactly over the still", seen.size >= 5 && (await live()).muted && lies < 0.6, { pictures: seen.size, lies });
+  await shot("live-focus-boomerang");
+  await page.click('[data-mode="still"]');
+  step("«Stillbilete» takes the clip away at once", await page.evaluate(() => !document.querySelector("video, canvas.k-live-focus")), null);
+  await page.evaluate(() => window.H.kiosk.focus.close());
+  await openFocus();
+  await sleep(1500);
+  step("the choice is remembered for the next photo", (await live()).inDocument === 0 && (await page.evaluate(() => document.querySelector('[data-mode="still"]').getAttribute("aria-pressed"))) === "true", null);
+  await page.click('[data-mode="live"]');
+  await until(playing);
   const gone = await page.evaluate(() => (void window.H.kiosk.focus.close(), document.querySelectorAll("video").length));
   step("closing focus removes the clip at once", gone === 0, gone);
   await boot({ live: "fail", order });
   await openFocus();
   await sleep(2000);
-  step("a clip that fails takes the button away quietly", await page.evaluate(() => document.querySelector(".k-live-b").hidden && !document.querySelector("video")), null);
+  step("a clip that fails takes the selector away quietly", await page.evaluate(() => document.querySelector(".k-modes").hidden && !document.querySelector("video")), null);
   await boot({ order });
   await openFocus();
   await sleep(1500);
-  step("no button when live photos are off", await page.evaluate(() => document.querySelector(".k-live-b").hidden), null);
+  step("no selector when live photos are off", await page.evaluate(() => document.querySelector(".k-modes").hidden), null);
 
-  // g) motion «ingen»: a still, idle wall; the button works. Some scenes move on purpose even then (a memory
-  // wall wider than the frame pans, an album changes page), so compare with the same walk without live photos.
-  const walk = async (opts) => {
-    await boot({ ...opts, motion: "ingen", order: ["c-new", "c-otd", "c-size-3"] });
-    const out = [];
-    for (let i = 0; i < 5; i++) {
-      await sleep(1600);
-      out.push({ scene: await page.evaluate(() => window.H.info().kind), ...(await page.evaluate(() => window.H.idle())) });
-      await page.evaluate(() => window.H.advance());
-    }
-    return out;
-  };
-  const plain = await walk({});
-  const withLive = await walk({ live: "all" });
-  step("motion «ingen»: no clip, no animation frames, and nothing runs that does not run without live photos",
-    withLive.every((r) => !r.frames && !r.videos) && JSON.stringify(withLive) === JSON.stringify(plain), { withLive, plain });
-  await page.evaluate(() => window.H.kiosk.director.whenEntered());
-  await openFocus(await page.evaluate(() => window.H.info().photos[0]));
-  await sleep(1500);
-  step("motion «ingen»: focus mode does not autoplay", (await live()).inDocument === 0, null);
-  await page.click(".k-live-b");
-  v = await until(playing);
-  step("motion «ingen»: the button plays the clip", v.inDocument === 1, v);
+  // g) motion «ingen» is about animations; live photos have their own switch
+  if (wall) {
+    await boot({ live: "own", motion: "ingen", order });
+    v = await until(playing);
+    step("motion «ingen»: the clip plays all the same", v.inDocument === 1 && v.off < 0.6, v);
+    v = await until((x) => !x.photo && !x.waiting, 40000);
+    const still = await page.evaluate(() => window.H.idle());
+    step("motion «ingen»: the wall is idle again after the clips", !still.frames && !still.videos, still);
+  }
 
   // h) this device's settings page
-  await boot({ live: "own", motion: "ingen", order });
+  await boot({ live: "own", order });
   await page.evaluate(() => window.H.kiosk.settingsPage.open());
   await sleep(600);
   await page.evaluate(() => document.querySelector('[data-row="livePhotos"]').scrollIntoView({ block: "center" }));

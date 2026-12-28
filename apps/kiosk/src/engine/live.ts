@@ -5,7 +5,8 @@ import { adjustTiming } from "./motion.js";
 import { LRU } from "./util.js";
 
 /**
- * Live photos (decision 0022): a photo's short motion clip plays once, silently, over its own still.
+ * Live photos (decision 0022): a photo's short motion clip plays once, silently, over its own still. Opened in
+ * focus mode it can also go back and forth, and has sound when this display's sound is on.
  *
  * Engine-owned. The clip is a <video> laid exactly over the photo's <img>, inside the same clipping box, so it
  * follows the print (tilt, page, pan) and is dimmed with it. The still never leaves: whatever goes wrong, taking
@@ -36,6 +37,10 @@ const WAIT_WITH_OTHERS_MS = 3000;
 const WAIT_MAX_MS = 30000;
 /** A clip that failed is asked for again after this long: Immich may have converted it in the meantime. */
 export const RETRY_FAILED_MS = 6 * 3600_000;
+/** Boomerang: frames kept of a clip (they are played from memory, as browsers cannot play a video backwards). */
+const BOOMERANG_FPS = 18;
+const BOOMERANG_FRAMES = 90;
+const BOOMERANG_PX = 800;
 /** Share of a print that must be on the stage. */
 const VISIBLE_SHARE = 0.6;
 
@@ -47,13 +52,18 @@ const COVERS: readonly PauseReason[] = ["focus", "overview", "settings"];
 /** Focus mode itself pauses the slideshow, so only these hold the clip playing inside it. */
 const FOCUS_HOLDS: readonly PauseReason[] = ["hidden", "screen"];
 
-/** What focus mode's live button shows. */
+/** How an opened live photo is shown: its clip once, back and forth, or the still. */
+export type LiveMode = "live" | "boomerang" | "still";
+export const LIVE_MODES: readonly LiveMode[] = ["live", "boomerang", "still"];
+
+/** What focus mode's selector shows. */
 export interface FocusLiveState {
-  /** The photo has a clip that can be played (the button is shown). */
+  /** The photo has a clip that can be played (the selector is shown). */
   available: boolean;
   /** Fetching the clip. */
   busy: boolean;
   playing: boolean;
+  mode: LiveMode;
 }
 
 export interface LiveDeps {
@@ -72,12 +82,20 @@ export interface LiveDeps {
   bounds(): { left: number; top: number; right: number; bottom: number };
   onFocusState(s: FocusLiveState): void;
   createVideo?(): HTMLVideoElement;
+  /** This display's sound is on. */
+  sound(): boolean;
+  /** The browser refused to play with sound. */
+  onSoundRefused(): void;
+  /** The mode chosen last on this display. */
+  mode(): LiveMode;
 }
 
 interface ClipEvents {
   ready(c: Clip): void;
   shown(c: Clip): void;
   failed(c: Clip): void;
+  /** The browser refused to play it with sound; it goes on muted. */
+  refused(c: Clip): void;
   /** Over, one way or the other, and already released. Not called after kill(). */
   done(c: Clip): void;
 }
@@ -88,6 +106,13 @@ class Clip {
   ready = false;
   started = false;
   visible = false;
+  /** Goes back and forth until it is taken away. */
+  boomerang = false;
+  private frames: Array<{ at: number; c: HTMLCanvasElement }> = [];
+  private raf = 0;
+  private canvas: HTMLCanvasElement | null = null;
+  /** Position in the back-and-forth (s from the last frame), and when it was last drawn. */
+  private swing = { at: 0, t: 0 };
   private dead = false;
   private ending = false;
   private held = false;
@@ -125,7 +150,7 @@ class Clip {
       this.on.ready(this);
     }, o);
     v.addEventListener("error", () => this.fail(), o);
-    v.addEventListener("ended", () => this.end(), o);
+    v.addEventListener("ended", () => this.ended(), o);
     // taking a playing video out of the document pauses it: the theme rebuilt or replaced the print
     v.addEventListener("pause", () => {
       if (this.started && !v.isConnected) this.finish();
@@ -160,6 +185,7 @@ class Clip {
       this.firstFrame = setTimeout(() => this.show(), this.frame === null ? 0 : 250);
     }, { signal: this.off.signal });
     this.play();
+    if (this.boomerang) this.raf = requestAnimationFrame(this.capture);
   }
 
   private play(): void {
@@ -167,13 +193,80 @@ class Clip {
     this.el.play()?.catch((err: unknown) => {
       // our own pause() or release interrupts a pending play(); that says nothing about the clip
       if (this.dead || this.held || (err as { name?: string } | null)?.name === "AbortError") return;
+      if (!this.el.muted) {
+        this.el.muted = true;
+        this.on.refused(this);
+        return this.play();
+      }
       this.fail();
     });
   }
 
+  mute(on: boolean): void {
+    if (!this.dead) this.el.muted = on;
+  }
+
+  /** From the beginning again, also while it is fading out: the sound was just turned on. */
+  restart(): void {
+    if (this.dead || !this.started || this.held) return;
+    this.el.currentTime = 0;
+    if (this.ending) {
+      this.ending = false;
+      this.fadeTo(1, FADE_IN_MS);
+    }
+    this.play();
+  }
+
+  /** The first time through, keep its frames. */
+  private capture = (): void => {
+    this.raf = 0;
+    if (this.dead || this.held || this.canvas) return;
+    const v = this.el;
+    const last = this.frames.at(-1);
+    if (v.videoWidth && v.currentTime > 0 && this.frames.length < BOOMERANG_FRAMES && (!last || v.currentTime - last.at >= 1 / BOOMERANG_FPS)) {
+      const c = document.createElement("canvas");
+      const scale = Math.min(1, BOOMERANG_PX / Math.max(v.videoWidth, v.videoHeight));
+      c.width = Math.round(v.videoWidth * scale);
+      c.height = Math.round(v.videoHeight * scale);
+      c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
+      this.frames.push({ at: v.currentTime, c });
+    }
+    this.raf = requestAnimationFrame(this.capture);
+  };
+
+  private ended(): void {
+    if (!this.boomerang || this.dead || !this.visible || this.frames.length < 4) return this.end();
+    if (this.canvas) return;
+    if (this.stall) clearTimeout(this.stall);
+    const last = this.frames.at(-1)!.c;
+    const c = (this.canvas = document.createElement("canvas"));
+    c.width = last.width;
+    c.height = last.height;
+    c.className = this.el.className;
+    c.getContext("2d")!.drawImage(last, 0, 0);
+    this.el.after(c);
+    this.swing = { at: 0, t: 0 };
+    if (!this.held) this.raf = requestAnimationFrame(this.swingBack);
+  }
+
+  private swingBack = (now: number): void => {
+    this.raf = 0;
+    if (this.dead || this.held || !this.canvas) return;
+    const s = this.swing;
+    if (s.t) s.at += Math.min(100, now - s.t) / 1000;
+    s.t = now;
+    const first = this.frames[0]!.at, end = this.frames.at(-1)!.at, len = end - first;
+    const p = s.at % (2 * len);
+    const want = p < len ? end - p : first + (p - len);
+    let best = this.frames[0]!;
+    for (const f of this.frames) if (Math.abs(f.at - want) < Math.abs(best.at - want)) best = f;
+    this.canvas.getContext("2d")!.drawImage(best.c, 0, 0);
+    this.raf = requestAnimationFrame(this.swingBack);
+  };
+
   private armStall(): void {
     if (this.stall) clearTimeout(this.stall);
-    this.stall = setTimeout(() => this.end(), this.leftMs + START_MS + STALL_MS);
+    this.stall = setTimeout(() => this.ended(), this.leftMs + START_MS + STALL_MS);
   }
 
   private show(): void {
@@ -224,9 +317,17 @@ class Clip {
     }
     if (on) {
       if (this.stall) clearTimeout(this.stall);
+      if (this.raf) cancelAnimationFrame(this.raf);
+      this.raf = 0;
       this.el.pause();
       return;
     }
+    if (this.canvas) {
+      this.swing.t = 0;
+      this.raf = requestAnimationFrame(this.swingBack);
+      return;
+    }
+    if (this.boomerang) this.raf = requestAnimationFrame(this.capture);
     if (this.wantShow) this.show();
     if (this.wantEnd) this.end();
     else if (!this.ending) this.play();
@@ -255,6 +356,9 @@ class Clip {
     this.fade?.cancel();
     for (const a of this.mirrored) a.cancel();
     this.mirrored = [];
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.canvas?.remove();
+    this.frames = [];
     this.el.pause();
     // without load() the browser keeps the decoder and the download
     this.el.removeAttribute("src");
@@ -349,7 +453,7 @@ export class LiveHost {
   private limit: ReturnType<typeof setTimeout> | null = null;
   private reasons: readonly PauseReason[] = [];
   private frozen = false;
-  private was = { enabled: false, motion: "full" as MotionLevel };
+  private was = false;
   /** Clips that failed, and when (bounded; the kiosk runs for weeks). */
   private failed = new LRU<string, number>(500);
   private lengths = new LRU<string, number>(300);
@@ -357,7 +461,7 @@ export class LiveHost {
   readonly stats = { created: 0, /** Clips that came to their own end (played or failed). */ finished: [] as string[] };
 
   constructor(private d: LiveDeps) {
-    this.was = { enabled: d.enabled(), motion: d.motion() };
+    this.was = d.enabled();
   }
 
   // ---------------------------------------------------------------- wall
@@ -393,13 +497,12 @@ export class LiveHost {
     if (this.ahead && ids.includes(this.ahead.photo.id)) this.dropAhead();
   }
 
-  /** `livePhotos` or `motion` may have changed. */
+  /** `livePhotos` may have changed. Motion is a separate choice: it only decides how the clip fades. */
   settingsChanged(): void {
-    const now = { enabled: this.d.enabled(), motion: this.d.motion() };
-    const { enabled, motion } = this.was;
-    this.was = now;
-    if (now.enabled === enabled && now.motion === motion) return;
-    if (!now.enabled || (now.motion === "ingen" && motion !== "ingen")) {
+    const enabled = this.d.enabled();
+    if (enabled === this.was) return;
+    this.was = enabled;
+    if (!enabled) {
       if (this.focus) this.dropFocusClip();
       else this.dropWallClip();
     }
@@ -435,7 +538,7 @@ export class LiveHost {
   }
 
   private get wallOn(): boolean {
-    return !!this.wall && !this.focus && !this.held && this.d.enabled() && this.d.motion() !== "ingen" && this.d.wall() && this.d.online();
+    return !!this.wall && !this.focus && !this.held && this.d.enabled() && this.d.wall() && this.d.online();
   }
 
   private schedule(ms: number): void {
@@ -523,6 +626,7 @@ export class LiveHost {
         this.emitFocus();
         this.fetchAhead();
       },
+      refused: () => this.d.onSoundRefused(),
       failed: (c) => {
         // an outage says nothing about the clip
         if (this.d.online()) this.failed.set(c.src, Date.now());
@@ -563,6 +667,8 @@ export class LiveHost {
     if (this.focus) {
       if (!this.focus.landed) return;
       this.clearTimers();
+      c.boomerang = this.d.mode() === "boomerang";
+      c.mute(c.boomerang || !this.d.sound());
       c.start(this.focus.img, (v) => (v.className = "k-live k-live-focus"));
       return;
     }
@@ -622,7 +728,7 @@ export class LiveHost {
 
   // ---------------------------------------------------------------- focus mode
   /** Whether focus mode offers the clip of this photo. */
-  private offered(p: FramePhoto): boolean {
+  offered(p: FramePhoto): boolean {
     return this.d.enabled() && !!p.motion?.src && !this.hasFailed(p.motion.src);
   }
 
@@ -633,7 +739,7 @@ export class LiveHost {
     // seen up close: no need to play it again on the wall afterwards
     this.wall?.seen.add(photo.id);
     this.focus = { photo, img, landed: false };
-    if (this.d.motion() !== "ingen" && this.d.online()) this.focusPlay();
+    if (this.d.online() && this.d.mode() !== "still") this.focusPlay();
     this.emitFocus();
   }
 
@@ -644,8 +750,24 @@ export class LiveHost {
     if (!this.held) this.begin();
   }
 
-  /** The live button. */
-  focusPlay(): void {
+  /** A mode was chosen (`mode()` already says so). «Levande» chosen again plays it again. */
+  modeChanged(): void {
+    if (!this.focus) return;
+    this.dropFocusClip();
+    if (this.d.mode() !== "still") this.focusPlay();
+  }
+
+  /** This display's sound went on or off. On, the clip starts over: most of it has usually gone by then. */
+  soundChanged(): void {
+    if (!this.focus || this.d.mode() !== "live") return;
+    const on = this.d.sound();
+    this.clip?.mute(!on);
+    if (!on) return;
+    if (this.clip) this.clip.restart();
+    else this.focusPlay();
+  }
+
+  private focusPlay(): void {
     if (!this.focus || this.clip || !this.offered(this.focus.photo)) return;
     this.clip = this.create(this.focus.photo);
     if (!this.held) this.armWait();
@@ -670,7 +792,7 @@ export class LiveHost {
 
   private emitFocus(): void {
     const f = this.focus;
-    this.d.onFocusState({ available: !!f?.landed && this.offered(f.photo), busy: !!f && !!this.clip && !this.clip.visible, playing: !!f && !!this.clip?.visible });
+    this.d.onFocusState({ available: !!f?.landed && this.offered(f.photo), busy: !!f && !!this.clip && !this.clip.visible, playing: !!f && !!this.clip?.visible, mode: this.d.mode() });
   }
 
   // ----------------------------------------------------------------
@@ -685,6 +807,7 @@ export class LiveHost {
       time: c?.el.currentTime ?? 0,
       ahead: this.ahead?.photo.id ?? null,
       seen: [...(this.wall?.seen ?? [])],
+      muted: c ? c.el.muted : true,
       waiting: this.timer !== null || this.wait !== null,
     };
   }

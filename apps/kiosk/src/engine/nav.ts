@@ -1,6 +1,7 @@
 import { t } from "@frame/shared/i18n";
 import type { NotificationState } from "@frame/theme-api";
 import type { Motion } from "./motion.js";
+import { renderSound } from "./sound.js";
 import { escapeHtml } from "./util.js";
 
 /** Swipe thresholds (decision 0012). */
@@ -52,6 +53,9 @@ export interface NavDeps {
   onPrev(): void;
   onTogglePause(): void;
   onHome(section?: "varsel"): void;
+  /** This display's sound switch; null when nothing here can have sound. */
+  sound?(): boolean | null;
+  onToggleSound?(): void;
   /** Any interaction with the slideshow (idle timers). */
   onActivity?(): void;
   hideMs?: number;
@@ -59,7 +63,7 @@ export interface NavDeps {
 
 /**
  * Engine-owned slideshow navigation (decision 0012): swipe and arrow keys, the tap/hover-revealed control
- * bar (‹ · pause/play · Oversikt · ›), the paused pill and the default notification badge (decision 0013).
+ * bar (‹ · pause/play · Oversikt · sound · ›), the paused pill and the default notification badge (decision 0013).
  * Skinned through `--chrome-nav-*` / `--chrome-badge-*` variables.
  */
 export class NavHost {
@@ -88,6 +92,7 @@ export class NavHost {
       <button type="button" class="k-nav-b k-nav-prev" data-a="prev" aria-label="${escapeHtml(t("nav.prev"))}">${svg(ICON.prev)}</button>
       <button type="button" class="k-nav-b k-nav-pause" data-a="pause" aria-label="${escapeHtml(t("nav.pause"))}">${svg(ICON.pause)}</button>
       <button type="button" class="k-nav-b k-nav-home" data-a="home">${svg(ICON.home)}<span>${escapeHtml(t("nav.home"))}</span><b class="k-nav-count" hidden></b></button>
+      <button type="button" class="k-nav-b k-nav-sound" data-a="sound" hidden></button>
       <button type="button" class="k-nav-b k-nav-next" data-a="next" aria-label="${escapeHtml(t("nav.next"))}">${svg(ICON.next)}</button>`;
     this.bar = bar;
 
@@ -118,6 +123,7 @@ export class NavHost {
       if (a === "prev") this.d.onPrev();
       else if (a === "next") this.d.onNext();
       else if (a === "pause") this.d.onTogglePause();
+      else if (a === "sound") this.d.onToggleSound?.();
       else if (a === "home") {
         this.hide(true);
         this.d.onHome();
@@ -278,6 +284,10 @@ export class NavHost {
     p.innerHTML = svg(paused ? ICON.play : ICON.pause);
     p.setAttribute("aria-label", t(paused ? "nav.play" : "nav.pause"));
     p.setAttribute("aria-pressed", String(paused));
+    const sound = this.bar.querySelector<HTMLButtonElement>('[data-a="sound"]')!;
+    const on = this.d.sound?.() ?? null;
+    sound.hidden = on === null;
+    renderSound(sound, on === true);
     const prev = this.bar.querySelector<HTMLButtonElement>('[data-a="prev"]')!;
     prev.setAttribute("aria-disabled", String(!this.d.canGoBack()));
     const home = this.bar.querySelector<HTMLButtonElement>('[data-a="home"]')!;

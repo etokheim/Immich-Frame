@@ -3,14 +3,20 @@ import { formatTakenDate, joinNames, relativeTime, t, yearsAgoLabel, yearsBetwee
 import type { MessageKey } from "@frame/shared/i18n";
 import type { KioskApi } from "../api.js";
 import type { ImageCache } from "./images.js";
-import type { FocusLiveState, LiveHost } from "./live.js";
+import { LIVE_MODES, type FocusLiveState, type LiveHost, type LiveMode } from "./live.js";
 import type { Motion } from "./motion.js";
+import { renderSound } from "./sound.js";
 import { avatarColor, escapeHtml, initials } from "./util.js";
 
 const HEART =
   "M12 21s-7.5-4.6-9.6-9.1C.9 8.6 2.7 4.5 6.6 4.5c2.3 0 3.8 1.3 5.4 3.2 1.6-1.9 3.1-3.2 5.4-3.2 3.9 0 5.7 4.1 4.2 7.4C19.5 16.4 12 21 12 21z";
-/** Live photo mark: a dot, a ring and a dotted ring. */
-const LIVE = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="9.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray=".1 3.75"/></svg>`;
+/** Live photo mark (a dot, a ring and a dotted ring), an endless loop, and a plain photo. */
+const MODE_ICON: Record<LiveMode, string> = {
+  live: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="9.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-dasharray=".1 3.75"/></svg>`,
+  boomerang: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c-1.8-2.6-3.3-4-5.3-4a4 4 0 0 0 0 8c2 0 3.5-1.4 5.3-4s3.3-4 5.3-4a4 4 0 0 1 0 8c-2 0-3.5-1.4-5.3-4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+  still: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 16.5l5-5 4 4 2.6-2.6 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
+};
+const MODE_LABEL: Record<LiveMode, MessageKey> = { live: "focus.live", boomerang: "focus.boomerang", still: "focus.still" };
 const QUICK: MessageKey[] = ["quick.sofint", "quick.nydeleg", "quick.haha", "quick.when"];
 const EASE = "cubic-bezier(.65,.02,.23,1)";
 const EASE_OUT = "cubic-bezier(.16,.84,.3,1)";
@@ -34,7 +40,10 @@ export interface FocusDeps {
   onError: (message: string) => void;
   inactivityMs?: number;
   /** Plays the photo's motion clip on the enlarged print (decision 0022). */
-  live?: Pick<LiveHost, "focusOpen" | "focusLanded" | "focusPlay" | "focusClose">;
+  live?: Pick<LiveHost, "focusOpen" | "focusLanded" | "focusClose" | "offered">;
+  onLiveMode?: (mode: LiveMode) => void;
+  /** This display's sound switch, repeated beside the selector: the control bar is out of reach here. */
+  onToggleSound?: () => void;
 }
 
 interface OpenState {
@@ -62,7 +71,11 @@ export class FocusHost {
     el.hidden = true;
     el.innerHTML = `
       <div class="k-focus-scrim"></div>
-      <figure class="k-focus-print"><img alt=""><div class="k-bigheart" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="${HEART}"/></svg></div><button class="k-live-b" type="button" data-k="live" aria-label="${escapeHtml(t("focus.livePlay"))}" title="${escapeHtml(t("focus.livePlay"))}" hidden>${LIVE}<span>${escapeHtml(t("focus.live"))}</span></button></figure>
+      <figure class="k-focus-print"><img alt=""><div class="k-bigheart" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="${HEART}"/></svg></div></figure>
+      <div class="k-modes" data-k="modes" hidden>
+        <div class="k-modes-set" role="group" aria-label="${escapeHtml(t("focus.liveModes"))}">${LIVE_MODES.map((m) => `<button type="button" data-mode="${m}" aria-pressed="false">${MODE_ICON[m]}<span>${escapeHtml(t(MODE_LABEL[m]))}</span></button>`).join("")}</div>
+        <button class="k-modes-sound" type="button" data-k="sound"></button>
+      </div>
       <aside class="k-panel" role="dialog" aria-modal="true" aria-label="${escapeHtml(t("focus.label"))}">
         <div class="k-panel-top">
           <div class="k-head">
@@ -125,11 +138,11 @@ export class FocusHost {
       if (now - this.lastTap < 350) void this.toggleLike(true);
       this.lastTap = now;
     });
-    this.q("live").addEventListener("click", (e) => {
-      // the button lies on the print: its taps are not taps on the photo (a double tap there likes it)
-      e.stopPropagation();
-      if (this.s && !this.s.closing) this.d.live?.focusPlay();
+    this.q("modes").addEventListener("click", (e) => {
+      const mode = (e.target as HTMLElement).closest<HTMLElement>("[data-mode]")?.dataset.mode as LiveMode | undefined;
+      if (mode && this.s && !this.s.closing) this.d.onLiveMode?.(mode);
     });
+    this.q("sound").addEventListener("click", () => this.d.onToggleSound?.());
     this.q("chips").addEventListener("click", (e) => {
       const chip = (e.target as HTMLElement).closest<HTMLButtonElement>(".k-chip");
       if (!chip) return;
@@ -168,16 +181,20 @@ export class FocusHost {
     return this.s?.photo.id ?? null;
   }
 
-  /** The live mark on the photo: only when its clip can be played. */
+  /** The selector below the photo: only when its clip can be played. */
   setLive(st: FocusLiveState): void {
-    const b = this.q("live");
+    const el = this.q("modes");
     const show = st.available && !!this.s && !this.s.closing;
-    if (show && b.hidden) void this.d.motion.animate(b, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out", essential: true });
+    if (show && el.hidden) void this.d.motion.animate(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: "ease-out", essential: true });
     // removed quietly; keyboard focus must not fall out of the dialog with it
-    if (!show && document.activeElement === b) this.q("close").focus({ preventScroll: true });
-    b.hidden = !show;
-    b.setAttribute("aria-busy", String(st.busy));
-    b.classList.toggle("playing", st.playing);
+    if (!show && el.contains(document.activeElement)) this.q("close").focus({ preventScroll: true });
+    el.hidden = !show;
+    el.setAttribute("aria-busy", String(st.busy));
+    for (const b of el.querySelectorAll<HTMLElement>("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === st.mode));
+  }
+
+  setSound(on: boolean): void {
+    renderSound(this.q("sound"), on);
   }
 
   private showHideConfirm(show: boolean) {
@@ -421,6 +438,11 @@ export class FocusHost {
         }
       }
     }
+    // room for the live photo selector below the print, from the start: the photo must not jump when it appears
+    const modes = this.q("modes");
+    const bar = this.d.live?.offered(p) ? (H < 640 ? 44 : 56) : 0;
+    const gap = bar ? Math.round(H < 640 ? 6 : 14) : 0;
+    pr.h -= bar + gap;
     const { iw, ih } = fit(pr);
     Object.assign(print.style, {
       left: `${pr.x + (pr.w - iw - 2 * m) / 2}px`,
@@ -429,10 +451,10 @@ export class FocusHost {
       height: `${ih + 2 * m}px`,
       padding: `${m}px`,
     });
+    Object.assign(modes.style, { left: `${pr.x}px`, width: `${pr.w}px`, height: `${bar}px`, top: `${pr.y + (pr.h + ih + 2 * m) / 2 + gap}px` });
+    modes.classList.toggle("icons", pr.w < 420);
     // the clip lies inside the mat, also when the sheet grows and the print shrinks while it plays
     print.style.setProperty("--k-mat", `${m}px`);
-    // very narrow photos: the live button keeps only its mark
-    print.classList.toggle("narrow", iw < 180);
     Object.assign(panel.style, { left: `${pn.x}px`, top: `${pn.y}px`, width: `${pn.w}px`, height: `${pn.h}px` });
     panel.dataset.side = side ? "right" : "bottom";
     panel.classList.toggle("compact", pn.h < 550);

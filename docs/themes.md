@@ -87,7 +87,7 @@ themes/<id>/
   set `filter` on those elements yourself. GL tiles are dimmed in the shader. Evening also holds scenes 25 %
   longer; nothing else is needed from a theme.
 - **Live photos (decision 0022) are engine-owned** (`apps/kiosk/src/engine/live.ts`); a DOM theme gets them
-  without doing anything. After a scene has settled, the engine lays a muted `<video>` exactly over the
+  without doing anything. After a scene has settled, the engine lays a `<video>` exactly over the
   photo's `<img>`, as its next sibling, plays the clip once and takes it away; the still stays underneath.
   What it relies on:
   - `photoElements()` returns the elements on show now, each with the photo's `<img>` in a clipping box
@@ -201,7 +201,7 @@ captures, for each decision 0006 viewport:
   saves an override; «Følg standard» inherits again). `--only-appearance` runs just this step,
   `--skip-appearance` skips it;
 - live photos (decision 0022): before / during / after on the wall, every way out of a playing clip, evening dim,
-  prints that move, focus mode's «Levande» button, the settings row, and an idle wall under motion `ingen`.
+  prints that move, the sound switch, focus mode's selector and boomerang, the settings row, and playback under motion `ingen`.
   The clips are small VP9 files (`tools/harness/assets/`), because Playwright's Chromium cannot decode H.264.
   Only this step turns live photos on. `--only-live` runs just this step, `--skip-live` skips it;
 - GL themes only: WebGL context loss (DOM takes over, playback continues), restore (GL again), and a

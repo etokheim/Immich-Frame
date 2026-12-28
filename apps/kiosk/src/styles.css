@@ -277,43 +277,57 @@ body {
   width: calc(100% - 2 * var(--k-mat, 0px));
   height: calc(100% - 2 * var(--k-mat, 0px));
 }
-.k-live-b {
+/* opened live photo: how to show it, below the print */
+.k-modes {
   position: absolute;
-  left: calc(var(--k-mat, 0px) + 10px);
-  bottom: calc(var(--k-mat, 0px) + 10px);
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.k-modes[hidden] { display: none; }
+.k-modes-set {
+  display: flex;
+  height: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+}
+/* on the scrim, whatever the theme: its own dark glass */
+.k-modes-set,
+.k-modes-sound {
+  background: rgba(20, 16, 12, 0.78);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.3);
+}
+.k-modes button {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  gap: 9px;
   min-width: 56px;
-  height: 56px;
-  padding: 0 20px 0 14px;
+  height: 100%;
+  margin: 0;
+  padding: 0 18px;
   border: 0;
-  border-radius: 999px;
-  /* on a photo, so its own dark glass in every theme (like the like counts in the overview) */
-  background: rgba(20, 16, 12, 0.78);
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+  background: none;
   color: #fff;
-  font: 600 17px/1 var(--chrome-font);
+  font: 600 17px/1 var(--chrome-font, inherit);
   cursor: pointer;
 }
-.k-live-b svg {
+.k-modes button.k-modes-sound {
   flex: none;
-  width: 28px;
-  height: 28px;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(20, 16, 12, 0.78);
 }
-.k-focus-print.narrow .k-live-b {
-  padding: 0 14px;
+.k-modes button[aria-pressed="true"],
+.k-modes button.k-modes-sound.on {
+  background: #f6efe2;
+  color: #29241e;
 }
-.k-focus-print.narrow .k-live-b span {
-  display: none;
-}
-.k-live-b[aria-busy="true"] svg,
-.k-live-b.playing svg {
-  opacity: 0.55;
-}
-.k-live-b:active {
-  transform: scale(0.95);
-}
+.k-modes svg { flex: none; width: 24px; height: 24px; }
+.k-modes.icons button { padding: 0 14px; }
+.k-modes.icons button[aria-pressed="false"] span { display: none; }
 .k-bigheart {
   position: absolute;
   left: 50%;

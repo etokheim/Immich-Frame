@@ -75,7 +75,7 @@ export interface FrameSettings {
    */
   pauseMinutes?: number;
   /**
-   * «Levande bilete» (decision 0022): play a live photo's short motion clip once, silently, when the photo
+   * «Levande bilete» (decision 0022): play a live photo's short motion clip once, muted, when the photo
    * appears. New frames start with it on; settings stored before it existed read as off (`upgradeSettings`).
    */
   livePhotos?: boolean;

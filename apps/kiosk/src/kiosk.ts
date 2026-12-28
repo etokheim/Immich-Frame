@@ -13,7 +13,8 @@ import { createEffectHost, type EffectHost } from "./engine/effects.js";
 import { createGLHost, type GLHost } from "./engine/gl.js";
 import { FocusHost } from "./engine/focus.js";
 import { forgetOfflinePhotos } from "./engine/offline.js";
-import { LiveHost } from "./engine/live.js";
+import { LIVE_MODES, LiveHost, type LiveMode } from "./engine/live.js";
+import { Sound } from "./engine/sound.js";
 import { NavHost } from "./engine/nav.js";
 import { NotificationModel } from "./engine/notifications.js";
 import { OverviewHost, type OverviewTab } from "./engine/overview.js";
@@ -252,7 +253,20 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   };
 
   // live photos (decision 0022): a photo's motion clip over its own still, on the wall and in focus mode
+  // Opened live photos: how they are shown is remembered on this display. Sound is one switch, off by itself.
+  const sound = new Sound();
+  const MODE_KEY = "immich-family-frame:live-mode";
+  let liveMode: LiveMode = "live";
+  try {
+    const stored = o.preview ? null : localStorage.getItem(MODE_KEY);
+    liveMode = LIVE_MODES.find((m) => m === stored) ?? "live";
+  } catch {
+    // storage blocked: it lasts until reload
+  }
   const live = new LiveHost({
+    mode: () => liveMode,
+    sound: () => sound.on,
+    onSoundRefused: () => sound.set(false),
     enabled: () => eff.livePhotos === true,
     motion: () => settings.motion,
     // Kino draws its photos in WebGL: clips there play in focus mode only
@@ -274,7 +288,11 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     wallClock: now,
     onTransition,
     onPause: (p) => glHost?.setPaused(p),
-    onPauseReasons: (r) => live.setPauses(r),
+    onPauseReasons: (r) => {
+      // nobody is watching: it is quiet when they come back
+      if (r.includes("hidden") || r.includes("screen")) sound.set(false);
+      live.setPauses(r);
+    },
     onLeave: () => live.leave(),
     onState: (s) => {
       lastState = s;
@@ -315,6 +333,16 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     frameUser: () => config.frameUser,
     inactivityMs: o.inactivityMs,
     live,
+    onLiveMode: (m) => {
+      liveMode = m;
+      try {
+        if (!o.preview) localStorage.setItem(MODE_KEY, m);
+      } catch {
+        // see above
+      }
+      live.modeChanged();
+    },
+    onToggleSound: () => sound.toggle(),
     onHide: o.preview ? undefined : async (id) => {
       hiding.add(id);
       try {
@@ -418,7 +446,16 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     onPrev: () => director.prev(),
     onTogglePause: togglePause,
     onHome: (section) => openOverview(section),
+    sound: () => (eff.livePhotos ? sound.on : null),
+    onToggleSound: () => sound.toggle(),
     onActivity: () => armPauseTimer(),
+  });
+
+  focus.setSound(false);
+  sound.subscribe((on) => {
+    live.soundChanged();
+    focus.setSound(on);
+    nav.sync();
   });
 
   // notifications: default badge unless the theme renders its own (decision 0013)
@@ -474,6 +511,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     const schemeChanged = sc !== wanted;
     // the evening theme takes over at the next chapter boundary (ThemeRuntime.select)
     evening = ev;
+    if (eveningChanged && ev) sound.set(false); // a quiet evening starts quiet
     if (schemeChanged) {
       wanted = sc;
       // a theme with both variants switches at once; the next chapters may pick another theme
@@ -500,6 +538,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     stage.root.dataset.motion = eff.motion;
     director.updateSettings(eff);
     live.settingsChanged();
+    nav.sync();
     const wasEvening = evening;
     reEvaluate();
     const themeChanged = prev.themeId !== eff.themeId || prev.evening.themeId !== eff.evening.themeId || prev.matchContent !== eff.matchContent;
@@ -875,6 +914,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     destroy() {
       director.stop();
       live.dispose();
+      sound.dispose();
       stream?.close();
       ro.disconnect();
       clearInterval(eveningTimer);
