@@ -7,6 +7,7 @@ function offlineWorker(): Plugin {
     name: "frame-offline-worker",
     apply: "build",
     // Run after Vite emits index.html; include lazy chunks, CSS, fonts and other hashed assets.
+    // Not the music (decision 0023): tens of MB, and a wall without a network can be silent.
     enforce: "post",
     async generateBundle(_options, bundle) {
       const source = await readFile(new URL("./src/engine/service-worker.js", import.meta.url), "utf8");
@@ -15,7 +16,7 @@ function offlineWorker(): Plugin {
       const version = createHash("sha256").update(source).update(JSON.stringify(files))
         .update(index?.type === "asset" ? index.source : "").digest("hex").slice(0, 20);
       this.emitFile({type: "asset", fileName: "sw.js", source:
-        `const VERSION = ${JSON.stringify(version)};\nconst SHELL = ${JSON.stringify(["/kiosk/offline.html", ...files.map(x => `/kiosk/${x}`)])};\n${source}`});
+        `const VERSION = ${JSON.stringify(version)};\nconst SHELL = ${JSON.stringify(["/kiosk/offline.html", ...files.filter(x => !x.endsWith(".mp3")).map(x => `/kiosk/${x}`)])};\n${source}`});
     },
   };
 }

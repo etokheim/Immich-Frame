@@ -86,6 +86,8 @@ themes/<id>/
   `data-evening` in evening mode); default `img`. Do not match an element and its own descendant, and do not
   set `filter` on those elements yourself. GL tiles are dimmed in the shader. Evening also holds scenes 25 %
   longer; nothing else is needed from a theme.
+- **Music** ([decision 0023](decisions/0023-music.md)): add `apps/kiosk/src/music/<theme id>-<n>.mp3`; the engine plays it.
+  A theme without files is silent.
 - **Live photos (decision 0022) are engine-owned** (`apps/kiosk/src/engine/live.ts`); a DOM theme gets them
   without doing anything. After a scene has settled, the engine lays a `<video>` exactly over the
   photo's `<img>`, as its next sibling, plays the clip once and takes it away; the still stays underneath.

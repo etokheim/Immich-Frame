@@ -5,6 +5,7 @@ import { enableOffline } from "./engine/offline.js";
 import { schemeParam } from "./engine/control.js";
 import { deviceId } from "./engine/device.js";
 import { builtinThemes } from "./themes.js";
+import { builtinMusic } from "./music.js";
 import { t } from "@frame/shared/i18n";
 
 const root = document.getElementById("kiosk")!;
@@ -21,7 +22,7 @@ async function boot() {
   if (!preview && import.meta.env.PROD) await enableOffline();
   const api = httpApi(token, undefined, undefined, preview);
   try {
-    await createKiosk({ root, api, themes: builtinThemes, statusIntervalMs: preview ? 0 : undefined,
+    await createKiosk({ root, api, themes: builtinThemes, music: builtinMusic, statusIntervalMs: preview ? 0 : undefined,
       dev: params.has("dev") && params.get("dev") !== "0", scheme: schemeParam(location.search), preview,
       // each browser is its own device with its own overrides (decision 0019); the admin preview is none
       deviceId: preview ? null : deviceId() });

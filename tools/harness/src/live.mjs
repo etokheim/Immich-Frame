@@ -19,6 +19,40 @@ export async function liveStep({ theme, page, boot, shot, step, sleep }) {
   // Kino draws its photos in WebGL: clips there play in focus mode only
   const wall = theme !== "kino";
 
+  // music (decision 0023): its own switch in the bar, one track of this theme, room for an opened live photo
+  const music = () => page.evaluate(() => window.H.kiosk.music.state());
+  const untilMusic = async (fn, ms = 15000) => {
+    const t0 = Date.now();
+    let m = await music();
+    while (!fn(m) && Date.now() - t0 < ms) {
+      await sleep(80);
+      m = await music();
+    }
+    return m;
+  };
+  await boot({ live: "own", order });
+  await page.evaluate(() => window.H.kiosk.nav.show());
+  await sleep(400);
+  const quiet = await music();
+  await page.click(".k-nav-music");
+  let m = await untilMusic((x) => x.volume > 0.59 && x.time > 0.5);
+  const bar = await page.evaluate(() => {
+    const n = document.querySelector(".k-nav").getBoundingClientRect();
+    const bs = [...document.querySelectorAll(".k-nav-b")].map((b) => { const r = b.getBoundingClientRect(); return { c: b.className, on: b.classList.contains("on"), label: b.getAttribute("aria-label"), w: r.width, h: r.height }; });
+    return { fits: n.left >= 0 && n.right <= innerWidth, bs };
+  });
+  step("music: off at first, on from the bar with this theme's track; six buttons ≥ 44 px fit",
+    !quiet.on && m.on && !m.paused && m.time > 0.5 && m.src.includes(theme) && bar.fits && bar.bs.length === 6 && bar.bs.every((b) => b.w >= 44 && b.h >= 44 && b.label) && bar.bs[4].on, { quiet, m, bar });
+  await shot("live-music-bar");
+  const other = theme === "stille" ? "galleriveggen" : "stille";
+  await page.evaluate((id) => window.H.kiosk.setOverrides({ themeId: id, matchContent: false }), other);
+  m = await untilMusic((x) => x.theme === other && x.volume > 0.59, 30000);
+  step("music follows the theme", m.theme === other && m.src.includes(other) && !m.paused, m);
+  await page.evaluate(() => window.H.kiosk.nav.show());
+  await page.click(".k-nav-music");
+  m = await untilMusic((x) => x.paused);
+  step("music off: it fades out and lets go of the file", !m.on && m.paused && m.src === null, m);
+
   // a) the wall
   await boot({ live: "own", order });
   if (!wall) {

@@ -1,5 +1,5 @@
 import "@frame/kiosk/styles.css";
-import { createKiosk, fixedClock, builtinThemes, type Kiosk } from "@frame/kiosk";
+import { createKiosk, fixedClock, builtinMusic, builtinThemes, type Kiosk } from "@frame/kiosk";
 import type { FrameEvent, MotionLevel, Scheme } from "@frame/shared";
 import { chapters, config, occasionChapters, photos, TODAY, USERS, newActivity, withClips } from "./fixtures.js";
 import { MockApi } from "./mockApi.js";
@@ -79,6 +79,7 @@ const H = {
       root,
       api,
       themes: builtinThemes,
+      music: builtinMusic,
       clock: fixedClock(o.at ?? TODAY),
       seed: o.seed ?? 7,
       autoplay: o.autoplay ?? false,

@@ -969,6 +969,12 @@ body {
   }
 }
 
+/* sound and music that are on (decisions 0022, 0023) */
+.k-nav-b.on {
+  background: var(--chrome-chip);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
 /* ---------- status beside the clock (decisions 0012, 0013): paused pill + unread badge ---------- */
 .k-status {
   position: absolute;
