@@ -153,6 +153,8 @@ export interface ThemeRuntimeOptions {
   scheme?: () => Scheme;
   /** Called when the scheme shown changes (theme mount or appearance change). */
   onScheme?: (s: Scheme) => void;
+  /** Another theme was mounted. */
+  onTheme?(): void;
   /** GL backend (created lazily unless `create` is false; null without WebGL). */
   gl?: (create?: boolean) => GLHost | null;
   fallbackId?: string;
@@ -277,6 +279,7 @@ export class ThemeRuntime implements ThemeHost {
       engine: this.o.services,
     });
     this.applyChromeVars();
+    this.o.onTheme?.();
     return this.instance;
   }
 

@@ -5,3 +5,4 @@ export { ImageCache } from "./engine/images.js";
 export { createMotion, adjustTiming } from "./engine/motion.js";
 export { LRU, seededRandom, fixedClock, realClock, type Clock } from "./engine/util.js";
 export { builtinThemes } from "./themes.js";
+export { builtinMusic } from "./music.js";

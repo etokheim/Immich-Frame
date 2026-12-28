@@ -14,6 +14,7 @@ import { createGLHost, type GLHost } from "./engine/gl.js";
 import { FocusHost } from "./engine/focus.js";
 import { forgetOfflinePhotos } from "./engine/offline.js";
 import { LIVE_MODES, LiveHost, type LiveMode } from "./engine/live.js";
+import { Music } from "./engine/music.js";
 import { Sound } from "./engine/sound.js";
 import { NavHost } from "./engine/nav.js";
 import { NotificationModel } from "./engine/notifications.js";
@@ -27,6 +28,8 @@ export interface KioskOptions {
   root: HTMLElement;
   api: KioskApi;
   themes: Record<string, ThemeModule>;
+  /** Background music: track URLs per theme id (decision 0023). None: no music button. */
+  music?: Record<string, readonly string[]>;
   /** Wall clock (harness: fixed date). Default: real clock corrected by the server's time. */
   clock?: Clock;
   seed?: number;
@@ -78,6 +81,8 @@ export interface Kiosk {
   images: ImageCache;
   /** Live photos (decision 0022). */
   live: LiveHost;
+  /** Background music (decision 0023; null without tracks, and in the admin preview). */
+  music: Music | null;
   /** Average fps measured during the last transitions (null until one ran). */
   fps(): number | null;
   handleEvent(e: FrameEvent): void;
@@ -208,6 +213,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   // set once applyDim exists; the runtime calls it when the wall's scheme changes (theme mount)
   let onSchemeShown: () => void = () => {};
 
+  const music: Music | null = !o.preview && o.music && Object.keys(o.music).length ? new Music({ tracks: o.music, theme: () => runtime.currentId }) : null;
   const runtime = new ThemeRuntime({
     stage,
     modules: o.themes,
@@ -219,6 +225,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     eveningTheme: () => (evening ? eff.evening.themeId : null),
     scheme: () => wanted,
     onScheme: () => onSchemeShown(),
+    onTheme: () => music?.themeChanged(),
     gl,
     now: () => clock.now(),
   });
@@ -255,6 +262,8 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
   // live photos (decision 0022): a photo's motion clip over its own still, on the wall and in focus mode
   // Opened live photos: how they are shown is remembered on this display. Sound is one switch, off by itself.
   const sound = new Sound();
+  let heard = false;
+  const makeRoom = () => music?.duck(heard && sound.on);
   const MODE_KEY = "immich-family-frame:live-mode";
   let liveMode: LiveMode = "live";
   try {
@@ -275,7 +284,11 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     online: () => lastState !== "offline",
     paper: () => runtime.manifest()?.paper?.trim() || "img",
     bounds: () => stage.root.getBoundingClientRect(),
-    onFocusState: (s) => focus.setLive(s),
+    onFocusState: (s) => {
+      heard = s.playing && s.mode === "live";
+      makeRoom();
+      focus.setLive(s);
+    },
   });
 
   let lastState: DirectorState = "loading";
@@ -290,7 +303,10 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     onPause: (p) => glHost?.setPaused(p),
     onPauseReasons: (r) => {
       // nobody is watching: it is quiet when they come back
-      if (r.includes("hidden") || r.includes("screen")) sound.set(false);
+      if (r.includes("hidden") || r.includes("screen")) {
+        sound.set(false);
+        music?.power.set(false);
+      }
       live.setPauses(r);
     },
     onLeave: () => live.leave(),
@@ -447,12 +463,16 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     onTogglePause: togglePause,
     onHome: (section) => openOverview(section),
     sound: () => (eff.livePhotos ? sound.on : null),
+    music: () => music?.power.on ?? null,
+    onToggleMusic: () => music?.power.toggle(),
     onToggleSound: () => sound.toggle(),
     onActivity: () => armPauseTimer(),
   });
 
   focus.setSound(false);
+  music?.power.subscribe(() => nav.sync());
   sound.subscribe((on) => {
+    makeRoom();
     live.soundChanged();
     focus.setSound(on);
     nav.sync();
@@ -908,6 +928,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
     runtime,
     images,
     live,
+    music,
     fps,
     handleEvent,
     debug,
@@ -915,6 +936,7 @@ export async function createKiosk(o: KioskOptions): Promise<Kiosk> {
       director.stop();
       live.dispose();
       sound.dispose();
+      music?.dispose();
       stream?.close();
       ro.disconnect();
       clearInterval(eveningTimer);

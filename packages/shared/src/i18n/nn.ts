@@ -52,6 +52,8 @@ export const nn = {
   "focus.live": "Levande",
   "sound.on": "Slå på lyden",
   "sound.off": "Slå av lyden",
+  "music.on": "Slå på musikken",
+  "music.off": "Slå av musikken",
   "focus.liveModes": "Vis det levande biletet som",
   "focus.boomerang": "Boomerang",
   "focus.still": "Stillbilete",

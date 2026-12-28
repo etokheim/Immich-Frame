@@ -4,12 +4,16 @@ import { t } from "@frame/shared/i18n";
 export const SOUND_MS = 15 * 60_000;
 
 /**
- * This display's one sound switch (decision 0022). Always off at start, never stored; on, it lasts 15 minutes.
+ * This display's one sound switch (decision 0022), and its music switch (0023). Always off at start, never stored;
+ * on, it goes off by itself.
  * It only says whether sound is allowed: what plays decides whether it has any.
  */
 export class Sound {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private listeners = new Set<(on: boolean) => void>();
+
+  /** `ms`: how long it stays on. */
+  constructor(private ms = SOUND_MS) {}
 
   get on(): boolean {
     return this.timer !== null;
@@ -18,7 +22,7 @@ export class Sound {
   set(on: boolean): void {
     const was = this.on;
     if (this.timer) clearTimeout(this.timer);
-    this.timer = on ? setTimeout(() => this.set(false), SOUND_MS) : null;
+    this.timer = on ? setTimeout(() => this.set(false), this.ms) : null;
     if (was !== on) for (const fn of [...this.listeners]) fn(on);
   }
 
