@@ -536,7 +536,9 @@ input[type="time"], input[type="date"] { min-width: 0; }
 /* ---------- Dialog ---------- */
 .dialog { border: 0; border-radius: 6px; padding: 0; width: min(520px, calc(100vw - 32px)); background: var(--paper); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.5); }
 .dialog::backdrop { background: var(--backdrop); }
-.dialog form { padding: 28px; display: grid; gap: 14px; }
+.dialog form { padding: 28px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; overflow-wrap: anywhere; }
+/* names from outside (accounts, frames) can be long and without spaces: wrap instead of widening the dialog */
+.dialog .btn { max-width: 100%; white-space: normal; }
 .dialog-title { font-size: 30px; }
 .dialog p { color: var(--ink-2); }
 

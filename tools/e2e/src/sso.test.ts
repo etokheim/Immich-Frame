@@ -117,12 +117,27 @@ test('SSO: link from «Kontoen min» takes over the duplicate; password sign-in 
     // link from «Kontoen min»: confirm the take-over
     await admin.page.goto(`${origin}/account`);
     await shot(admin.page,'15-account-methods');
+    // Authentik may name the duplicate with a UUID: the dialog must wrap it, not grow past its own edge
+    const longName = 'Erling-7f2ef17d-0e61-4eed-b67e-3429b961c55c';
+    await admin.page.route('**/api/auth/oidc/link/takeover', async route => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({response, json:{...await response.json(), username:longName}});
+    });
     await admin.page.getByRole('button',{name:'Kopla til Authentik'}).click();
     const dialog = admin.page.getByRole('dialog');
     await dialog.getByText('Ta over den andre kontoen?').waitFor();
-    await dialog.getByText('«erling» blir sletta, og Authentik loggar deg inn som «ola» frå no av.').waitFor();
-    await shot(admin.page,'16-account-takeover');
-    await dialog.getByRole('button',{name:'Slett «erling» og ta over'}).click();
+    await dialog.getByText(`«${longName}» blir sletta, og Authentik loggar deg inn som «ola» frå no av.`).waitFor();
+    for (const viewport of [{width:390,height:844}, desktop]) {
+      await admin.page.setViewportSize(viewport);
+      const over = await dialog.evaluate(d => {
+        const right = d.getBoundingClientRect().right;
+        return [d.scrollWidth - d.clientWidth, ...[...d.querySelectorAll('button')].map(b => Math.max(b.getBoundingClientRect().right - right, b.scrollWidth - b.clientWidth))];
+      });
+      assert.ok(over.every(px => px <= 0), `dialog content overflows by ${over}px at ${viewport.width}`);
+      await shot(admin.page,'16-account-takeover');
+    }
+    await dialog.getByRole('button',{name:'Slett og ta over'}).click();
     await admin.page.getByText('Authentik er kopla til kontoen din.').waitFor();
     await admin.page.locator('[data-method="sso"]').getByRole('button',{name:'Kopla frå'}).waitFor();
     assert.equal(new URL(admin.page.url()).search,'');

@@ -117,7 +117,7 @@ export function Account() {
         </section>
       )}
 
-      <Confirm open={!!takeover} title={t("account.takeover.title")} confirmLabel={t("account.takeover.confirm", { other: takeover?.username ?? "" })} tone="danger"
+      <Confirm open={!!takeover} title={t("account.takeover.title")} confirmLabel={t("account.takeover.confirm")} tone="danger"
         busy={busy === "takeover"} onConfirm={() => void finishTakeover(true)} onClose={() => void finishTakeover(false)}
         body={takeover ? t("account.takeover.body", { other: takeover.displayName ? `${takeover.username} (${takeover.displayName})` : takeover.username, sso: ssoName }) : undefined}>
         {takeover && <p className="takeover-result">{t("account.takeover.result", { other: takeover.username, me: me.username, sso: ssoName })}</p>}
