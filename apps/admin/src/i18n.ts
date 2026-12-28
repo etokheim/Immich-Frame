@@ -467,7 +467,7 @@ export const nnAdmin = {
   "account.takeover.title": "Ta over den andre kontoen?",
   "account.takeover.body": "{sso}-kontoen din har alt laga kontoen «{other}» her. Han har ingen rammer eller nøklar.",
   "account.takeover.result": "«{other}» blir sletta, og {sso} loggar deg inn som «{me}» frå no av.",
-  "account.takeover.confirm": "Slett «{other}» og ta over",
+  "account.takeover.confirm": "Slett og ta over",
   "account.linked": "Kopla til",
   "account.removePassword": "Fjern passordet",
   "account.removePasswordBody": "Etterpå loggar du berre inn med SSO. Du kan ikkje setje passordet tilbake sjølv; ein administrator kan lage ein ny passordkonto ved behov.",
