@@ -400,6 +400,10 @@ input[type="time"], input[type="date"] { min-width: 0; }
 .swatch-jul::before { content: ""; position: absolute; left: -2%; right: -2%; top: 10%; height: 10%; border-bottom: 1.5px solid #ad3a30; border-radius: 0 0 50% 50%; }
 .swatch-jul .sw-print { border-color: #f4eee2; }
 .swatch-jul .sw-label { color: #d8b46e; }
+/* Nyttår: fireworks over a midnight fjord */
+.swatch-nyttar { background: radial-gradient(circle at 80% 24%, #ffe9b0 0 1.5%, rgba(255,205,110,.55) 6%, transparent 17%), radial-gradient(circle at 9% 30%, #ffd0e4 0 1.5%, rgba(255,105,170,.5) 6%, transparent 16%), radial-gradient(90% 40% at 50% 100%, rgba(196,84,140,.5), transparent), linear-gradient(180deg, #0b1030, #251b4c 62%, #4a2a5c); }
+.swatch-nyttar .sw-print { border-color: #f6f2f7; }
+.swatch-nyttar .sw-label { color: #f0c979; }
 .swatch-bursdag { background: linear-gradient(160deg, #fcf9f3, #f1eadd); }
 .swatch-bursdag::before { content: ""; position: absolute; inset: 0 0 auto; height: 14%; background: linear-gradient(90deg, #d79c94 0 12.5%, #d6aa55 0 25%, #9db39a 0 37.5%, #8ea9c4 0 50%, #c2564a 0 62.5%, #e6cfa6 0 75%, #d79c94 0 87.5%, #9db39a 0); clip-path: polygon(0 0, 100% 0, 100% 10%, 93.75% 100%, 87.5% 10%, 81.25% 100%, 75% 10%, 68.75% 100%, 62.5% 10%, 56.25% 100%, 50% 10%, 43.75% 100%, 37.5% 10%, 31.25% 100%, 25% 10%, 18.75% 100%, 12.5% 10%, 6.25% 100%, 0 10%); }
 .swatch-bursdag .sw-print { border-color: #fff; border-width: 3px 3px 9px; }

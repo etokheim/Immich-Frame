@@ -251,6 +251,13 @@ export const occasionChapters: Array<Chapter & { forTheme: string }> = [
     themeOverride: null,
   },
   {
+    id: "c-nyttar",
+    forTheme: "nyttar",
+    info: info("occasion", { occasion: "new_year", title: "Godt nyttår" }),
+    photos: [2, 36, 0, 5, 21, 33, 40, 6].map((i, k) => ({ ...P(i), takenAt: `${2025 - k}-12-31T2${k % 4}:15:00` })),
+    themeOverride: null,
+  },
+  {
     id: "c-bursdag",
     forTheme: "bursdag",
     info: info("birthday", { occasion: "birthday", title: "Ingrid fyller 7", person: { id: "b-ingrid", name: "Ingrid" } }),

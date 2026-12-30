@@ -8,7 +8,7 @@ export type CollectionKind =
   | "vintage"
   | "mix";
 
-export type Occasion = "christmas" | "constitution_day" | "birthday" | "easter" | "midsummer";
+export type Occasion = "christmas" | "new_year" | "constitution_day" | "birthday" | "easter" | "midsummer";
 
 export interface PhotoPerson {
   id: string;
@@ -78,4 +78,9 @@ export interface ProgrammePage {
   chapters: Chapter[];
   /** True when the frame has no photos at all (show the empty state). */
   empty: boolean;
+  /**
+   * ISO time at which these chapters stop being right (New Year's night starts or ends, decision 0024). From then
+   * on the display drops what it has queued and asks from the start.
+   */
+  until?: string;
 }

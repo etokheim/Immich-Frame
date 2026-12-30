@@ -31,7 +31,7 @@
   with one scheme keeps it. The engine sets `settings.scheme`, `data-scheme` and `data-tone` on the stage
   root and re-reads `chromeVars()`; a two-scheme theme switches live, mid-scene. Galleriveggen (charcoal
   gallery after hours), Kjøkkenbordet (lamp-lit dark table; the focus card stays a paper note) and Stille
-  (slate) have both; Kino, Jul and Lysbilete are dark; Bursdag is light. While a device wants dark, a
+  (slate) have both; Kino, Jul, Nyttår and Lysbilete are dark; Bursdag is light. While a device wants dark, a
   content-matched theme only takes over if it can be dark.
 - **Evening (Kveldsmodus) only dims and calms.** Same five sources as before (Tidsplan, Følg eininga, Følg
   Home Assistant, Alltid, Aldri). It never changes the theme's scheme and never dims a dark wall: the

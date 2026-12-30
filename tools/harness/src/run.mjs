@@ -147,6 +147,12 @@ for (const vp of viewports) {
       glod: [{ label: "peak", ms: 800 }, { label: "1300ms", ms: 1300 }],
       krossfade: [{ label: "330ms", ms: 330 }],
     },
+    nyttar: {
+      glitter: [{ label: "1000ms", ms: 1000 }],
+      sprett: [{ label: "800ms", ms: 800 }],
+      rakett: [{ label: "1200ms", ms: 1200 }, { label: "1900ms", ms: 1900 }],
+      krossfade: [{ label: "330ms", ms: 330 }],
+    },
     bursdag: {
       konfetti: [{ label: "900ms", ms: 900 }, { label: "1700ms", ms: 1700 }],
       kast: [{ label: "700ms", ms: 700 }],
@@ -210,6 +216,7 @@ for (const vp of viewports) {
     await sleep(800);
     const FPS_RUN =
       { kjokkenbordet: ["skuv", "lyft", "samle", "skuv", "lyft"], jul: ["sving", "snofall", "glod", "sving", "snofall"],
+        nyttar: ["sprett", "glitter", "rakett", "sprett", "glitter"],
         bursdag: ["kast", "konfetti", "kast", "konfetti", "kast"], stille: ["tona", "tona", "pust", "tona", "krossfade"],
         lysbilete: ["karusell", "klikk", "klikk", "klikk", "karusell"] }[theme] ??
       (theme === "kino" ? ["lyslekkasje", "flytande", "zoom", "morf", "flytande"] : ["omheng", "lyssveip", "blekk", "omheng", "lyssveip"]);
@@ -444,7 +451,7 @@ for (const vp of viewports) {
 
   // 8b) content-matched themes (decision 0005): Galleriveggen hands the occasion chapter to this theme at
   // the chapter boundary and takes the next chapter back
-  const OCCASION = { jul: "c-jul", bursdag: "c-bursdag" }[theme];
+  const OCCASION = { jul: "c-jul", nyttar: "c-nyttar", bursdag: "c-bursdag" }[theme];
   if (OCCASION && vp === viewports[0]) {
     await boot({ theme: "galleriveggen", order: ["c-size-3", OCCASION, "c-mix"] });
     const seq = [];
@@ -613,7 +620,7 @@ for (const vp of viewports) {
 
     let s0 = await until((v) => v.badge !== null);
     step("badge shows the seeded unread count", s0.badge === "3" && s0.unread === 3, s0);
-    if (["galleriveggen", "jul", "bursdag", "kjokkenbordet"].includes(theme)) step("badge sits beside the clock", s0.badgeAnchored === "clock", s0.badgeAnchored);
+    if (["galleriveggen", "jul", "nyttar", "bursdag", "kjokkenbordet"].includes(theme)) step("badge sits beside the clock", s0.badgeAnchored === "clock", s0.badgeAnchored);
     await shot("nav-badge");
 
     const empty = await tpage.evaluate(() => window.H.emptyPoint());

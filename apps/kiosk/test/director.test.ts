@@ -122,6 +122,37 @@ describe("Director scheduling", () => {
     d.stop();
   });
 
+  it.each([
+    ["with a full queue", 3],
+    ["when the next page is fetched just after the hour", 1],
+  ])("drops what is queued when the page's time is up: %s", async (_name, queued) => {
+    const edge = Date.parse("2026-12-31T22:00:00Z");
+    vi.setSystemTime(edge - 10_000);
+    const { host, entered } = makeHost();
+    let page = 0;
+    const api = {
+      shown: vi.fn(async () => {}),
+      // the server's answer depends on when it is asked
+      programme: vi.fn(async (): Promise<ProgrammePage> => {
+        const night = Date.now() >= edge;
+        const id = `${night ? "night" : "before"}${page++}`;
+        return {
+          chapters: Array.from({ length: night ? 4 : queued }, (_, i) => chapter(`${id}-${i}`, 8)),
+          empty: false,
+          until: new Date(night ? edge + 3 * 3_600_000 : edge).toISOString(),
+        };
+      }),
+    };
+    const d = new Director({ api, host, config, now: () => Date.now() });
+    d.start();
+    for (let i = 0; i < 12; i++) await vi.advanceTimersByTimeAsync(TEMPO_MS.normal);
+    const names = entered.map((p) => p.photos[0]!.id.slice(0, 5));
+    expect(names.slice(0, 2)).toEqual(["befor", "befor"]);
+    expect(new Set(names.slice(2))).toEqual(new Set(["night"]));
+    expect(new Set(entered.slice(2).map((p) => p.photos[0]!.id)).size).toBe(entered.length - 2);
+    d.stop();
+  });
+
   it("pauses the dwell and resumes with the remaining time", async () => {
     const { host, entered } = makeHost();
     const { api } = makeApi([{ chapters: [chapter("c1", 6)], empty: false }]);

@@ -602,7 +602,7 @@ if (!live) test('fake Immich: motion «ingen» leaves every theme idle between f
     await page.goto(fixture.frame.displayUrl,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(() => !!localStorage.getItem('immich-family-frame:device-id'),null,{polling:250});
     const id = await page.evaluate(() => localStorage.getItem('immich-family-frame:device-id'));
-    for (const theme of ['galleriveggen','kjokkenbordet','stille','lysbilete','kino','jul','bursdag']) {
+    for (const theme of ['galleriveggen','kjokkenbordet','stille','lysbilete','kino','jul','nyttar','bursdag']) {
       await fixture.call<AdminDevice>(`${admin}/devices/${id}`,200,'PATCH',{overrides:{themeId:theme, motion:'ingen'}});
       await page.reload({waitUntil:'domcontentloaded'});
       await page.waitForFunction(t => document.querySelector<HTMLElement>('.k-root')?.dataset.motion === 'ingen'
@@ -716,11 +716,11 @@ if (!live) test('fake Immich: two devices of one frame keep their own overrides;
     await left.waitForFunction(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme === 'dark');
     await scheme('light');
     // a theme with only a dark variant (Kino/Jul) stays dark; the others follow
-    if (!['kino','jul','lysbilete'].includes(theme ?? '')) await left.waitForFunction(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme === 'light');
+    if (!['kino','jul','nyttar','lysbilete'].includes(theme ?? '')) await left.waitForFunction(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme === 'light');
     // a message from another origin is ignored
     await left.evaluate(() => window.postMessage({type:'immich-family-frame:scheme', scheme:'dark'}, '*'));
     await page.waitForTimeout(500);
-    if (!['kino','jul','lysbilete'].includes(theme ?? '')) assert.equal(await left.evaluate(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme), 'light');
+    if (!['kino','jul','nyttar','lysbilete'].includes(theme ?? '')) assert.equal(await left.evaluate(() => document.querySelector<HTMLElement>('.k-root')!.dataset.scheme), 'light');
     // ?scheme=dark from the display URL applies at boot
     const direct = await ctx.newPage();
     await direct.goto(`${fixture.frame.displayUrl}?scheme=dark`,{waitUntil:'domcontentloaded'});

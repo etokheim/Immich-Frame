@@ -52,6 +52,11 @@ describe("affinity matching", () => {
   it("uses the built-in manifests", () => {
     expect(themeScore(builtinThemes.jul!.manifest, christmas())).toBe(1);
     expect(themeScore(builtinThemes.jul!.manifest, birthday())).toBe(0);
+    const ny = chapter("ny", { kind: "occasion", occasion: "new_year", title: "Godt nyttår" });
+    const all = Object.values(builtinThemes).map((m) => m.manifest);
+    expect(bestMatch(all, ny, "galleriveggen")).toBe("nyttar");
+    expect(bestMatch(all, ny, "kino", { darkOnly: true })).toBe("nyttar");
+    expect(bestMatch(all, christmas(), "galleriveggen")).toBe("jul");
     if (builtinThemes.bursdag) {
       expect(themeScore(builtinThemes.bursdag.manifest, birthday())).toBe(1);
       expect(themeScore(builtinThemes.bursdag.manifest, christmas())).toBe(0);
