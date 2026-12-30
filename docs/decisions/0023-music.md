@@ -18,7 +18,7 @@ bar beside the sound switch.
 | Tracks | Made with |
 |---|---|
 | `bursdag-1`, `galleriveggen-1`, `jul-1`, `jul-2`, `kino-1`, `kjokkenbordet-1`, `kjokkenbordet-2`, `lysbilete-1`, `stille-1` | Stable Audio 2.5 (fal.ai) |
-| `bursdag-2`, `galleriveggen-2`, `kino-2`, `lysbilete-2` | Lyria 4 (Google, through OpenRouter) |
+| `bursdag-2`, `galleriveggen-2`, `kino-2`, `lysbilete-2`, `nyttar-1`, `nyttar-2` | Lyria 4 (Google, through OpenRouter) |
 | `stille-2` | Composed as MIDI by the agent, played with FluidSynth and the FluidR3 GM SoundFont (MIT) |
 
 **Why one audio element.** Browsers that allow sound only after a tap may allow it per element. So one element is
