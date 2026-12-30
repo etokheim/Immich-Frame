@@ -27,4 +27,4 @@
   unset keys inherit the frame's settings (decision 0019).
 - Planned themes, in order: **Galleriveggen** (default; sketch A), **Kino** (sketch B, also the evening
   theme), **Kjøkkenbordet** (sketch C), **Lysbildefremvisning** (vintage affinity), **Stille** (calm,
-  one photo, minimal motion), and occasion themes (Bursdag, Jul).
+  one photo, minimal motion), and occasion themes (Bursdag, Jul, Nyttår).

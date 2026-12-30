@@ -54,6 +54,36 @@ describe('birthday', () => {
   });
 });
 
+describe('New Year’s night (decision 0024)', () => {
+  const zone = 'Europe/Oslo';
+  const plain = Array.from({length:30},(_,i) => photo(`p${i}`,`2020-06-${String(1+i%28).padStart(2,'0')}T1${i%10}:00:00`));
+  const party = Array.from({length:7},(_,i) => photo(`n${i}`,`${2018+i}-12-31T2${i%4}:00:00`,{}, {theme:'kino'}));
+  const run = (photos: CandidatePhoto[], at: string, count = 12) => schedule(photos,{now:date(at),zone,seed:'s',count,recent:[]});
+  it.each([
+    ['2026-12-31T21:59:59Z',false,'2026-12-31T22:00:00.000Z'],
+    ['2026-12-31T22:00:00Z',true,'2027-01-01T01:00:00.000Z'],
+    ['2026-12-31T23:30:00Z',true,'2027-01-01T01:00:00.000Z'],
+    ['2027-01-01T00:59:59Z',true,'2027-01-01T01:00:00.000Z'],
+    ['2027-01-01T01:00:00Z',false,undefined],
+    ['2026-12-29T12:00:00Z',false,undefined],
+  ])('at %s: takeover %s, until %s', (at,on,until) => {
+    const page = run([...plain,...party],at);
+    expect(page.chapters).toHaveLength(12);
+    expect(page.until).toBe(until);
+    const only = page.chapters.every(c => c.themeOverride === 'nyttar' && c.info.occasion === 'new_year' && c.photos.every(p => p.id.startsWith('n')));
+    expect(only).toBe(on);
+  });
+  it('leaves a frame without New Year photos alone', () => {
+    const page = run(plain,'2026-12-31T23:30:00Z');
+    expect(page.until).toBeUndefined();
+    expect(page.chapters.every(c => c.themeOverride === null && c.photos.length > 0)).toBe(true);
+  });
+  it('keeps going with a single photo', () => {
+    const page = run([...plain,party[0]!],'2026-12-31T23:30:00Z',5);
+    expect(page.chapters.map(c => c.photos.map(p => p.id))).toEqual(Array(5).fill(['n0']));
+  });
+});
+
 describe('occasions', () => {
   const photos = [
     photo('dec20','2025-12-20T09:00:00'),photo('dec31','2025-12-31T09:00:00'),photo('dec19','2025-12-19T09:00:00'),photo('current','2026-12-20T09:00:00'),
@@ -62,14 +92,32 @@ describe('occasions', () => {
     photo('17mai',null,{},{albums:[album('mai','17. mai')]}),photo('syttande',null,{},{albums:[album('17','På syttande')]}),photo('nasjonal',null,{},{albums:[album('dag','NASJONALDAG')]}),
     photo('117mai',null,{},{albums:[album('no2','117. mai')]}),
   ];
+  it('celebrates New Year from 27 December through 3 January, the night itself included', () => {
+    const ps = [
+      photo('eve25','2025-12-31T22:00:00'),photo('day26','2026-01-01T00:20:00'),photo('dec30','2025-12-30T12:00:00'),photo('jan2','2026-01-02T12:00:00'),
+      photo('eve26','2026-12-31T21:00:00'),photo('day27','2027-01-01T00:20:00'),
+      photo('album',null,{}, {albums:[album('n','Nyttårsaften 2024')]}),photo('other',null,{}, {albums:[album('n2','Nytt år, nytt kjøken')]}),
+    ];
+    for (const [at,on] of [['2026-12-26T22:59:59Z',false],['2026-12-26T23:00:00Z',true],['2027-01-03T22:59:59Z',true],['2027-01-03T23:00:00Z',false]] as const) {
+      const gs = group('occasion',ps,date(at)).filter(g => g.info.occasion === 'new_year');
+      expect(gs).toHaveLength(on ? 1 : 0);
+      if (on) expect(ids(gs[0]!.photos)).toEqual(['eve25','day26','eve26','day27','album']);
+    }
+  });
+  it('gives newly shared New Year photos a chapter of their own, only in the season', () => {
+    const ps = [photo('party','2026-12-31T23:30:00',{isNew:true}),photo('cat','2026-12-28T10:00:00',{isNew:true})];
+    const of = (at: string) => group('new',ps,date(at)).map(g => [g.info.occasion,ids(g.photos)]);
+    expect(of('2027-01-02T12:00:00Z')).toEqual([['new_year',['party']],[null,['cat']]]);
+    expect(of('2027-01-04T12:00:00Z')).toEqual([[null,['party','cat']]]);
+  });
   it.each([
-    ['2026-11-30T22:59:59Z',null],['2026-11-30T23:00:00Z','christmas'],['2026-12-26T22:59:59Z','christmas'],['2026-12-26T23:00:00Z',null],
+    ['2026-11-30T22:59:59Z',null],['2026-11-30T23:00:00Z','christmas'],['2026-12-26T22:59:59Z','christmas'],['2026-12-26T23:00:00Z','new_year'],
     ['2027-05-13T21:59:59Z',null],['2027-05-13T22:00:00Z','constitution_day'],['2027-05-17T21:59:59Z','constitution_day'],['2027-05-17T22:00:00Z',null],
   ])('applies exact frame-zone windows and member rules at %s', (at, occasion) => {
     const gs = group('occasion',photos,date(at));
     if (!occasion) { expect(gs).toEqual([]); return; }
     expect(gs[0]?.info.occasion).toBe(occasion);
-    expect(ids(gs[0]!.photos)).toEqual(occasion === 'christmas' ? ['dec20','dec31','jul','julaftan','julaften'] : ['may17','17mai','syttande','nasjonal']);
+    expect(ids(gs[0]!.photos)).toEqual(occasion === 'new_year' ? ['dec31'] : occasion === 'christmas' ? ['dec20','dec31','jul','julaftan','julaften'] : ['may17','17mai','syttande','nasjonal']);
   });
 });
 

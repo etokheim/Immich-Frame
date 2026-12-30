@@ -65,12 +65,32 @@ function birthdayGroups(photos: CandidatePhoto[], clock: ReturnType<typeof local
       title: birthYear > 0 && year > birthYear ? t('chapter.birthdayAge',{name,age:year-birthYear}) : t('chapter.birthday',{name})}, matches);
   });
 }
+/** 27 December through 3 January: the days before, and the ones when photos from the night itself are shared. */
+const newYearSeason = (monthDay: string) => monthDay >= '12-27' || monthDay <= '01-03';
+const NEW_YEAR_ALBUMS = ['nyttar','nyttarsaftan','nyttarsaften','nyttarsfest','nyttarskveld'];
+/** Taken on 31 December or 1 January of any year, or in a New Year album. */
+export function isNewYearPhoto(x: CandidatePhoto): boolean {
+  const day = x.photo.takenAt?.slice(5,10);
+  return day === '12-31' || day === '01-01' || !!x.albums?.some(a => words(a.name).some(w => NEW_YEAR_ALBUMS.includes(w)));
+}
+type Clock = ReturnType<typeof localClock>;
+/** New Year's night (decision 0024): from 23:00 on 31 December to 02:00, frame time. */
+export const isNewYearNight = ({monthDay,hour}: Pick<Clock,'monthDay' | 'hour'>) => (monthDay === '12-31' && hour === 23) || (monthDay === '01-01' && hour < 2);
+/** When New Year's night next starts or ends, if that is less than a day away. */
+export function newYearNightEdge(now: number, zone: string): number | null {
+  const {monthDay} = localClock(now,zone);
+  if (monthDay !== '12-30' && monthDay !== '12-31' && monthDay !== '01-01') return null;
+  const on = isNewYearNight(localClock(now,zone)), step = HOUR_MS / 4;
+  for (let at = (Math.floor(now / step) + 1) * step; at <= now + DAY_MS; at += step) if (isNewYearNight(localClock(at,zone)) !== on) return at;
+  return null;
+}
 function occasionGroups(photos: CandidatePhoto[], clock: ReturnType<typeof localClock>): Candidate[] {
   const {monthDay,year} = clock;
   if (monthDay >= '12-01' && monthDay <= '12-26') return candidate({...info('occasion'), occasion:'christmas', title:t('chapter.christmas')}, photos.filter(x => {
     const day = x.photo.takenAt?.slice(5,10) ?? '';
     return (takenYear(x) < year && day >= '12-20' && day <= '12-31') || x.albums?.some(a => words(a.name).some(w => ['jul','julaftan','julaften'].includes(w)));
   }));
+  if (newYearSeason(monthDay)) return candidate({...info('occasion'), occasion:'new_year', title:t('chapter.newYear')}, photos.filter(isNewYearPhoto));
   if (monthDay >= '05-14' && monthDay <= '05-17') return candidate({...info('occasion'), occasion:'constitution_day', title:t('chapter.constitutionDay')}, photos.filter(x =>
     x.photo.takenAt?.slice(5,10) === '05-17' || x.albums?.some(a => containsWords(a.name,['17','mai']) || words(a.name).some(w => ['syttande','nasjonaldag'].includes(w)))));
   return [];
@@ -145,12 +165,14 @@ function storySubtitle(album: CollectionAlbum, members: CandidatePhoto[]) {
 export function collections(photos: CandidatePhoto[], now: number, zone: string, options: CollectionOptions = {}): Candidate[] {
   const clock = localClock(now, zone);
   const morning = clock.hour < 12;
-  const uploaders = new Map<string | null, CandidatePhoto[]>();
+  const uploaders = new Map<string, {festive: boolean; photos: CandidatePhoto[]}>();
   const byAlbum = new Map<string, {album: CollectionAlbum; photos: CandidatePhoto[]}>();
   for (const x of photos) {
     if (x.photo.isNew) {
-      const key = x.photo.uploader?.id ?? null, items = uploaders.get(key) ?? [];
-      items.push(x); uploaders.set(key, items);
+      // Around New Year, new photos from that night get a chapter (and so a theme) of their own.
+      const festive = newYearSeason(clock.monthDay) && isNewYearPhoto(x);
+      const key = `${festive}:${x.photo.uploader?.id ?? ''}`, group = uploaders.get(key) ?? {festive, photos:[]};
+      group.photos.push(x); uploaders.set(key, group);
     }
     for (const album of x.albums ?? []) {
       let group = byAlbum.get(album.id);
@@ -163,13 +185,13 @@ export function collections(photos: CandidatePhoto[], now: number, zone: string,
   const days = photos.filter(({photo: p}) => p.takenAt?.slice(5, 10) === clock.monthDay && Number(p.takenAt.slice(0, 4)) < clock.year);
   const vintage = photos.filter(x => Number.isFinite(takenTime(x)) && takenYear(x) < (options.vintageBeforeYear ?? DEFAULT_VINTAGE_YEAR)).sort(byTaken);
   return [
-    ...[...uploaders.values()].map((group): Candidate => {
+    ...[...uploaders.values()].map(({festive,photos: group}): Candidate => {
       const uploader = group[0]!.photo.uploader;
-      return {info: {...info('new'), uploader, title: uploader ? t('chapter.newFrom', {name: uploader.name}) : t('chapter.new')}, photos: group, weight: morning ? 140 : 84};
+      return {info: {...info('new'), occasion:festive ? 'new_year' : null, uploader, title: uploader ? t('chapter.newFrom', {name: uploader.name}) : t('chapter.new')}, photos: group, weight: morning ? 140 : 84};
     }),
     ...birthdayGroups(photos, clock, options.birthdays ?? []),
     ...occasionGroups(photos, clock),
-    ...candidate({...info('on_this_day'), title:t('chapter.onThisDay')}, days),
+    ...candidate({...info('on_this_day'), occasion:clock.monthDay === '12-31' || clock.monthDay === '01-01' ? 'new_year' : null, title:t('chapter.onThisDay')}, days),
     ...albums.filter(g => g.photos.length >= 4 && ((options.includedAlbumCount ?? albums.length) >= 2 || g.photos.length < photos.length))
       .map(({album,photos: members}): Candidate => ({album, photos:members, weight:1,
         info:{...info('album_story'), album:albumLabel(album), title:album.name, subtitle:storySubtitle(album,members)}})),

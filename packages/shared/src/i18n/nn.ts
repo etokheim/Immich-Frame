@@ -9,6 +9,7 @@ export const nn = {
   "chapter.birthdayAge": "{name} fyller {age}",
   "chapter.trip": "På tur · {date}",
   "chapter.christmas": "God jul",
+  "chapter.newYear": "Godt nyttår",
   "chapter.constitutionDay": "Gratulerer med dagen",
   "chapter.vintage": "Gamle bilete",
   "yearsAgo.one": "For {n} år sidan",

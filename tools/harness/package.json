@@ -14,6 +14,7 @@
     "@frame/theme-galleriveggen": "*",
     "@frame/theme-kino": "*",
     "@frame/theme-jul": "*",
+    "@frame/theme-nyttar": "*",
     "@frame/theme-bursdag": "*",
     "@frame/theme-kjokkenbordet": "*",
     "@frame/theme-lysbilete": "*",

@@ -82,6 +82,8 @@ export class Director {
   private advanceOnce = false;
   private replayIdx = 0;
   private retryAt = 0;
+  /** When the queued chapters stop being right (`ProgrammePage.until`), ms since the epoch. */
+  private until = Infinity;
   private everShown = false;
   /** Scenes shown before the current one, oldest first (bounded): what prev() walks back through. */
   private past: Step[] = [];
@@ -350,6 +352,11 @@ export class Director {
     });
   }
 
+  /** The queued chapters are past their time (`ProgrammePage.until`). */
+  private get expired(): boolean {
+    return (this.opts.wallClock?.() ?? new Date()).getTime() >= this.until;
+  }
+
   private async fetchMore(): Promise<void> {
     if (this.fetching) return this.fetching;
     if (!this.wantNew && this.now() < this.retryAt) return;
@@ -377,6 +384,12 @@ export class Director {
           return;
         }
         this.retryAt = 0;
+        if (this.expired) {
+          // prefetched just after the hour: what was queued before it must not play first
+          this.chapters = [];
+          this.steps = [];
+        }
+        this.until = page.until ? Date.parse(page.until) : Infinity;
         if (page.empty) {
           this.setState("empty");
           return;
@@ -422,6 +435,14 @@ export class Director {
   }
 
   private async nextStep(): Promise<Step | null> {
+    // prev() asked for a scene the family has seen: that one still shows
+    if (!this.backTarget && this.expired) {
+      this.until = Infinity;
+      await this.fetching; // a page asked for before the hour would refill the queue
+      this.chapters = [];
+      this.steps = [];
+      this.lastChapterId = null;
+    }
     if (this.steps.length === 0) {
       const chapter = await this.nextChapter();
       if (!chapter) return null;

@@ -179,7 +179,7 @@ themes/<id>/
 ## Content matching («Tilpass tema til bileta»)
 With `settings.matchContent` on, the engine may hand a chapter to the theme whose `affinities` fit it best
 (`apps/kiosk/src/engine/affinity.ts`; see «Content matching» below for thresholds, precedence and the rate
-limit). Lysbilete takes vintage chapters and chapters whose photos all predate 2000; Jul and Bursdag take
+limit). Lysbilete takes vintage chapters and chapters whose photos all predate 2000; Jul, Nyttår and Bursdag take
 their occasions. Switches happen only at chapter boundaries.
 
 ## Testing a theme
@@ -232,6 +232,7 @@ before calling a theme done. A real-device check on the Surface Pro 2 is require
 | `lysbilete` | chapter (vintage affinity) | dark | dom | Phase 5 (implemented) |
 | `stille` | main (calm, one photo, minimal motion) | light, dark | dom | Phase 5 (implemented) |
 | `jul` | main + content match `occasion: christmas` | dark | dom | Phase 5 |
+| `nyttar` | main + content match `occasion: new_year` | dark | dom | implemented |
 | `bursdag` | main + content match `birthday` | light | dom | Phase 5 |
 
 ## Content matching

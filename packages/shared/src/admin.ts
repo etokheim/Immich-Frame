@@ -126,6 +126,7 @@ export const BUILT_IN_THEMES: readonly AdminTheme[] = [
   { id: 'galleriveggen', name: 'Galleriveggen', role: 'main', tone: 'light', schemes: ['light', 'dark'] },
   { id: 'kino', name: 'Kino', role: 'main', tone: 'dark', schemes: ['dark'] },
   { id: 'jul', name: 'Jul', role: 'main', tone: 'dark', schemes: ['dark'] },
+  { id: 'nyttar', name: 'Nyttår', role: 'main', tone: 'dark', schemes: ['dark'] },
   { id: 'bursdag', name: 'Bursdag', role: 'main', tone: 'light', schemes: ['light'] },
   { id: 'kjokkenbordet', name: 'Kjøkkenbordet', role: 'main', tone: 'light', schemes: ['light', 'dark'] },
   { id: 'stille', name: 'Stille', role: 'main', tone: 'light', schemes: ['light', 'dark'] },

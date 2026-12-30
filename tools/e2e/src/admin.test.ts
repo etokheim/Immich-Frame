@@ -663,7 +663,7 @@ test('admin: saved keys, all albums with exclusions, hidden photos, collapse, da
     // back to day: no dimming, and the light variant unless a dark-only theme (Jul in December) has the wall
     await inner.waitForFunction(() => {
       const r = document.querySelector<HTMLElement>('.k-root')!;
-      const darkOnly = ['kino','jul','lysbilete'].includes(document.querySelector<HTMLElement>('.k-theme')?.dataset.theme ?? '');
+      const darkOnly = ['kino','jul','nyttar','lysbilete'].includes(document.querySelector<HTMLElement>('.k-theme')?.dataset.theme ?? '');
       return (darkOnly || r.dataset.scheme === 'light') && !('dimmed' in r.dataset);
     });
     await skjerm.getByRole('radio',{name:'3:4 ståande'}).click();
